@@ -59,13 +59,14 @@
   }
   function save() {
     if (!app.state) return;
-    store.set('save', { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot });
+    store.set('save', { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType });
   }
   function replay(saved) {
     app.config = saved.config || G.defaultConfig();
-    app.solo = saved.solo !== false; app.bot = !!saved.bot;
+    app.solo = saved.solo !== false; app.bot = !!saved.bot; app.botType = saved.botType || 'test';
     app.engine = G.createEngine(app.db, app.config);
     app.startOpts = saved.startOpts;
+    app.history = []; app.sel = null;
     let s = app.engine.newGame(saved.startOpts);
     const done = [];
     for (const a of saved.actions || []) {
@@ -242,6 +243,7 @@
     let h = `<h3>${esc(s.players[actor].name)} to act · ${G.PHASE_NAMES[s.phase]}</h3>`;
     if (botTurn) return h + '<p class="note">The bot is thinking...</p>';
     const acts = app.actions_now;
+    h += declaredHTML();
     if (s.pending) {
       h += `<div class="prompt"><p>${esc(s.pending.prompt)}</p><div class="acts">${acts.map((a, i) => `<button class="btn" data-act="${i}">${esc(a.label)}</button>`).join('')}</div></div>`;
     } else {
@@ -257,6 +259,17 @@
     h += detailHTML();
     h += manualHTML();
     return h;
+  }
+  // Declared attacks and Counterattacks, so the defender can see what is coming before reacting
+  function declaredHTML() {
+    const s = S(), e = E();
+    const line = (x, tag) => {
+      const tgt = x.target === 'stash' ? `${esc(s.players[1 - s.objs[x.uid].owner].name)}'s Stash` : esc(e.nameOf(s, x.target));
+      return `<li>${tag ? '<b>' + tag + '</b> ' : ''}${esc(e.nameOf(s, x.uid))} (ATK ${e.stats(s, x.uid).attack}) → ${tgt}</li>`;
+    };
+    const rows = (s.attacks || []).map(x => line(x, x.forced ? 'Forced' : '')).concat((s.counters || []).map(x => line(x, 'Counter')));
+    if (!rows.length) return '';
+    return `<div class="declared"><div class="zone-l">Declared this turn</div><ul>${rows.join('')}</ul></div>`;
   }
   function logHTML() {
     const s = S();
@@ -281,7 +294,8 @@
         <label class="field" for="first">Who goes first<select id="first"><option value="roll">Roll a d6</option><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
       </div>
       <label class="check" for="solo"><input id="solo" type="checkbox" ${app.solo ? 'checked' : ''}> <span>Solo test mode: show both hands, no pass-the-device screen</span></label>
-      <label class="check" for="bot"><input id="bot" type="checkbox" ${app.bot ? 'checked' : ''}> <span>Random bot plays Player 2 (not the real AI yet, it just clicks legal moves)</span></label>
+      <label class="check" for="bot"><input id="bot" type="checkbox" ${app.bot ? 'checked' : ''}> <span>Bot plays Player 2</span></label>
+      <label class="field" for="bottype">Bot type<select id="bottype"><option value="test" ${app.botType !== 'random' ? 'selected' : ''}>Test bot (plays to win, uses only automated cards)</option><option value="random" ${app.botType === 'random' ? 'selected' : ''}>Random bot (clicks any legal move)</option></select></label>
       <div class="acts"><button class="btn primary" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner ? '<button class="btn" data-ui="close">Back to game</button>' : ''}</div>
       <h2>Rules flags</h2><p>Open rulings are switches, not decisions. Each default is how the 2.1 doc reads today. Flip one to test the other answer.</p><div>`;
     Object.entries(groups).forEach(([g, fl]) => {
@@ -330,7 +344,10 @@
     clearTimeout(app.botTimer);
     const s = S();
     if (!app.bot || s.winner || E().actor(s) !== 1) return;
-    app.botTimer = setTimeout(() => { const a = G.randomBot(E(), S()); if (a) act(a); }, 450);
+    app.botTimer = setTimeout(() => {
+      const a = app.botType === 'random' || !G.makeSmartBot ? G.randomBot(E(), S()) : (app.smartBot = app.smartBot && app.smartBot.engine === E() ? app.smartBot : Object.assign(G.makeSmartBot(E(), {}), { engine: E() }))(S());
+      if (a) act(a);
+    }, 450);
   }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); flash('Copied.'); }
@@ -351,7 +368,7 @@
     if (t.dataset.sel) { app.sel = app.sel === t.dataset.sel ? null : t.dataset.sel; render(); return; }
     const u = t.dataset.ui;
     if (u === 'start') {
-      app.config = readFlags(); app.solo = $('#solo').checked; app.bot = $('#bot').checked;
+      app.config = readFlags(); app.solo = $('#solo').checked; app.bot = $('#bot').checked; app.botType = $('#bottype').value;
       const f = $('#first').value;
       newGame({ seed: +$('#seed').value || 1, names: [$('#n0').value || 'Player 1', $('#n1').value || 'Player 2'], first: f === 'roll' ? undefined : +f });
     }

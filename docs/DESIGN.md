@@ -72,6 +72,7 @@ The engine needed an answer for these. Each is a flag or a noted default, and no
 ## Testing
 
 - `node tests/sim.js 300`: 300 random-bot games plus 50 with every switch flipped. Checks no crashes, every game ends, loot never negative, all 40 cards accounted for. Current result: 0 crashes. Note that random bots spend loot badly, so their game length (median 11 turns) says nothing about balance.
+- `node tests/balance.js 400 base`: balance sims with the test bot (`src/smartbot.js`), which plays to win and skips manual-only cards. Other scenarios: `armorOn`, `aggroVsPve`, `r31quick`, `heroCost3`, `rewardsX2`, `shortDungeon` and more (see the `sets` list in the file). `node tests/balance.js 200 arch` runs the archetype decks against each other. Prints game length, win reasons, first-player edge and a loot-flow breakdown.
 - `node tests/ui-smoke.js`: opens the built page in a headless browser at desktop and phone size, clicks random moves, takes screenshots.
 
 ## Next milestones

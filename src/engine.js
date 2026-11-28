@@ -198,7 +198,8 @@
       if (kind === 'reaction' && !cfg.R30_poisonOnReaction) return;
       damage(s, uid, 1, 'magic', null, 'Poisoned');
     }
-    const enteredThisTurn = (s, o) => o.entered === s.turn || (o.entered === 0 && !cfg.R31_startersActTurn1 && s.turn <= 2);
+    // R31 off: starting creatures count as coming into play on turn 1, so only turn 1 is blocked
+    const enteredThisTurn = (s, o) => o.entered === s.turn || (o.entered === 0 && !cfg.R31_startersActTurn1 && s.turn <= 1);
     function canQuick(s, uid) { const o = s.objs[uid]; return !o.used.quick && !hasCond(o, 'Slowed') && !enteredThisTurn(s, o); }
     function canMain(s, uid) { const o = s.objs[uid]; return !o.used.main && !enteredThisTurn(s, o); }
 
