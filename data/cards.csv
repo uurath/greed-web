@@ -1,0 +1,118 @@
+Name,Cost,Type,Subtype,Play As,Class,Tribe,Health,Attack,Armor,Tags,Passive,Free Action,Quick Action,Main Action,Reaction,On Play,On Death,When Attacking,Other Effects,Status,Source,Notes,ID
+Gutsmack,,Hero,,,Warrior,Undead,10,3,5,,"After you stash one of your undead Companions, recover 3 Health to this Hero.",,Pay 1 loot to Rally (3) an undead. That Companion is exhausted at the end of your opponent's turn.,,"When one of your creatures is targeted by a non-spell attack, change the target to an undead creature you control.",,,,,Final,Warrior Handbook,,gutsmack
+Beastman,,Hero,,,Warrior,Beast,10,1,4,,"This Hero gains +2 Attack for each Weapon equipped to it, and has no limit on Weapons.","If this Hero was played this turn, you may Rally (3) a Beast.",,,,,"You may stash one Gear that was equipped to it. If you do, gain 2 loot.",,,Final,Warrior Handbook,Passive reworded in 2.0.,beastman
+Fili Fireforge,,Hero,,,Warrior,Guild: Dwarf,10,3,5,,Gear costs 1 less to play.,,,,Equip a friendly creature as a Free Action.,,,"Gain 1 damage this turn for each Gear equipped to this Hero. If it deals damage this turn, you may stash 1 Gear card from your hand.",,Draft,Warrior Handbook,"Equip target: follow-up D (Gear is Heroes only, creature includes Companions).",fili-fireforge
+Rix the Ready,,Hero,,,Warrior,Beast,10,3,5,,,,,,,Equip (2) to this Hero.,Equip (2) another Hero with a Gear card that was attached to this Hero.,,,Final,Warrior Handbook,Tribe set in 2.1.,rix-the-ready
+Bonnie Big Back,,Hero,,,Warrior,Guild: Halfling,10,5,3,,"Each time a card is stashed during your turn, gain 1 Attack until the end of your opponent's turn.",,,Equip (1) to this Hero.,,,,,,Final,Warrior Handbook,Tribe set in 2.1.,bonnie-big-back
+Ashe Nightshade,,Hero,,,Rogue,Undead,6,3,3,,"At the end of Pre-Combat, you may spend 2 loot to play a Companion from your Stash for its cost.",,,,,,"Stash a card from your hand or from Ashe Nightshade. Then, play 2 Undead Companions with the Passive: next time you stash a card, take 2 loot from your opponent, then exhaust this card.",,Action (Quick or Main TBD): Stash a card from your hand. Both players lose 2 loot.,Draft,Core rules,Action type open. On Death confirmed in 2.1.,ashe-nightshade
+Werebat,,Hero,,,Rogue,Beast,6,1,2,,"Cannot damage another Hero. Instead, take 1 loot from your opponent for each point of damage it would deal. Reactions cannot target this Hero when it attacks a Hero with 1 or fewer Items equipped.",,,,"When targeted by one or more attacks, you may redirect one of them to a Companion you control.",,,,,Final,Core rules,Attack 5 to 1 in 2.0.,werebat
+Zed the Ripper,,Hero,,,Rogue,Guild: Human,6,5,5,,,,,,"Lose 2 Health to evade one attack, spell or effect aimed at this Hero this turn.","(check) Gain 1 loot, then 1 more loot for each other Human Rogue you have, then all of your Human Rogues other than Zed the Ripper take 1 damage.",,,"Action (Quick or Main TBD): Play a Trap from your hand or Stash, spring it immediately, then take 1 damage.",Draft,Core rules,Action type open. On Play is still a check. Reaction confirmed in 2.1. Trap cost: R29.,zed-the-ripper
+Old Tombtongue,,Hero,,,Priest,Undead,6,1,1,,"On your opponent's turn, all your undead gain the Reaction: deal 1 magic damage to a Hero you choose.",,,,,,,,"Action (Quick or Main TBD): Play 2 undead Companions from your Stash for half their combined cost, rounded up.",Draft,Core rules,Action type open.,old-tombtongue
+Lizardman,,Hero,,,Priest,Beast,6,4,4,,Potions and Scrolls cost 1 less for each other Beast you control.,,,,Spend up to 3 loot. One Beast gains Health equal to the amount spent.,,,,Action (Quick or Main TBD): Play a Potion or Scroll from your Stash.,Draft,Core rules,Action type open.,lizardman
+Luva Lightfist,,Hero,,,Priest,Guild: Dwarf,8,0,4,,Start of turn: all your other Dwarves gain 1 Attack and 1 Armor until the start of your next turn.,,,,Remove all negative effects from a Dwarf Hero or Companion.,,,,"Action (Quick or Main TBD): Spell Attack, Hold Person (3 loot): the target Hero cannot use Reactions until the end of your turn.",Draft,Core rules,Action type open.,luva-lightfist
+Banshee of Lady Rose,,Hero,,,Wizard,Undead,4,3,3,,Attack actions cannot target this Hero. Its Armor also works against magic attacks.,,,,,,Stash all Companions bonded to this Hero.,,"Action (Quick or Main TBD): Stash the top 2 cards of your deck, then play a Spell from your hand or Stash. Then Charm 1 Hero of your choice (check).",Draft,Core rules,Action type open. Bond keyword added in 2.1. Charm is still a check.,banshee-of-lady-rose
+Phoenix,,Hero,,,Wizard,Beast,4,3,3,,Your fire Spells deal 1 more damage.,,,,,,You may play this card for free.,,"Action (Quick or Main TBD): Spell Attack, In Flames: exhaust a Companion and deal damage equal to its play cost.",Draft,Core rules,Action type open.,phoenix
+Morwen,,Hero,,,Wizard,Guild: Elf,4,3,2,,"Spells cost 1 less for every other Elf you control. If a monster is defeated on your opponent's turn, draw 1 card, then exhaust 1.",,,,,,,,Action (Quick or Main TBD): Spell: spend 2 loot and exhaust 2 Spells from your hand. Take another Dungeon Update phase. You do not lose loot if you Flee.,Draft,Core rules,Action type open.,morwen
+Gladiator,4,Heroic Class,,Free Action,Warrior,,15,4,4,,,,,,,"Put 1 Warrior Gear from your hand and 1 from your Stash on any of your Warrior Heroes, free, as this Hero's Quick Action.",,You may play a Gear card from your hand or Stash for its cost and equip it to this card.,,Final,Warrior Handbook,,gladiator
+Barbarian,4,Heroic Class,,Free Action,Warrior,,15,6,2,,,"Spend Health to gain Attack this turn. Every 2 Health spent gives +1 Attack, up to +5.","Deal half your Attack, rounded down, to two creatures of your choice.",,,,,,,Final,Warrior Handbook,,barbarian
+Wizard Slayer,4,Heroic Class,,Free Action,Warrior,,15,4,4,,,,,,Cancel all effects and damage of one combat Spell your opponent used.,Exhaust an Item equipped to a Wizard.,,Ignore Item effects and triggers on your opponent's Heroes. Your attack does not ignore Armor.,,Final,Warrior Handbook,,wizard-slayer
+Berserker,3,Subclass,,Free Action,Warrior,,,,,,Items no longer give this Hero Armor. Its base Armor is converted into bonus Attack.,,,,,,,,,Final,Warrior Handbook,,berserker
+Runecaster,3,Subclass,,Free Action,Warrior,,,,,,This Hero can use Wizard Spells and Items.,,,,,,,,,Final,Warrior Handbook,,runecaster
+Defender,3,Subclass,,Free Action,Warrior,,,,,,Equip a Shield (any Item with the Shield tag) to this Hero. It loses Counterattack but may use a Shield's Reaction twice in the Reaction Phase.,,,,,,,,,Draft,Warrior Handbook,Which cards get the Shield tag is still to do.,defender
+Cavalier,4,Subclass,,Free Action,Warrior,,,,,,"On play, exhaust a Beast Companion from your Stash. The Hero gains that Beast's Attack and Armor. When this Hero is exhausted, you lose 4 loot instead of 3.",,,,,,,,,Final,Warrior Handbook,,cavalier
+Undead Hunter,3,Subclass,,Free Action,Warrior,,,,,,+2 damage when attacking undead creatures. Undead creatures you control deal 2 less damage when attacking.,,,,,,,,,Final,Warrior Handbook,,undead-hunter
+Blackguard,3,Subclass,,Free Action,Warrior,,,,,,This Hero becomes undead.,,,,,Summon a 3/3 demon token. Damage it deals heals this Hero by the same amount.,,,,Final,Warrior Handbook,,blackguard
+Archer,3,Subclass,,Free Action,Warrior,,,,,,Bows and Crossbows cost 1 less and deal 1 extra damage for this Hero. It can no longer use melee or armor Items.,,,,,,,,,Final,Warrior Handbook,,archer
+Stalker,3,Subclass,,Free Action,Warrior,,,,,,,After the Reaction Phase: Equip (1) a weapon to this Hero and deal damage to the target equal to the weapon's bonus damage.,,,,,,,,Final,Warrior Handbook,,stalker
+Beast Master,3,Subclass,,Free Action,Warrior,,,,,,,,,,,,,Play a Beast costing 1 or less from your Stash for free. It attacks this Hero's target.,,Final,Warrior Handbook,,beast-master
+Battle Axe,2,Item,Gear,Quick Action,Warrior,,,2,,Weapon,,,,,,,,,Stash Action: Equip (1) as a Quick Action.,Final,Warrior Handbook,,battle-axe
+Full-plate,3,Item,Gear,Quick Action,Warrior,,,,3,Armor,,,,,,,,,Stash Action: Equip (1) as a Quick Action.,Final,Warrior Handbook,,full-plate
+Tower Shield,2,Item,Gear,Quick Action,Warrior,,,,1,Shield,,,,,"When one of your creatures is targeted by a non-spell attack, change the target to this Hero and reduce total damage it takes this turn by 2.",,,,,Final,Warrior Handbook,,tower-shield
+Buckler,0,Item,Gear,Quick Action,Neutral,,,,,Armor,,,,,"When one of your creatures is targeted by a non-spell attack, change the target to this Hero.",,,,,Final,Neutral Cards,Shield tag not decided yet.,buckler
+Hide,0,Item,Gear,Quick Action,Neutral,,,,,Armor,,,,,Reduce the damage of an attack against this Hero by 2.,,,,,Final,Neutral Cards,,hide
+Helmet,1,Item,Gear,Quick Action,Neutral,,,,1,Armor,,,,,,,,,,Final,Neutral Cards,,helmet
+Ring Armor,2,Item,Gear,Quick Action,Neutral,,,,2,Armor,,,,,,,,,,Final,Neutral Cards,,ring-armor
+Javelin,1,Item,Gear,Quick Action,Neutral,,,,,Weapon,Ranged.,,,,,,,,Stash Action: Equip (1).,Final,Neutral Cards,,javelin
+Bow,1,Item,Gear,Quick Action,Neutral,,,1,,Weapon,Ranged.,,,,,,,,,Final,Neutral Cards,,bow
+Crossbow,2,Item,Gear,Quick Action,Neutral,,,1,,Weapon,Ranged.,,,,,,,,,Final,Neutral Cards,,crossbow
+Knife,2,Item,Gear,Free Action,Neutral,,,1,,Weapon,,,,,,,,,Stash Action: Equip (2).,Final,Neutral Cards,,knife
+Sickle,1,Item,Gear,Quick Action,Neutral,,,1,,Weapon,,,,,,,,,,Final,Neutral Cards,,sickle
+One-Handed Sword,2,Item,Gear,Quick Action,Neutral,,,2,,Weapon,,,,,,,,,,Final,Neutral Cards,,one-handed-sword
+Whip,0,Item,Gear,Free Action,Neutral,,,,,Weapon,+1 damage when using a Reaction.,,,,,,,,,Final,Neutral Cards,,whip
+Spear,2,Item,Gear,Quick Action,Neutral,,,1,,Weapon,+2 more damage when using a Reaction.,,,,,,,,,Final,Neutral Cards,,spear
+Flint and Steel,1,Item,Tool,Free Action,Neutral,,,,,,,"Exhaust an Item from your Stash, draw a card, then stash 1 card from your hand.",,,,,,,,Final,Neutral Cards,,flint-and-steel
+Sewing Needle,3,Item,Tool,Free Action,Neutral,,,,,,,"Exhaust 2 Companions from your Party Zone and/or Stash, then put an exhausted Companion into your Party Zone for free.",,,,,,,,Final,Neutral Cards,,sewing-needle
+Smithing Hammer,2,Item,Tool,Reaction,Neutral,,,,,,,,,,Restore all Armor on a chosen Hero before combat damage.,,,,,Final,Neutral Cards,,smithing-hammer
+Backpack,0,Item,Simple item,Free Action,Neutral,,,,,,,Stash a card from your hand.,,,,,,,,Final,Neutral Cards,,backpack
+Belt Pouch,1,Item,Simple item,Free Action,Neutral,,,,,,,Stash an Item from your Party Zone.,,,,,,,,Final,Neutral Cards,,belt-pouch
+Bell,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,bell
+Candle,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,candle
+Glass Bottle,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,glass-bottle
+Lantern,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,lantern
+Magnifying Glass,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,magnifying-glass
+War Drums,,Item,Simple item,Quick Action,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,war-drums
+Lute,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,lute
+Rope,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,rope
+Soap,,Item,Simple item,Quick Action,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,soap
+Wineskin,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,wineskin
+Boots,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,boots
+Tabard,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,tabard
+Butter,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,butter
+Eggs,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,eggs
+Rice,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,rice
+Beer,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,beer
+Cheese,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,cheese
+Ghost Bat,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,ghost-bat
+Haunted Boulder,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,haunted-boulder
+Zombie Cat,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,zombie-cat
+Hollow Sisters,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,hollow-sisters
+Tiny Abomination,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,tiny-abomination
+Zombie,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,zombie
+Lynx Medic,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,lynx-medic
+Chameleon,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,chameleon
+The Mole Twins,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,the-mole-twins
+Giant Spider,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,giant-spider
+Drill Worm,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,drill-worm
+Toad Knight,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,toad-knight
+Jester,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,jester
+Light Bearer,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,light-bearer
+Thumper,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,thumper
+Footmen,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,footmen
+Squire,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,squire
+Brewmaster,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,brewmaster
+Stone Troll Witch,,Companion,,,,Neutral,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,stone-troll-witch
+Excited Miner,,Companion,,,,Neutral,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,excited-miner
+Cloak,,Item,Gear,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,cloak
+Hand Crossbow,,Item,Gear,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,hand-crossbow
+Twin Daggers,,Item,Gear,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,twin-daggers
+Robes,,Item,Gear,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,robes
+Spirit Staff,,Item,Gear,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,spirit-staff
+Crown,,Item,Gear,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,crown
+Wand,,Item,Gear,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,wand
+Orb,,Item,Gear,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,orb
+Amulet,,Item,Gear,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,amulet
+Sword,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,sword
+Shield,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,shield
+Bag of Holding,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,bag-of-holding
+Fancy Hat,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fancy-hat
+Armor,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,armor
+Ring,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,ring
+Fancy Bowtie,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fancy-bowtie
+Shadow Step,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,shadow-step
+Dismantle,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,dismantle
+Poison Strikes,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,poison-strikes
+Fan of Knives,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fan-of-knives
+Smash,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,smash
+Spell Deflect,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,spell-deflect
+Thorn Armor,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,thorn-armor
+Troll's Blood,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,troll-s-blood
+Heal,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,heal
+Resurrection,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,resurrection
+Bless,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,bless
+Soul Bond,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,soul-bond
+Cone of Cold,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,cone-of-cold
+Fireball,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fireball
+Shocking Grasp,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,shocking-grasp
+Haste,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,haste
+Disengage,,Spell,,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,disengage
+Rest,,Spell,,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,rest

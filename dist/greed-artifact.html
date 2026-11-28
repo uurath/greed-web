@@ -1,0 +1,2169 @@
+<title>Greed</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;700&family=IBM+Plex+Mono:wght@500&family=Pirata+One&display=swap">
+<style>
+/* Layout: one board column (opponent on top, you below) with a sticky action dock
+   (right sidebar on wide screens, bottom sheet on phones). Card frames follow the
+   physical decks: Main deck backs are red with gold, Encounter backs are black with white. */
+:root {
+  --bg: #1d1520; --surface: #281d2c; --raised: #33263a; --line: #4a3a52;
+  --fg: #efe6f1; --muted: #b3a2b8; --faint: #7f6d86;
+  --gold: #e3b95f; --red: #8e2f3a; --mint: #9be2c2; --peach: #f4b39a; --lavender: #c7b3f0;
+  --danger: #ff8a7a; --enc: #0f0d10; --enc-fg: #f4f2f5;
+  --art-render: auto; /* set to pixelated if the card art is pixel art */
+  --f-display: "Pirata One", "Luminari", Georgia, serif;
+  --f-body: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f6f0f2; --surface: #ffffff; --raised: #f1e7ee; --line: #dccbd6;
+    --fg: #2a1d2e; --muted: #6e5a74; --faint: #9a879f;
+    --gold: #9a6a12; --red: #a3303f; --mint: #1f8a5f; --peach: #b9542e; --lavender: #6a4fb3;
+    --danger: #c0392b; --enc: #17131a; --enc-fg: #f4f2f5; color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f6f0f2; --surface: #ffffff; --raised: #f1e7ee; --line: #dccbd6;
+  --fg: #2a1d2e; --muted: #6e5a74; --faint: #9a879f;
+  --gold: #9a6a12; --red: #a3303f; --mint: #1f8a5f; --peach: #b9542e; --lavender: #6a4fb3;
+  --danger: #c0392b; --enc: #17131a; --enc-fg: #f4f2f5; color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.4; margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, .card:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 24px; }
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-block: 8px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 21; background: var(--bg); }
+.brand { font-family: var(--f-display); font-size: 28px; color: var(--gold); line-height: 1; letter-spacing: .5px; }
+.phase { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); }
+.phase b { color: var(--fg); }
+.pill { border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; font-size: 13px; white-space: nowrap; }
+.pill.now { border-color: var(--gold); color: var(--gold); }
+.tools { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.btn { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--gold); color: #24180a; border-color: var(--gold); font-weight: 700; }
+.btn.small { padding: 3px 8px; font-size: 13px; }
+.btn:disabled { opacity: .45; cursor: default; }
+.layout { display: grid; gap: 16px; padding-top: 12px; }
+@media (min-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+  .dock { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 64px); max-height: calc(100vh - 80px); overflow: auto; } }
+@media (max-width: 959px) {
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 46vh; overflow: auto;
+    padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    border-top: 1px solid var(--line); box-shadow: 0 -8px 24px rgba(0,0,0,.35); }
+  .wrap { padding-bottom: 48vh; }
+}
+.dock { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.dock h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.acts .btn { text-align: left; }
+.prompt { border: 1px solid var(--gold); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.prompt p { margin: 0; }
+.detail { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.detail .lbl { color: var(--gold); font-weight: 700; }
+.detail .name { font-family: var(--f-display); font-size: 22px; line-height: 1.1; }
+details.manual summary { color: var(--muted); font-size: 13px; cursor: pointer; }
+details.manual .acts { margin-top: 6px; }
+
+.board { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.side { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.side.active { border-color: var(--gold); }
+.side-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.side-head .who { font-family: var(--f-display); font-size: 24px; line-height: 1; }
+.loot { display: flex; align-items: center; gap: 8px; }
+.loot .n { font-family: var(--f-num); font-size: 22px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.track { width: 110px; height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--gold); }
+.counts { color: var(--muted); font-size: 13px; font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.zone-l { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin-bottom: 4px; }
+.row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.row.wrapit { flex-wrap: wrap; overflow: visible; }
+
+.card { flex: 0 0 auto; width: 150px; min-height: 92px; background: var(--raised); border: 1px solid var(--line); border-top: 3px solid var(--red);
+  border-radius: 9px; padding: 7px 8px; display: flex; flex-direction: column; gap: 3px; text-align: left; position: relative; }
+.card .nm { font-weight: 700; line-height: 1.15; padding-right: 22px; }
+.card .ty { font-size: 12px; color: var(--muted); }
+.card .st { font-family: var(--f-num); font-size: 12.5px; font-variant-numeric: tabular-nums; display: flex; gap: 8px; flex-wrap: wrap; }
+.card .cost { position: absolute; top: 6px; right: 6px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--gold); color: #24180a;
+  font-family: var(--f-num); font-size: 12px; font-weight: 700; display: grid; place-items: center; padding: 0 5px; }
+.card.t-hero { border-top-color: var(--gold); }
+.card.t-heroic-class { border-top-color: var(--peach); }
+.card.t-subclass { border-top-color: var(--lavender); }
+.card.t-item { border-top-color: var(--mint); }
+.card.can { box-shadow: 0 0 0 1px var(--gold); }
+.card.sel { box-shadow: 0 0 0 2px var(--gold); background: var(--surface); }
+.card.back { background: repeating-linear-gradient(45deg, var(--red), var(--red) 6px, #6f2430 6px, #6f2430 12px); border-color: var(--gold); min-height: 60px; width: 46px; }
+.card.mon { background: var(--enc); color: var(--enc-fg); border-color: #555; border-top-color: #fff; width: 128px; min-height: 64px; }
+.card.mon .ty { color: #bdb6c0; }
+.card.dead { opacity: .45; }
+.hp { height: 5px; border-radius: 3px; background: rgba(127,127,127,.35); overflow: hidden; }
+.hp i { display: block; height: 100%; background: var(--mint); }
+.hp.low i { background: var(--danger); }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip { font-size: 11.5px; border-radius: 6px; padding: 0 6px; background: var(--surface); border: 1px solid var(--line); }
+.chip.cond { border-color: var(--peach); color: var(--peach); }
+.chip.gear { border-color: var(--mint); color: var(--mint); }
+.chip.sub { border-color: var(--lavender); color: var(--lavender); }
+.enc { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+.enc-card { background: var(--enc); color: var(--enc-fg); border: 1px solid #555; border-radius: 9px; padding: 8px 10px; flex: 1 1 220px; min-width: 0; text-align: left; }
+.enc-card .nm { font-family: var(--f-display); font-size: 20px; line-height: 1.1; }
+.enc-card .ty { font-size: 12px; color: #bdb6c0; }
+.enc-card p { margin: 4px 0 0; font-size: 13px; color: #dcd6de; }
+.enc-card.sel { box-shadow: 0 0 0 2px var(--gold); }
+.mons { display: flex; gap: 8px; flex-wrap: wrap; flex: 1 1 260px; }
+
+.log { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; font-size: 13.5px; max-height: 420px; overflow: auto; }
+.log div { padding: 1px 0; color: var(--muted); }
+.log div.p0 { color: var(--fg); }
+.log div.p1 { color: var(--lavender); }
+.log div.turn { color: var(--gold); font-weight: 700; padding-top: 6px; }
+.log div.man { color: var(--peach); }
+
+.overlay { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow: auto;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.overlay .box { max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.overlay h1 { font-family: var(--f-display); color: var(--gold); font-size: 56px; margin: 0; line-height: 1; font-weight: 400; }
+.overlay h2 { margin: 0; font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.overlay p { margin: 0; color: var(--muted); max-width: 65ch; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field input[type=text], .field input[type=number], .field select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; color: var(--fg); font: inherit; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.check { display: flex; gap: 8px; align-items: flex-start; }
+.flag { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.flag small { color: var(--faint); grid-column: 1 / -1; }
+.flag input[type=number] { width: 70px; }
+.curtain { display: grid; place-items: center; text-align: center; }
+.curtain .who { font-family: var(--f-display); font-size: 44px; color: var(--gold); }
+.win { font-family: var(--f-display); font-size: 30px; color: var(--gold); }
+.note { font-size: 13px; color: var(--faint); }
+@media (prefers-reduced-motion: no-preference) { .card, .btn { transition: box-shadow .12s, border-color .12s; } }
+@media (max-width: 700px) {
+  .phase .pill:not(.now) { display: none; }
+  .brand { font-size: 24px; }
+  .tools { margin-left: 0; }
+  .card { width: 136px; }
+  .card.mon { width: 104px; min-height: 56px; }
+  .enc-card .nm { font-size: 18px; }
+}
+
+/* Art window: placeholder (initials on the card type's colour) sits under the image */
+.art { position: relative; height: 58px; border-radius: 6px; overflow: hidden; display: grid; place-items: center; margin-bottom: 2px;
+  background: repeating-linear-gradient(135deg, var(--art-a), var(--art-a) 7px, var(--art-b) 7px, var(--art-b) 14px); }
+.art span { font-family: var(--f-display); font-size: 26px; color: var(--fg); opacity: .55; letter-spacing: 1px; }
+.art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: var(--art-render); }
+.art.big { height: auto; aspect-ratio: 4 / 3; max-width: 100%; }
+.art.big span { font-size: 48px; }
+.art { --art-a: color-mix(in srgb, var(--red) 28%, var(--raised)); --art-b: color-mix(in srgb, var(--red) 18%, var(--raised)); }
+.art-hero { --art-a: color-mix(in srgb, var(--gold) 26%, var(--raised)); --art-b: color-mix(in srgb, var(--gold) 14%, var(--raised)); }
+.art-item { --art-a: color-mix(in srgb, var(--mint) 24%, var(--raised)); --art-b: color-mix(in srgb, var(--mint) 12%, var(--raised)); }
+.art-subclass { --art-a: color-mix(in srgb, var(--lavender) 26%, var(--raised)); --art-b: color-mix(in srgb, var(--lavender) 14%, var(--raised)); }
+.art-heroic-class { --art-a: color-mix(in srgb, var(--peach) 26%, var(--raised)); --art-b: color-mix(in srgb, var(--peach) 14%, var(--raised)); }
+.art-enc { --art-a: #2a262c; --art-b: #1f1b21; height: 46px; }
+.art-enc span { color: var(--enc-fg); }
+.art-enc.big { height: auto; }
+.enc-card .art-enc { margin-bottom: 6px; }
+@media (max-width: 700px) { .art { height: 46px; } .art span { font-size: 22px; } }
+@media (max-width: 959px) { .art.big { aspect-ratio: auto; height: 120px; } }
+
+</style>
+<script type="text/csv" id="csv-cards">
+Name,Cost,Type,Subtype,Play As,Class,Tribe,Health,Attack,Armor,Tags,Passive,Free Action,Quick Action,Main Action,Reaction,On Play,On Death,When Attacking,Other Effects,Status,Source,Notes,ID
+Gutsmack,,Hero,,,Warrior,Undead,10,3,5,,"After you stash one of your undead Companions, recover 3 Health to this Hero.",,Pay 1 loot to Rally (3) an undead. That Companion is exhausted at the end of your opponent's turn.,,"When one of your creatures is targeted by a non-spell attack, change the target to an undead creature you control.",,,,,Final,Warrior Handbook,,gutsmack
+Beastman,,Hero,,,Warrior,Beast,10,1,4,,"This Hero gains +2 Attack for each Weapon equipped to it, and has no limit on Weapons.","If this Hero was played this turn, you may Rally (3) a Beast.",,,,,"You may stash one Gear that was equipped to it. If you do, gain 2 loot.",,,Final,Warrior Handbook,Passive reworded in 2.0.,beastman
+Fili Fireforge,,Hero,,,Warrior,Guild: Dwarf,10,3,5,,Gear costs 1 less to play.,,,,Equip a friendly creature as a Free Action.,,,"Gain 1 damage this turn for each Gear equipped to this Hero. If it deals damage this turn, you may stash 1 Gear card from your hand.",,Draft,Warrior Handbook,"Equip target: follow-up D (Gear is Heroes only, creature includes Companions).",fili-fireforge
+Rix the Ready,,Hero,,,Warrior,Beast,10,3,5,,,,,,,Equip (2) to this Hero.,Equip (2) another Hero with a Gear card that was attached to this Hero.,,,Final,Warrior Handbook,Tribe set in 2.1.,rix-the-ready
+Bonnie Big Back,,Hero,,,Warrior,Guild: Halfling,10,5,3,,"Each time a card is stashed during your turn, gain 1 Attack until the end of your opponent's turn.",,,Equip (1) to this Hero.,,,,,,Final,Warrior Handbook,Tribe set in 2.1.,bonnie-big-back
+Ashe Nightshade,,Hero,,,Rogue,Undead,6,3,3,,"At the end of Pre-Combat, you may spend 2 loot to play a Companion from your Stash for its cost.",,,,,,"Stash a card from your hand or from Ashe Nightshade. Then, play 2 Undead Companions with the Passive: next time you stash a card, take 2 loot from your opponent, then exhaust this card.",,Action (Quick or Main TBD): Stash a card from your hand. Both players lose 2 loot.,Draft,Core rules,Action type open. On Death confirmed in 2.1.,ashe-nightshade
+Werebat,,Hero,,,Rogue,Beast,6,1,2,,"Cannot damage another Hero. Instead, take 1 loot from your opponent for each point of damage it would deal. Reactions cannot target this Hero when it attacks a Hero with 1 or fewer Items equipped.",,,,"When targeted by one or more attacks, you may redirect one of them to a Companion you control.",,,,,Final,Core rules,Attack 5 to 1 in 2.0.,werebat
+Zed the Ripper,,Hero,,,Rogue,Guild: Human,6,5,5,,,,,,"Lose 2 Health to evade one attack, spell or effect aimed at this Hero this turn.","(check) Gain 1 loot, then 1 more loot for each other Human Rogue you have, then all of your Human Rogues other than Zed the Ripper take 1 damage.",,,"Action (Quick or Main TBD): Play a Trap from your hand or Stash, spring it immediately, then take 1 damage.",Draft,Core rules,Action type open. On Play is still a check. Reaction confirmed in 2.1. Trap cost: R29.,zed-the-ripper
+Old Tombtongue,,Hero,,,Priest,Undead,6,1,1,,"On your opponent's turn, all your undead gain the Reaction: deal 1 magic damage to a Hero you choose.",,,,,,,,"Action (Quick or Main TBD): Play 2 undead Companions from your Stash for half their combined cost, rounded up.",Draft,Core rules,Action type open.,old-tombtongue
+Lizardman,,Hero,,,Priest,Beast,6,4,4,,Potions and Scrolls cost 1 less for each other Beast you control.,,,,Spend up to 3 loot. One Beast gains Health equal to the amount spent.,,,,Action (Quick or Main TBD): Play a Potion or Scroll from your Stash.,Draft,Core rules,Action type open.,lizardman
+Luva Lightfist,,Hero,,,Priest,Guild: Dwarf,8,0,4,,Start of turn: all your other Dwarves gain 1 Attack and 1 Armor until the start of your next turn.,,,,Remove all negative effects from a Dwarf Hero or Companion.,,,,"Action (Quick or Main TBD): Spell Attack, Hold Person (3 loot): the target Hero cannot use Reactions until the end of your turn.",Draft,Core rules,Action type open.,luva-lightfist
+Banshee of Lady Rose,,Hero,,,Wizard,Undead,4,3,3,,Attack actions cannot target this Hero. Its Armor also works against magic attacks.,,,,,,Stash all Companions bonded to this Hero.,,"Action (Quick or Main TBD): Stash the top 2 cards of your deck, then play a Spell from your hand or Stash. Then Charm 1 Hero of your choice (check).",Draft,Core rules,Action type open. Bond keyword added in 2.1. Charm is still a check.,banshee-of-lady-rose
+Phoenix,,Hero,,,Wizard,Beast,4,3,3,,Your fire Spells deal 1 more damage.,,,,,,You may play this card for free.,,"Action (Quick or Main TBD): Spell Attack, In Flames: exhaust a Companion and deal damage equal to its play cost.",Draft,Core rules,Action type open.,phoenix
+Morwen,,Hero,,,Wizard,Guild: Elf,4,3,2,,"Spells cost 1 less for every other Elf you control. If a monster is defeated on your opponent's turn, draw 1 card, then exhaust 1.",,,,,,,,Action (Quick or Main TBD): Spell: spend 2 loot and exhaust 2 Spells from your hand. Take another Dungeon Update phase. You do not lose loot if you Flee.,Draft,Core rules,Action type open.,morwen
+Gladiator,4,Heroic Class,,Free Action,Warrior,,15,4,4,,,,,,,"Put 1 Warrior Gear from your hand and 1 from your Stash on any of your Warrior Heroes, free, as this Hero's Quick Action.",,You may play a Gear card from your hand or Stash for its cost and equip it to this card.,,Final,Warrior Handbook,,gladiator
+Barbarian,4,Heroic Class,,Free Action,Warrior,,15,6,2,,,"Spend Health to gain Attack this turn. Every 2 Health spent gives +1 Attack, up to +5.","Deal half your Attack, rounded down, to two creatures of your choice.",,,,,,,Final,Warrior Handbook,,barbarian
+Wizard Slayer,4,Heroic Class,,Free Action,Warrior,,15,4,4,,,,,,Cancel all effects and damage of one combat Spell your opponent used.,Exhaust an Item equipped to a Wizard.,,Ignore Item effects and triggers on your opponent's Heroes. Your attack does not ignore Armor.,,Final,Warrior Handbook,,wizard-slayer
+Berserker,3,Subclass,,Free Action,Warrior,,,,,,Items no longer give this Hero Armor. Its base Armor is converted into bonus Attack.,,,,,,,,,Final,Warrior Handbook,,berserker
+Runecaster,3,Subclass,,Free Action,Warrior,,,,,,This Hero can use Wizard Spells and Items.,,,,,,,,,Final,Warrior Handbook,,runecaster
+Defender,3,Subclass,,Free Action,Warrior,,,,,,Equip a Shield (any Item with the Shield tag) to this Hero. It loses Counterattack but may use a Shield's Reaction twice in the Reaction Phase.,,,,,,,,,Draft,Warrior Handbook,Which cards get the Shield tag is still to do.,defender
+Cavalier,4,Subclass,,Free Action,Warrior,,,,,,"On play, exhaust a Beast Companion from your Stash. The Hero gains that Beast's Attack and Armor. When this Hero is exhausted, you lose 4 loot instead of 3.",,,,,,,,,Final,Warrior Handbook,,cavalier
+Undead Hunter,3,Subclass,,Free Action,Warrior,,,,,,+2 damage when attacking undead creatures. Undead creatures you control deal 2 less damage when attacking.,,,,,,,,,Final,Warrior Handbook,,undead-hunter
+Blackguard,3,Subclass,,Free Action,Warrior,,,,,,This Hero becomes undead.,,,,,Summon a 3/3 demon token. Damage it deals heals this Hero by the same amount.,,,,Final,Warrior Handbook,,blackguard
+Archer,3,Subclass,,Free Action,Warrior,,,,,,Bows and Crossbows cost 1 less and deal 1 extra damage for this Hero. It can no longer use melee or armor Items.,,,,,,,,,Final,Warrior Handbook,,archer
+Stalker,3,Subclass,,Free Action,Warrior,,,,,,,After the Reaction Phase: Equip (1) a weapon to this Hero and deal damage to the target equal to the weapon's bonus damage.,,,,,,,,Final,Warrior Handbook,,stalker
+Beast Master,3,Subclass,,Free Action,Warrior,,,,,,,,,,,,,Play a Beast costing 1 or less from your Stash for free. It attacks this Hero's target.,,Final,Warrior Handbook,,beast-master
+Battle Axe,2,Item,Gear,Quick Action,Warrior,,,2,,Weapon,,,,,,,,,Stash Action: Equip (1) as a Quick Action.,Final,Warrior Handbook,,battle-axe
+Full-plate,3,Item,Gear,Quick Action,Warrior,,,,3,Armor,,,,,,,,,Stash Action: Equip (1) as a Quick Action.,Final,Warrior Handbook,,full-plate
+Tower Shield,2,Item,Gear,Quick Action,Warrior,,,,1,Shield,,,,,"When one of your creatures is targeted by a non-spell attack, change the target to this Hero and reduce total damage it takes this turn by 2.",,,,,Final,Warrior Handbook,,tower-shield
+Buckler,0,Item,Gear,Quick Action,Neutral,,,,,Armor,,,,,"When one of your creatures is targeted by a non-spell attack, change the target to this Hero.",,,,,Final,Neutral Cards,Shield tag not decided yet.,buckler
+Hide,0,Item,Gear,Quick Action,Neutral,,,,,Armor,,,,,Reduce the damage of an attack against this Hero by 2.,,,,,Final,Neutral Cards,,hide
+Helmet,1,Item,Gear,Quick Action,Neutral,,,,1,Armor,,,,,,,,,,Final,Neutral Cards,,helmet
+Ring Armor,2,Item,Gear,Quick Action,Neutral,,,,2,Armor,,,,,,,,,,Final,Neutral Cards,,ring-armor
+Javelin,1,Item,Gear,Quick Action,Neutral,,,,,Weapon,Ranged.,,,,,,,,Stash Action: Equip (1).,Final,Neutral Cards,,javelin
+Bow,1,Item,Gear,Quick Action,Neutral,,,1,,Weapon,Ranged.,,,,,,,,,Final,Neutral Cards,,bow
+Crossbow,2,Item,Gear,Quick Action,Neutral,,,1,,Weapon,Ranged.,,,,,,,,,Final,Neutral Cards,,crossbow
+Knife,2,Item,Gear,Free Action,Neutral,,,1,,Weapon,,,,,,,,,Stash Action: Equip (2).,Final,Neutral Cards,,knife
+Sickle,1,Item,Gear,Quick Action,Neutral,,,1,,Weapon,,,,,,,,,,Final,Neutral Cards,,sickle
+One-Handed Sword,2,Item,Gear,Quick Action,Neutral,,,2,,Weapon,,,,,,,,,,Final,Neutral Cards,,one-handed-sword
+Whip,0,Item,Gear,Free Action,Neutral,,,,,Weapon,+1 damage when using a Reaction.,,,,,,,,,Final,Neutral Cards,,whip
+Spear,2,Item,Gear,Quick Action,Neutral,,,1,,Weapon,+2 more damage when using a Reaction.,,,,,,,,,Final,Neutral Cards,,spear
+Flint and Steel,1,Item,Tool,Free Action,Neutral,,,,,,,"Exhaust an Item from your Stash, draw a card, then stash 1 card from your hand.",,,,,,,,Final,Neutral Cards,,flint-and-steel
+Sewing Needle,3,Item,Tool,Free Action,Neutral,,,,,,,"Exhaust 2 Companions from your Party Zone and/or Stash, then put an exhausted Companion into your Party Zone for free.",,,,,,,,Final,Neutral Cards,,sewing-needle
+Smithing Hammer,2,Item,Tool,Reaction,Neutral,,,,,,,,,,Restore all Armor on a chosen Hero before combat damage.,,,,,Final,Neutral Cards,,smithing-hammer
+Backpack,0,Item,Simple item,Free Action,Neutral,,,,,,,Stash a card from your hand.,,,,,,,,Final,Neutral Cards,,backpack
+Belt Pouch,1,Item,Simple item,Free Action,Neutral,,,,,,,Stash an Item from your Party Zone.,,,,,,,,Final,Neutral Cards,,belt-pouch
+Bell,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,bell
+Candle,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,candle
+Glass Bottle,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,glass-bottle
+Lantern,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,lantern
+Magnifying Glass,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,magnifying-glass
+War Drums,,Item,Simple item,Quick Action,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,war-drums
+Lute,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,lute
+Rope,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,rope
+Soap,,Item,Simple item,Quick Action,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,soap
+Wineskin,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,wineskin
+Boots,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,boots
+Tabard,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,tabard
+Butter,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,butter
+Eggs,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,eggs
+Rice,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,rice
+Beer,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,beer
+Cheese,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,cheese
+Ghost Bat,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,ghost-bat
+Haunted Boulder,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,haunted-boulder
+Zombie Cat,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,zombie-cat
+Hollow Sisters,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,hollow-sisters
+Tiny Abomination,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,tiny-abomination
+Zombie,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,zombie
+Lynx Medic,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,lynx-medic
+Chameleon,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,chameleon
+The Mole Twins,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,the-mole-twins
+Giant Spider,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,giant-spider
+Drill Worm,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,drill-worm
+Toad Knight,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,toad-knight
+Jester,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,jester
+Light Bearer,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,light-bearer
+Thumper,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,thumper
+Footmen,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,footmen
+Squire,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,squire
+Brewmaster,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,brewmaster
+Stone Troll Witch,,Companion,,,,Neutral,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,stone-troll-witch
+Excited Miner,,Companion,,,,Neutral,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,excited-miner
+Cloak,,Item,Gear,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,cloak
+Hand Crossbow,,Item,Gear,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,hand-crossbow
+Twin Daggers,,Item,Gear,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,twin-daggers
+Robes,,Item,Gear,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,robes
+Spirit Staff,,Item,Gear,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,spirit-staff
+Crown,,Item,Gear,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,crown
+Wand,,Item,Gear,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,wand
+Orb,,Item,Gear,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,orb
+Amulet,,Item,Gear,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,amulet
+Sword,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,sword
+Shield,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,shield
+Bag of Holding,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,bag-of-holding
+Fancy Hat,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fancy-hat
+Armor,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,armor
+Ring,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,ring
+Fancy Bowtie,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fancy-bowtie
+Shadow Step,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,shadow-step
+Dismantle,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,dismantle
+Poison Strikes,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,poison-strikes
+Fan of Knives,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fan-of-knives
+Smash,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,smash
+Spell Deflect,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,spell-deflect
+Thorn Armor,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,thorn-armor
+Troll's Blood,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,troll-s-blood
+Heal,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,heal
+Resurrection,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,resurrection
+Bless,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,bless
+Soul Bond,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,soul-bond
+Cone of Cold,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,cone-of-cold
+Fireball,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fireball
+Shocking Grasp,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,shocking-grasp
+Haste,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,haste
+Disengage,,Spell,,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,disengage
+Rest,,Spell,,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,rest
+</script>
+<script type="text/csv" id="csv-encounters">
+Name,Chapter,Slot,New Encounter,Monsters,Monster Count,End Phase,Reward,Status,Notes,ID
+Lightfist Inn,1,Starting,"Look at the top 3 cards of your main deck. Stash any Items, put the rest on the bottom.",1 Mattress Goblin (5 Health),1,Deal 3 damage to your highest Health Hero.,2 loot.,Final,,enc-lightfist-inn
+Fireforge Tavern,1,Starting,"Look at the top 3 cards of your main deck. Stash any Spells, put the rest on the bottom.",1 Drunken Witch (5 Health),1,Deal 3 damage to your highest Health Hero.,2 loot.,Final,,enc-fireforge-tavern
+Stockade,1,Starting,"Look at the top 3 cards of your main deck. Stash any Companions, put the rest on the bottom.",1 Infected Guard (5 Health),1,Deal 3 damage to your highest Health Hero.,2 loot.,Final,,enc-stockade
+Ambush at the Inn,2,Mid-tier,One of your Heroes (your choice) is Slowed this turn.,"2 Goblins (3 Health each), 1 Orc Brute (10 Health)",3,"If the Orc Brute is alive, all your creatures take 2 damage. If it's dead, they take 1.","2 loot for the Orc Brute, 1 per Goblin.",Final,Retuned by Mitch in 2.0. Orc Boss renamed Orc Brute.,enc-ambush-at-the-inn
+Local Graveyard,2,Mid-tier,A random Hero of yours is Disarmed this turn.,3 Zombies (5 Health each),3,Each Zombie deals 2 damage to your highest Health Hero.,"1 loot each, +1 if all die in one turn.",Final,Retuned by Mitch in 2.0.,enc-local-graveyard
+Watch House on Fire,2,Mid-tier,"Exhaust the top 3 cards of your deck. Add 1 Hero, Heroic Class or Subclass card exhausted this way to your hand.",2 Orcs (7 Health each),2,Each Orc deals 3 damage to a random Hero of yours.,"2 loot each, +2 if both die in one turn.",Final,Retuned by Mitch in 2.0.,enc-watch-house-on-fire
+The Dark Gates,3,Mid-tier,(blank),1 Ogre (15 Health),1,"Deal 6 damage to your Hero with the highest current Armor. If all are at 0 Armor, hit the highest base Armor instead.",3 loot.,Draft,New Encounter text is blank. Retuned by Mitch in 2.0.,enc-the-dark-gates
+Castle Courtyard,3,Mid-tier,Your lowest Health Hero takes 3 damage.,3 Worgs (5 Health each),3,Each Worg deals 3 damage to your lowest Health Hero.,"1 loot each, +1 if all die in one turn.",Final,Retuned by Mitch in 2.0.,enc-castle-courtyard
+"Lillith, the Succubus",3,Mini-Boss,A random Hero of yours is Charmed until your next turn and is forced to attack another random Hero of yours.,1 Succubus (30 Health),1,Charm a random Hero of yours until the end of your next turn. On that turn it is forced to attack another random Hero of yours.,"5 loot, and remove all damage from one Hero of your choice.",Final,Charmed defined in 1.1: this Hero cannot attack monsters. Retuned by Mitch in 2.0.,enc-lillith-the-succubus
+Madman's Pathway,4,Mid-tier,Reveal the top card of your Encounter deck and leave it face up on top until the Floating Eye is defeated. It is not in play and none of its effects trigger.,1 Floating Eye (5 Health),1,Reveal the top card of your main deck. Deal damage equal to its cost to a random creature you control.,"1 loot. Draw a card, and you may stash it.",Final,,enc-madman-s-pathway
+Den of Scattered Bones,4,Mid-tier,(blank),10 Skeletons (1 Health each),10,Each Skeleton deals 1 damage to your highest Health Hero.,2 loot to the player who slays the last Skeleton.,Draft,New Encounter text is blank. Reward retuned from 5 to 2 loot in 2.0.,enc-den-of-scattered-bones
+Oozing Hallway,4,Mid-tier,Your highest Health Hero is Feared until the start of your next turn and takes 2 damage.,1 Gelatinous Cube (15 Health),1,Your Hero with the 2nd lowest Health is Feared until the start of your next turn and takes 2 damage.,2 loot. Take 1 Hero card and 1 Item card from your Exhausted pile into your hand.,Final,Retuned by Mitch in 2.0.,enc-oozing-hallway
+Ritual Chamber,4,Mid-tier,"Exhaust a Hero in your Party Zone and all cards equipped to it. Choose a different Hero from your Exhausted pile and place it in your Party Zone. It cannot take any actions until your next turn. Do only what you can: if there is no Hero in your Exhausted pile, nothing comes back.",Ritual Chalice and Ritual Knife (10 Health each),2,"If the Chalice is in play, all Heroes (yours and your opponent's) lose 2 Health. If the Knife is in play, both players may exhaust up to 2 Companions. For every Companion you don't exhaust, the other player gains 2 loot.",3 loot each. Defeating the Chalice heals all Heroes (both players') to full. Defeating the Knife lets both players play a Hero card from any zone in play they control.,Final,"Written by Mitch in 2.0, confirmed in 2.1. Art note: after a long series of halls, they reach a room that opens up to the Slave Pens.",enc-ritual-chamber
+Slave Pens,4,Mid-tier,You cannot Flee this room. You cannot make any attack actions targeting outside of this Encounter's monsters. Rogue Heroes ignore this effect.,"1 Chain Devil (10 Health), 3 Imps (2 Health each)",4,Randomly select one of your non-Rogue Heroes. It becomes Disarmed and Feared until the start of your next turn.,"2 loot for the Chain Devil. The final blow plays 2 Human Soldier Companions (1 Attack, 1 Armor) into your Party Zone.",Draft,"Written by Mitch in 2.0. Art note: dark glow on the left of the card from the Ritual Chamber, stairs on the right at the back of the room. Soldiers' Health still to set.",enc-slave-pens
+The Loot Goblin,4,Mini-Boss,Both players may make one attack with each Hero they control. They must target the Loot Goblin with this attack.,"1 Loot Goblin (50 Health). Each time an attack made by a Hero hits the Goblin, the owner of the attack gains 1 loot.",1,The Goblin removes itself from the game. No Rewards are given.,If defeated: both players add 1 Exhausted card to their Stash.,Final,Written by Mitch in 2.0.,enc-the-loot-goblin
+Bellowing Pit,5,Mid-tier,Both players lose 3 loot.,2 Cave Trolls (20 Health each),2,Each Cave Troll deals 2 damage to any 2 creatures of your opponent's choice (8 damage total).,4 loot each.,Final,Written by Mitch in 2.0.,enc-bellowing-pit
+"Zayvrot, the Red Death",5,Boss,Every Hero you control takes 3 damage and is Feared until the start of your next turn.,1 Huge Red Dragon (50 Health),1,"The highest Health Hero in play, from either Party Zone, takes 4 damage. All other Heroes in play, on both sides, take 1.","The player who owns this Encounter gains 10 loot and draws 3 cards, no matter who defeats it.",Final,"Written by Mitch in 2.0, confirmed in 2.1: hits both teams.",enc-zayvrot-the-red-death
+</script>
+<script type="text/csv" id="csv-monsters">
+Monster,Encounter,Count,Health,Reward Loot,Total Health,Total Loot,Notes,Encounter ID
+Mattress Goblin,Lightfist Inn,1,5,2,5,2,,enc-lightfist-inn
+Drunken Witch,Fireforge Tavern,1,5,2,5,2,,enc-fireforge-tavern
+Infected Guard,Stockade,1,5,2,5,2,,enc-stockade
+Goblin,Ambush at the Inn,2,3,1,6,2,,enc-ambush-at-the-inn
+Orc Brute,Ambush at the Inn,1,10,2,10,2,,enc-ambush-at-the-inn
+Zombie,Local Graveyard,3,5,1,15,3,Bonus 1 loot if all die in one turn.,enc-local-graveyard
+Orc,Watch House on Fire,2,7,2,14,4,Bonus 2 loot if both die in one turn.,enc-watch-house-on-fire
+Ogre,The Dark Gates,1,15,3,15,3,,enc-the-dark-gates
+Worg,Castle Courtyard,3,5,1,15,3,Bonus 1 loot if all die in one turn.,enc-castle-courtyard
+Succubus,"Lillith, the Succubus",1,30,5,30,5,Also remove all damage from one Hero.,enc-lillith-the-succubus
+Floating Eye,Madman's Pathway,1,5,1,5,1,Also draw a card and you may stash it.,enc-madman-s-pathway
+Skeleton,Den of Scattered Bones,10,1,0,10,0,2 loot to whoever slays the last Skeleton.,enc-den-of-scattered-bones
+Gelatinous Cube,Oozing Hallway,1,15,2,15,2,Also 1 Hero and 1 Item from Exhausted to hand.,enc-oozing-hallway
+Ritual Chalice,Ritual Chamber,1,10,3,10,3,Defeating it heals all Heroes to full.,enc-ritual-chamber
+Ritual Knife,Ritual Chamber,1,10,3,10,3,Defeating it lets both players play a Hero.,enc-ritual-chamber
+Chain Devil,Slave Pens,1,10,2,10,2,,enc-slave-pens
+Imp,Slave Pens,3,2,0,6,0,Final blow plays 2 Human Soldiers.,enc-slave-pens
+The Loot Goblin,The Loot Goblin,1,50,0,50,0,Hero hits give 1 loot each.,enc-the-loot-goblin
+Cave Troll,Bellowing Pit,2,20,4,40,8,,enc-bellowing-pit
+Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and draws 3.,enc-zayvrot-the-red-death
+</script>
+<script type="application/json" id="art-map">{}</script>
+
+
+<div id="app"></div>
+<script>
+// Greed: tiny CSV parser (RFC 4180: quotes, escaped quotes, newlines in cells).
+// Returns an array of row objects keyed by the header row.
+(function (G) {
+  G.parseCSV = function (text) {
+    text = String(text || '').replace(/^﻿/, '');
+    const rows = [];
+    let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { cell += '"'; i++; } else q = false;
+        } else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    const nonEmpty = rows.filter(r => r.some(x => x.trim() !== ''));
+    if (!nonEmpty.length) return [];
+    const hdr = nonEmpty[0].map(h => h.trim());
+    return nonEmpty.slice(1).map(r => {
+      const o = {};
+      hdr.forEach((h, i) => { if (h) o[h] = (r[i] || '').trim(); });
+      return o;
+    });
+  };
+})(globalThis.Greed = globalThis.Greed || {});
+
+</script>
+<script>
+// Greed data layer: turns the workbook CSV exports into card and encounter
+// definitions. Nothing about specific cards is hard-coded here; card text and
+// stats come from the CSV. Only keyword patterns (Equip (X), Ranged) are read.
+(function (G) {
+  const num = v => {
+    if (v === undefined || v === null || String(v).trim() === '') return null;
+    const n = parseFloat(v);
+    return isNaN(n) ? null : n;
+  };
+  const EFFECT_COLS = ['Passive', 'Free Action', 'Quick Action', 'Main Action', 'Reaction',
+    'On Play', 'On Death', 'When Attacking', 'Other Effects'];
+
+  // Types the engine knows how to put into play.
+  G.PLAYABLE_TYPES = ['Hero', 'Heroic Class', 'Subclass', 'Companion', 'Spell', 'Item', 'Trap'];
+
+  function normCard(r) {
+    const tribe = r['Tribe'] || '';
+    const allText = EFFECT_COLS.map(c => r[c] || '').join(' ');
+    const other = r['Other Effects'] || '';
+    const eq = other.match(/Stash Action:\s*Equip\s*\((\d+)\)(.*)/i);
+    const c = {
+      id: r['ID'], name: r['Name'], cost: num(r['Cost']), type: r['Type'],
+      subtype: r['Subtype'] || '', playAs: r['Play As'] || '', cls: r['Class'] || '',
+      tribe, tribeBase: tribe.split(':')[0].trim(), race: (tribe.split(':')[1] || '').trim(),
+      health: num(r['Health']), attack: num(r['Attack']), armor: num(r['Armor']),
+      tags: (r['Tags'] || '').split(/[,;]/).map(s => s.trim()).filter(Boolean),
+      effects: {}, status: r['Status'] || '', source: r['Source'] || '', notes: r['Notes'] || '',
+      ranged: /\bRanged\b/.test(r['Passive'] || ''),
+      stashEquip: eq ? { x: parseInt(eq[1], 10), quick: /Quick Action/i.test(eq[2]) } : null,
+    };
+    EFFECT_COLS.forEach(col => { if (r[col]) c.effects[col] = r[col]; });
+    c.isGear = c.type === 'Item' && c.subtype === 'Gear';
+    c.blank = c.status === 'Blank';
+    c.playable = !c.blank && G.PLAYABLE_TYPES.includes(c.type) &&
+      (c.type !== 'Companion' || c.health !== null); // Companions need stats to be playable
+    c.allText = allText;
+    return c;
+  }
+
+  function normEncounter(r) {
+    return {
+      id: r['ID'], name: r['Name'], chapter: num(r['Chapter']), slot: r['Slot'],
+      newEncounter: r['New Encounter'], monstersText: r['Monsters'], endPhase: r['End Phase'],
+      reward: r['Reward'], status: r['Status'], notes: r['Notes'] || '', monsters: [],
+    };
+  }
+
+  // texts: { cards, encounters, monsters } raw CSV strings
+  G.loadData = function (texts) {
+    const db = { cards: {}, encounters: {}, warnings: [] };
+    G.parseCSV(texts.cards).forEach(r => {
+      if (!r['ID']) { db.warnings.push('Card without ID skipped: ' + (r['Name'] || '?')); return; }
+      if (db.cards[r['ID']]) db.warnings.push('Duplicate card ID: ' + r['ID']);
+      db.cards[r['ID']] = normCard(r);
+    });
+    G.parseCSV(texts.encounters).forEach(r => {
+      if (!r['ID']) return;
+      db.encounters[r['ID']] = normEncounter(r);
+    });
+    G.parseCSV(texts.monsters).forEach(r => {
+      const e = db.encounters[r['Encounter ID']];
+      if (!e) { db.warnings.push('Monster row for unknown encounter: ' + r['Encounter ID']); return; }
+      e.monsters.push({ name: r['Monster'], count: num(r['Count']) || 1,
+        health: num(r['Health']) || 1, reward: num(r['Reward Loot']) || 0, notes: r['Notes'] || '' });
+    });
+    Object.values(db.encounters).forEach(e => {
+      if (!e.monsters.length) db.warnings.push('Encounter has no monster rows: ' + e.id);
+    });
+    db.counts = {
+      cards: Object.keys(db.cards).length,
+      playable: Object.values(db.cards).filter(c => c.playable).length,
+      encounters: Object.keys(db.encounters).length,
+    };
+    return db;
+  };
+})(globalThis.Greed = globalThis.Greed || {});
+
+</script>
+<script>
+// Greed rules config. Numbers from the rules doc (2.1) plus one flag per open
+// ruling. Open rulings are NOT decided here: each default is "how the doc
+// currently reads" and can be flipped from the Rules flags screen to test.
+(function (G) {
+  G.RULES_VERSION = '2.1';
+
+  // [key, default, label, group, note]
+  const FLAGS = [
+    // Settled numbers (doc 2.1)
+    ['startingLoot', 20, 'Starting loot', 'Rules 2.1', 'Setting up'],
+    ['winLoot', 50, 'Win at end of turn with this much loot', 'Rules 2.1', 'How to win'],
+    ['startHand', 7, 'Opening hand size', 'Rules 2.1', 'Setting up'],
+    ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.1', 'Decks and zones'],
+    ['heroDeathLoss', 3, 'Loot lost when your Hero dies', 'Rules 2.1', 'End Phase'],
+    ['heroKillGain', 3, 'Loot gained for killing an enemy Hero', 'Rules 2.1', 'End Phase'],
+    ['companionDeathLoss', 1, 'Loot lost when your Companion dies', 'Rules 2.1', 'End Phase'],
+    ['fleeLoss', 3, 'Loot lost when you Flee', 'Rules 2.1', 'Keywords: Flee'],
+    ['stashHitLoss', 3, 'Loot lost per hit on an undefended Stash', 'Rules 2.1', 'Combat Phase'],
+    ['counterattackCost', 2, 'Counterattack cost (loot)', 'Rules 2.1', 'Card types: Hero'],
+    ['encounterIgnoresArmor', true, 'Encounter damage ignores Armor (testing)', 'Rules 2.1', 'Stats: Armor, marked Testing only'],
+    ['blankHeroCost', 0, 'Cost used for Heroes (their cost is blank)', 'Rules 2.1', 'Hero costs are on hold until the other classes are built'],
+    // Open rulings
+    ['R29_trapsAtOnce', 0, 'R29 Traps: max face-down at once (0 = no cap)', 'Open rulings', 'Doc says place up to 1 per turn, no cap stated'],
+    ['R29_springsPerReaction', 0, 'R29 Traps: max springs per Reaction Phase (0 = any)', 'Open rulings', 'Doc says spring any number'],
+    ['R29_springUsesReaction', false, 'R29 Traps: springing uses a creature\'s Reaction', 'Open rulings', 'Doc lists Traps separately from creature Reactions'],
+    ['R30_magicIgnoresArmor', true, 'R30 Poisoned: magic damage ignores Armor', 'Open rulings', 'Read from Banshee: "Its Armor also works against magic attacks"'],
+    ['R30_poisonOnFree', true, 'R30 Poisoned: Free Actions count as actions', 'Open rulings', 'Doc: "any kind of action"'],
+    ['R30_poisonOnReaction', true, 'R30 Poisoned: Reactions count as actions', 'Open rulings', 'Doc: "any kind of action"'],
+    ['R31_meleeIsMain', true, 'R31 Melee Attack is a Main Action (off = Quick)', 'Open rulings', 'Doc just says Action'],
+    ['R31_companionsAttack', true, 'R31 Companions can attack', 'Open rulings', 'Doc: "attack with any eligible creatures"'],
+    ['R31_startersActTurn1', true, 'R31 Starting Heroes can act on turn 1', 'Open rulings', 'Doc: first player\'s creatures can only attack monsters on turn 1'],
+    ['R32_revertCarriesDamage', false, 'R32 Heroic Class revert: damage carries over (set to 1 if lethal)', 'Open rulings', 'Doc: Hero goes back to the damage it had'],
+    ['R28_soldierHealth', 1, 'R28 Slave Pens Human Soldier Health', 'Open rulings', 'Soldiers are 1 Attack, 1 Armor, Health not set'],
+    // Gaps: the doc is silent, the engine needs an answer. Candidates for new rulings.
+    ['gap_counterOnlyAttackers', true, 'Gap: Counterattack can only target creatures that attacked this turn', 'Doc is silent', ''],
+    ['gap_reactionWithoutAttacks', false, 'Gap: Reaction Phase happens even with no attacks', 'Doc is silent', 'Off skips the hand-off when nobody attacked'],
+    ['gap_usedItemsExhaust', true, 'Gap: non-Gear Items are Exhausted after use (off = Stash)', 'Doc is silent', ''],
+  ];
+  G.CONFIG_FLAGS = FLAGS.map(([key, def, label, group, note]) => ({ key, def, label, group, note }));
+  G.defaultConfig = function () {
+    const c = { rulesVersion: G.RULES_VERSION };
+    FLAGS.forEach(f => { c[f[0]] = f[1]; });
+    return c;
+  };
+})(globalThis.Greed = globalThis.Greed || {});
+
+</script>
+<script>
+// Greed engine. Pure rules: no DOM. The whole game is one plain JSON object
+// (state). engine.apply(state, action) returns a NEW state. The same engine
+// will drive hot-seat, the AI opponent and online play.
+(function (G) {
+  const PHASES = ['start', 'draw', 'dungeon', 'precombat', 'combat', 'reaction', 'end'];
+  G.PHASE_NAMES = { setup: 'Setup', start: 'Start', draw: 'Draw', dungeon: 'Dungeon Update',
+    precombat: 'Pre-Combat', combat: 'Combat', reaction: 'Reaction', end: 'End', over: 'Game over' };
+  const END_STEPS = ['encOwn', 'encOpp', 'rewards', 'deaths', 'guild', 'win', 'next'];
+
+  G.createEngine = function (db, config) {
+    const cfg = Object.assign(G.defaultConfig(), config || {});
+    const H = () => G.handlers; // card + encounter handlers (effects.js)
+
+    // ---------- small helpers ----------
+    const clone = s => JSON.parse(JSON.stringify(s));
+    function rand(s) { // mulberry32, state kept in s.rng so games replay exactly
+      s.rng = (s.rng + 0x6D2B79F5) >>> 0;
+      let t = s.rng;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    const randInt = (s, n) => Math.floor(rand(s) * n);
+    const pick = (s, arr) => arr[randInt(s, arr.length)];
+    function shuffle(s, arr) {
+      for (let i = arr.length - 1; i > 0; i--) { const j = randInt(s, i + 1); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+      return arr;
+    }
+    const opp = p => 1 - p;
+    function log(s, text, p) { s.log.push({ turn: s.turn, p: p === undefined ? null : p, text }); }
+    const obj = (s, uid) => s.objs[uid];
+    function def(s, uid) {
+      const o = s.objs[uid];
+      if (!o) return null;
+      if (o.token) return o.token;
+      return db.cards[o.id] || null;
+    }
+    const nameOf = (s, uid) => { const o = s.objs[uid]; return o ? (o.kind === 'monster' ? o.name : (def(s, uid) || {}).name || o.id) : '?'; };
+    const pname = (s, p) => s.players[p].name;
+
+    function newObj(s, fields) {
+      const uid = 'u' + (s.nextUid++);
+      s.objs[uid] = Object.assign({ uid }, fields);
+      return uid;
+    }
+    function creatureInit(o) {
+      o.damage = 0; o.armorDmg = 0; o.conds = []; o.mods = []; o.gear = []; o.bonded = [];
+      o.subclass = null; o.heroic = null; o.used = { main: false, quick: false, reaction: false };
+      o.killer = undefined;
+    }
+
+    // ---------- loot ----------
+    function gainLoot(s, p, n, why) {
+      if (!n) return;
+      s.players[p].loot += n;
+      log(s, `${pname(s, p)} gains ${n} loot${why ? ' (' + why + ')' : ''}. Now ${s.players[p].loot}.`, p);
+    }
+    function loseLoot(s, p, n, why) {
+      if (!n) return 0;
+      const P = s.players[p];
+      const lost = Math.min(P.loot, n);
+      P.loot -= lost;
+      log(s, `${pname(s, p)} loses ${lost} loot${why ? ' (' + why + ')' : ''}. Now ${P.loot}.`, p);
+      return lost;
+    }
+    function stealLoot(s, from, to, n, why) {
+      const got = loseLoot(s, from, n, why);
+      if (got) gainLoot(s, to, got, why);
+    }
+
+    // ---------- zones ----------
+    const ZONES = ['deck', 'hand', 'stash', 'exhausted', 'party', 'traps'];
+    function zoneOf(s, uid) {
+      const o = s.objs[uid];
+      if (!o || o.owner === undefined) return null;
+      const P = s.players[o.owner];
+      for (const z of ZONES) if (P[z].includes(uid)) return z;
+      return null;
+    }
+    function removeFromZones(s, uid) {
+      const o = s.objs[uid];
+      const P = s.players[o.owner];
+      ZONES.forEach(z => { const i = P[z].indexOf(uid); if (i >= 0) P[z].splice(i, 1); });
+    }
+    function moveTo(s, uid, zone, where) {
+      const o = s.objs[uid];
+      removeFromZones(s, uid);
+      if (o.token) { delete s.objs[uid]; return; } // tokens leave play entirely
+      if (zone === 'party') creatureInit(o); else if (zone !== 'attached') { delete o.attachedTo; }
+      if (zone !== 'attached') s.players[o.owner][zone][where === 'bottom' ? 'push' : (where === 'top' ? 'unshift' : 'push')](uid);
+    }
+    function draw(s, p, n) {
+      const P = s.players[p];
+      for (let i = 0; i < n; i++) {
+        if (!P.deck.length) { log(s, `${P.name}'s Main deck is empty, no card drawn.`, p); return; }
+        P.hand.push(P.deck.shift());
+      }
+      log(s, `${P.name} draws ${n} card${n > 1 ? 's' : ''}.`, p);
+    }
+    function stashCard(s, uid, why) {
+      const o = s.objs[uid];
+      moveTo(s, uid, 'stash');
+      log(s, `${pname(s, o.owner)} stashes ${nameOf(s, uid)}${why ? ' (' + why + ')' : ''}.`, o.owner);
+      if (H().onStash) H().onStash(s, api, o.owner, uid);
+    }
+    function exhaustCard(s, uid, why) {
+      const o = s.objs[uid];
+      if (o.token) { removeFromZones(s, uid); delete s.objs[uid]; return; }
+      moveTo(s, uid, 'exhausted');
+      log(s, `${nameOf(s, uid)} is Exhausted${why ? ' (' + why + ')' : ''}.`, o.owner);
+    }
+
+    // ---------- creatures and stats ----------
+    const isCreatureDef = d => d && (d.type === 'Hero' || d.type === 'Companion');
+    function isHero(s, uid) { const d = def(s, uid); return !!d && d.type === 'Hero'; }
+    function partyCreatures(s, p) { return s.players[p].party.filter(u => isCreatureDef(def(s, u))); }
+    function heroes(s, p) { return s.players[p].party.filter(u => isHero(s, u)); }
+    function heroClass(s, uid) { return (def(s, uid) || {}).cls; }
+    function hasCond(o, name) { return o.conds && o.conds.some(c => c.name === name); }
+    function addCond(s, uid, name, until) {
+      const o = s.objs[uid];
+      o.conds = o.conds.filter(c => c.name !== name);
+      o.conds.push({ name, until });
+      log(s, `${nameOf(s, uid)} is ${name}.`, o.owner);
+    }
+    // expiry helpers. Turn numbers are global: each player-turn is +1.
+    const untilEndOfThisTurn = s => ({ at: 'end', turn: s.turn });
+    const untilStartOfNext = (s, p) => ({ at: 'start', turn: s.turn + (p === s.active ? 2 : 1) });
+    const untilEndOfNext = (s, p) => ({ at: 'end', turn: s.turn + (p === s.active ? 2 : 1) });
+    function expire(s, at) {
+      Object.values(s.objs).forEach(o => {
+        if (o.conds) o.conds = o.conds.filter(c => !(c.until && c.until.at === at && c.until.turn <= s.turn));
+        if (o.mods) o.mods = o.mods.filter(m => !(m.until && m.until.at === at && m.until.turn <= s.turn));
+      });
+    }
+
+    function stats(s, uid) {
+      const o = s.objs[uid];
+      if (!o) return { maxHealth: 0, attack: 0, armorMax: 0, ranged: false };
+      if (o.kind === 'monster') return { maxHealth: o.maxHealth, attack: 0, armorMax: 0, ranged: false };
+      const base = o.heroic ? def(s, o.heroic) : def(s, uid);
+      let hp = base.health || 0, atk = base.attack || 0, arm = base.armor || 0;
+      let ranged = !!base.ranged;
+      const disarmed = hasCond(o, 'Disarmed');
+      const sub = o.subclass ? def(s, o.subclass) : null;
+      const berserk = sub && sub.id === 'berserker';
+      if (!disarmed) (o.gear || []).forEach(g => {
+        const gd = def(s, g);
+        atk += gd.attack || 0;
+        if (!berserk) arm += gd.armor || 0;
+        if (gd.ranged) ranged = true;
+      });
+      (o.mods || []).forEach(m => { atk += m.attack || 0; arm += m.armor || 0; });
+      const st = { maxHealth: hp, attack: atk, armorMax: arm, ranged };
+      if (H().modifyStats) H().modifyStats(s, api, uid, st, base);
+      st.attack = Math.max(0, st.attack); st.armorMax = Math.max(0, st.armorMax);
+      return st;
+    }
+    function health(s, uid) { const o = s.objs[uid]; return stats(s, uid).maxHealth - (o.damage || 0); }
+    function armorNow(s, uid) { const o = s.objs[uid]; return Math.max(0, stats(s, uid).armorMax - (o.armorDmg || 0)); }
+    function alive(s, uid) { const o = s.objs[uid]; return !!o && !o.dead && health(s, uid) > 0; }
+
+    // kind: combat | encounter | magic | lose. source: player index who caused it, or null.
+    function damage(s, uid, amount, kind, source, why) {
+      const o = s.objs[uid];
+      if (!o || amount <= 0) return 0;
+      let ign = kind === 'lose' || (kind === 'encounter' && cfg.encounterIgnoresArmor) ||
+        (kind === 'magic' && cfg.R30_magicIgnoresArmor);
+      if (kind === 'magic' && H().armorStopsMagic && H().armorStopsMagic(s, api, uid)) ign = false;
+      let left = amount, absorbed = 0;
+      if (!ign && o.kind !== 'monster') {
+        absorbed = Math.min(armorNow(s, uid), left);
+        o.armorDmg = (o.armorDmg || 0) + absorbed; left -= absorbed;
+      }
+      const wasAlive = health(s, uid) > 0;
+      o.damage = (o.damage || 0) + left;
+      const hp = health(s, uid);
+      log(s, `${nameOf(s, uid)} takes ${amount} ${kind === 'lose' ? 'Health loss' : kind + ' damage'}` +
+        (absorbed ? ` (${absorbed} to Armor)` : '') + `${why ? ' from ' + why : ''}. Health ${Math.max(0, hp)}/${stats(s, uid).maxHealth}.`, o.owner);
+      if (wasAlive && hp <= 0) {
+        o.killer = source === undefined ? null : source;
+        if (o.kind === 'monster') { o.diedTurn = s.turn; log(s, `${o.name} is defeated.`); }
+        else log(s, `${nameOf(s, uid)} drops to 0 Health.`, o.owner);
+      }
+      if (H().afterDamage) H().afterDamage(s, api, uid, amount, kind, source);
+      return left;
+    }
+    function heal(s, uid, n) {
+      const o = s.objs[uid];
+      const before = o.damage;
+      o.damage = n === Infinity ? 0 : Math.max(0, o.damage - n);
+      if (before !== o.damage) log(s, `${nameOf(s, uid)} heals ${before - o.damage}.`, o.owner);
+    }
+    function tookAction(s, uid, kind) { // Poisoned: 1 magic damage per action (R30)
+      const o = s.objs[uid];
+      if (!hasCond(o, 'Poisoned')) return;
+      if (kind === 'free' && !cfg.R30_poisonOnFree) return;
+      if (kind === 'reaction' && !cfg.R30_poisonOnReaction) return;
+      damage(s, uid, 1, 'magic', null, 'Poisoned');
+    }
+    const enteredThisTurn = (s, o) => o.entered === s.turn || (o.entered === 0 && !cfg.R31_startersActTurn1 && s.turn <= 2);
+    function canQuick(s, uid) { const o = s.objs[uid]; return !o.used.quick && !hasCond(o, 'Slowed') && !enteredThisTurn(s, o); }
+    function canMain(s, uid) { const o = s.objs[uid]; return !o.used.main && !enteredThisTurn(s, o); }
+
+    // ---------- deaths ----------
+    function killCreature(s, uid) {
+      const o = s.objs[uid], p = o.owner, d = def(s, uid);
+      log(s, `${nameOf(s, uid)} dies.`, p);
+      if (d.effects && d.effects['On Death']) log(s, `On Death (resolve by hand if needed): ${d.effects['On Death']}`, p);
+      if (H().onDeath) H().onDeath(s, api, uid);
+      if (d.type === 'Hero') {
+        let loss = cfg.heroDeathLoss;
+        if (o.subclass && def(s, o.subclass).id === 'cavalier') loss = 4;
+        loseLoot(s, p, loss, 'Hero died');
+        const oppKilled = o.killer === opp(p);
+        if (o.heroic) gainLoot(s, opp(p), cfg.heroKillGain, 'Heroic Class exhausted early');
+        else if (oppKilled) gainLoot(s, opp(p), cfg.heroKillGain, 'killed a Hero');
+        o.gear.forEach(g => exhaustCard(s, g, 'its Hero died'));
+        if (o.subclass) exhaustCard(s, o.subclass, 'its Hero died');
+        if (o.heroic) exhaustCard(s, o.heroic, 'its Hero died');
+        o.gear = []; o.subclass = null; o.heroic = null;
+        exhaustCard(s, uid);
+      } else {
+        loseLoot(s, p, cfg.companionDeathLoss, 'Companion died');
+        if (o.token) { removeFromZones(s, uid); delete s.objs[uid]; }
+        else stashCard(s, uid, 'Companion died');
+      }
+    }
+
+    // ---------- encounters ----------
+    function monstersOf(s, p) {
+      const e = s.players[p].encounter;
+      return e ? e.monsters.filter(m => s.objs[m] && !s.objs[m].dead) : [];
+    }
+    const aliveMonsters = (s, p) => monstersOf(s, p).filter(m => alive(s, m));
+    function encDef(s, p) { const e = s.players[p].encounter; return e ? db.encounters[e.id] : null; }
+    function canFlee(s, p) {
+      const e = s.players[p].encounter, d = encDef(s, p);
+      if (!e || !d) return true;
+      if (d.slot === 'Boss' || d.slot === 'Mini-Boss') return false;
+      return !e.noFlee;
+    }
+    function clearEncounter(s, p) {
+      const e = s.players[p].encounter;
+      if (!e) return;
+      e.monsters.forEach(m => delete s.objs[m]);
+      s.players[p].encounter = null;
+    }
+    function flipEncounter(s, p, opts) {
+      const P = s.players[p];
+      opts = opts || {};
+      if (P.encounter && aliveMonsters(s, p).length && !opts.noFlee) {
+        log(s, `${P.name} Flees ${encDef(s, p).name}. No Rewards.`, p);
+        if (!opts.noFleeLoss) loseLoot(s, p, cfg.fleeLoss, 'Flee');
+      }
+      clearEncounter(s, p);
+      let id;
+      if (P.heroesReward) id = P.ch1;
+      else id = P.encDeck.shift();
+      if (!id) { log(s, `${P.name}'s Encounter deck is empty.`, p); return; }
+      const d = db.encounters[id];
+      P.encounter = { id, monsters: [], noFlee: false };
+      d.monsters.forEach(m => {
+        for (let i = 1; i <= m.count; i++) {
+          P.encounter.monsters.push(newObj(s, { kind: 'monster', owner: p, enc: id,
+            name: m.count > 1 ? `${m.name} ${i}` : m.name, base: m.name,
+            maxHealth: m.health, reward: m.reward, damage: 0 }));
+        }
+      });
+      log(s, `${P.name} flips ${d.name} (${d.slot}).`, p);
+      if (d.newEncounter && d.newEncounter !== '(blank)') log(s, `New Encounter: ${d.newEncounter}`, p);
+      const h = H().encounters[id];
+      if (h && h.onFlip) h.onFlip(s, api, p);
+      else if (d.newEncounter && d.newEncounter !== '(blank)') log(s, '(Not automated yet: resolve by hand.)', p);
+    }
+
+    // ---------- pending choices ----------
+    // A choice pauses the game until `player` picks an option. handler names a
+    // function in G.handlers.choices so state stays plain JSON.
+    function ask(s, player, prompt, options, handler, ctx) {
+      if (!options.length) return false;
+      s.pending = { player, prompt, options, handler, ctx: ctx || {} };
+      return true;
+    }
+
+    // ---------- setup ----------
+    function buildTestDeck(s) {
+      const pool = Object.values(db.cards).filter(c => c.playable);
+      const heroesPool = pool.filter(c => c.type === 'Hero');
+      const start = shuffle(s, heroesPool.slice()).slice(0, 4).map(c => c.id);
+      const counts = {};
+      start.forEach(id => counts[id] = 1);
+      const main = [];
+      let guard = 0;
+      while (main.length < 36 && guard++ < 5000) {
+        const c = pick(s, pool);
+        const lim = c.type === 'Heroic Class' ? 1 : 3;
+        if ((counts[c.id] || 0) >= lim) continue;
+        counts[c.id] = (counts[c.id] || 0) + 1;
+        main.push(c.id);
+      }
+      const encs = Object.values(db.encounters);
+      const ch1 = pick(s, encs.filter(e => e.slot === 'Starting')).id;
+      const mids = shuffle(s, encs.filter(e => e.slot === 'Mid-tier' || e.slot === 'Mini-Boss')).slice(0, 8).map(e => e.id);
+      const boss = pick(s, encs.filter(e => e.slot === 'Boss')).id;
+      return { start, main, ch1, mids, boss };
+    }
+
+    function newGame(opts) {
+      opts = opts || {};
+      const seed = (opts.seed === undefined ? Math.floor(Math.random() * 1e9) : opts.seed) >>> 0;
+      const s = { v: 1, rulesVersion: cfg.rulesVersion, seed, rng: seed, turn: 0, active: 0,
+        phase: 'setup', step: 0, pending: null, winner: null, winReason: '', nextUid: 1, objs: {},
+        players: [], attacks: [], counters: [], flags: {}, forced: [], log: [] };
+      const names = opts.names || ['Player 1', 'Player 2'];
+      for (let p = 0; p < 2; p++) {
+        const deck = (opts.decks && opts.decks[p]) || buildTestDeck(s);
+        const P = { name: names[p], loot: cfg.startingLoot, deck: [], hand: [], stash: [], exhausted: [],
+          party: [], traps: [], encDeck: [], encounter: null, ch1: deck.ch1, heroesReward: false, deckList: deck };
+        s.players.push(P);
+        deck.start.forEach(id => { const u = newObj(s, { kind: 'card', id, owner: p }); P.party.push(u); creatureInit(s.objs[u]); s.objs[u].entered = 0; });
+        deck.main.forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
+        shuffle(s, P.deck);
+        P.encDeck = shuffle(s, deck.mids.slice()).concat([deck.boss]);
+        P.encDeck.unshift(deck.ch1);
+      }
+      log(s, `New game. Rules ${cfg.rulesVersion}. Seed ${seed}.`);
+      for (let p = 0; p < 2; p++) {
+        draw(s, p, cfg.startHand);
+        log(s, `${pname(s, p)}'s party: ${s.players[p].party.map(u => nameOf(s, u)).join(', ')}.`, p);
+      }
+      for (let p = 0; p < 2; p++) flipEncounter(s, p);
+      const rolls = [0, 0];
+      if (opts.first === 0 || opts.first === 1) s.active = opts.first;
+      else {
+        do { rolls[0] = 1 + randInt(s, 6); rolls[1] = 1 + randInt(s, 6); } while (rolls[0] === rolls[1]);
+        s.active = rolls[0] > rolls[1] ? 0 : 1;
+        log(s, `d6 roll: ${pname(s, 0)} ${rolls[0]}, ${pname(s, 1)} ${rolls[1]}.`);
+      }
+      s.first = s.active;
+      log(s, `${pname(s, s.active)} goes first.`);
+      s.turn = 1; s.phase = 'start'; s.step = 0;
+      run(s);
+      return s;
+    }
+
+    // ---------- phase machine ----------
+    function startTurnFlags(s) {
+      s.flags = { played: {}, attackedOpp: false, trapsPlaced: 0, springs: 0 };
+      s.attacks = []; s.counters = [];
+    }
+    function run(s) { // advance through automatic steps until someone must choose
+      let guard = 0;
+      while (!s.pending && !s.winner && guard++ < 200) {
+        if (s.phase === 'start') {
+          startTurnFlags(s);
+          expire(s, 'start');
+          const p = s.active, P = s.players[p];
+          log(s, `--- Turn ${s.turn}: ${P.name} ---`, p);
+          if (P.loot <= 0) { return win(s, opp(p), `${P.name} started their turn with 0 loot`); }
+          gainLoot(s, p, 1, 'Start Phase');
+          // reset action flags, revert Heroic Classes played on an earlier turn
+          Object.values(s.objs).forEach(o => { if (o.used) o.used = { main: false, quick: false, reaction: false }; });
+          P.party.forEach(u => {
+            const o = s.objs[u];
+            if (o.heroic && o.heroicTurn < s.turn) revertHeroic(s, u);
+          });
+          // Armor Up
+          P.party.forEach(u => { s.objs[u].armorDmg = 0; });
+          log(s, 'Armor Up: Armor refreshed.', p);
+          if (H().startOfTurn) H().startOfTurn(s, api, p);
+          if (s.turn === 1) { log(s, 'First player skips the Draw Phase on turn 1.', p); s.phase = 'dungeon'; }
+          else s.phase = 'draw';
+          continue;
+        }
+        if (s.phase === 'dungeon') {
+          const p = s.active;
+          if (!aliveMonsters(s, p).length) {
+            const P = s.players[p];
+            if (P.encDeck.length || P.heroesReward) { log(s, 'No monsters alive: forced flip.', p); s.phase = 'precombat'; flipEncounter(s, p); continue; }
+            s.phase = 'precombat'; continue;
+          }
+          return; // player chooses flip or stay
+        }
+        if (s.phase === 'end') {
+          const step = END_STEPS[s.step++];
+          if (!step) { s.step = 0; continue; }
+          endStep(s, step);
+          continue;
+        }
+        return; // draw, precombat, combat, reaction wait for input
+      }
+    }
+    function win(s, p, reason) {
+      s.winner = { player: p }; s.winReason = reason; s.phase = 'over'; s.pending = null;
+      log(s, `${pname(s, p)} wins: ${reason}.`, p);
+    }
+    function revertHeroic(s, uid) {
+      const o = s.objs[uid], hc = o.heroic;
+      o.heroic = null;
+      exhaustCard(s, hc, 'Heroic Class ends');
+      const max = stats(s, uid).maxHealth;
+      if (cfg.R32_revertCarriesDamage) { if (o.damage >= max) o.damage = max - 1; }
+      else o.damage = o.heroicDamageAtPlay || 0;
+      log(s, `${nameOf(s, uid)} reverts to base. Health ${health(s, uid)}/${max}.`, o.owner);
+    }
+    function endStep(s, step) {
+      const p = s.active, o = opp(p);
+      if (step === 'encOwn' || step === 'encOpp') {
+        const owner = step === 'encOwn' ? p : o;
+        if (step === 'encOpp' && !s.flags.attackedOpp) return;
+        if (!aliveMonsters(s, owner).length) return;
+        const d = encDef(s, owner);
+        log(s, `End Phase: ${d.name} (${pname(s, owner)}'s) hits ${pname(s, p)}. ${d.endPhase}`, p);
+        const h = H().encounters[d.id];
+        if (h && h.endPhase) h.endPhase(s, api, owner, p);
+        else log(s, '(Not automated yet: resolve by hand.)', p);
+        return;
+      }
+      if (step === 'rewards') {
+        for (const owner of [p, o]) {
+          const e = s.players[owner].encounter;
+          if (!e) continue;
+          const dead = e.monsters.filter(m => s.objs[m] && !s.objs[m].dead && health(s, m) <= 0);
+          if (!dead.length) continue;
+          const h = H().encounters[e.id];
+          dead.forEach(m => {
+            const mo = s.objs[m];
+            const killer = (mo.killer === 0 || mo.killer === 1) ? mo.killer : p;
+            if (!(h && h.skipBaseReward)) if (mo.reward) gainLoot(s, killer, mo.reward, `Reward: ${mo.name}`);
+            mo.dead = true; mo.rewardTo = killer;
+          });
+          if (h && h.onRewards) h.onRewards(s, api, owner, dead);
+          const d = db.encounters[e.id];
+          if (d.slot === 'Boss' && dead.length && !monstersOf(s, owner).length) {
+            const killer = s.objs[dead[0]].rewardTo;
+            if (killer === owner && !s.players[owner].heroesReward) {
+              s.players[owner].heroesReward = true;
+              log(s, `${pname(s, owner)} takes The Heroes' Reward: draw 2 each Draw Phase, Dungeon Update flips back to Chapter 1.`, owner);
+            }
+          }
+        }
+        return;
+      }
+      if (step === 'deaths') {
+        for (const q of [p, o]) partyCreatures(s, q).slice().forEach(u => { if (health(s, u) <= 0) killCreature(s, u); });
+        return;
+      }
+      if (step === 'guild') {
+        const races = new Set();
+        partyCreatures(s, p).forEach(u => { const d = def(s, u); if (d.tribeBase === 'Guild' && d.race) races.add(d.race); });
+        if (races.size) gainLoot(s, p, races.size, `Guild: ${[...races].join(', ')}`);
+        return;
+      }
+      if (step === 'win') {
+        if (s.players[p].loot >= cfg.winLoot) win(s, p, `ended their turn with ${s.players[p].loot} loot`);
+        return;
+      }
+      if (step === 'next') {
+        expire(s, 'end');
+        s.turn++; s.active = o; s.phase = 'start'; s.step = 0;
+      }
+    }
+
+    // ---------- legal actions ----------
+    function actor(s) {
+      if (s.winner) return null;
+      if (s.pending) return s.pending.player;
+      if (s.phase === 'reaction') return opp(s.active);
+      return s.active;
+    }
+    function cost(s, uid, p) {
+      const d = def(s, uid);
+      let c = d.type === 'Hero' && d.cost === null ? cfg.blankHeroCost : (d.cost || 0);
+      if (H().modifyCost) c = H().modifyCost(s, api, uid, p, c);
+      return Math.max(0, c);
+    }
+    function typeLimitOk(s, p, d) {
+      let lim = 1;
+      if (d.type === 'Companion' && d.tribeBase === 'Beast') lim = Math.max(1, heroes(s, p).filter(u => def(s, u).tribeBase === 'Beast').length);
+      const key = d.type === 'Companion' && d.tribeBase === 'Beast' ? 'Beast' : d.type;
+      return (s.flags.played[key] || 0) < lim;
+    }
+    function markPlayed(s, d) {
+      const key = d.type === 'Companion' && d.tribeBase === 'Beast' ? 'Beast' : d.type;
+      s.flags.played[key] = (s.flags.played[key] || 0) + 1;
+    }
+    function gearTargets(s, p, gid) {
+      const gd = def(s, gid);
+      return heroes(s, p).filter(h => {
+        if (!alive(s, h)) return false;
+        const cls = heroClass(s, h), o = s.objs[h];
+        const sub = o.subclass ? def(s, o.subclass).id : null;
+        if (gd.cls && gd.cls !== 'Neutral' && gd.cls !== cls && !(sub === 'runecaster' && gd.cls === 'Wizard')) return false;
+        if (gd.playAs === 'Quick Action' && !canQuick(s, h)) return false;
+        return true;
+      });
+    }
+    function attackTargets(s, attacker) {
+      const o = s.objs[attacker], p = o.owner, q = opp(p);
+      const out = [];
+      const charmed = hasCond(o, 'Charmed');
+      const myEnc = s.players[p].encounter;
+      const pens = myEnc && myEnc.id === 'enc-slave-pens' && aliveMonsters(s, p).length && heroClass(s, attacker) !== 'Rogue';
+      if (!charmed) aliveMonsters(s, p).forEach(m => out.push(m));
+      if (pens) return out;
+      if (!charmed) aliveMonsters(s, q).forEach(m => out.push(m));
+      if (s.turn === 1) return out; // first player's first turn: monsters only
+      partyCreatures(s, q).forEach(u => {
+        if (!alive(s, u)) return;
+        if (H().untargetable && H().untargetable(s, api, u, attacker)) return;
+        out.push(u);
+      });
+      if (!heroes(s, q).some(u => alive(s, u))) out.push('stash');
+      return out;
+    }
+    function canAttack(s, uid) {
+      const o = s.objs[uid];
+      if (!alive(s, uid)) return false;
+      const d = def(s, uid);
+      if (d.type === 'Companion' && !cfg.R31_companionsAttack) return false;
+      if ((d.attack === null || d.attack === undefined) && !o.heroic && d.type === 'Companion') return false;
+      return cfg.R31_meleeIsMain ? canMain(s, uid) : canQuick(s, uid);
+    }
+
+    function legalActions(s) {
+      const A = [];
+      if (s.winner) return A;
+      if (s.pending) {
+        s.pending.options.forEach(op => A.push({ type: 'choose', id: op.id, label: op.label }));
+        return A;
+      }
+      const p = s.active, P = s.players[p];
+      if (s.phase === 'draw') {
+        A.push({ type: 'draw', mode: 'none', label: 'Just draw' });
+        P.hand.forEach(u => {
+          A.push({ type: 'draw', mode: 'stash', uid: u, source: u, label: 'Stash, then draw' });
+          A.push({ type: 'draw', mode: 'exhaust', uid: u, source: u, label: `Exhaust for ${Math.floor(cost(s, u, p) / 2)} loot, then draw` });
+        });
+        return A;
+      }
+      if (s.phase === 'dungeon') {
+        if (canFlee(s, p) && (P.encDeck.length || P.heroesReward)) A.push({ type: 'dungeon', mode: 'flip', label: `Flee and flip next (lose ${cfg.fleeLoss} loot)` });
+        A.push({ type: 'dungeon', mode: 'stay', label: 'Stay in this room' });
+        return A;
+      }
+      if (s.phase === 'precombat') {
+        P.hand.forEach(u => {
+          const d = def(s, u);
+          if (!d || !d.playable) return;
+          if (!typeLimitOk(s, p, d)) return;
+          const c = cost(s, u, p);
+          if (c > P.loot) return;
+          const cl = ` (${c} loot)`;
+          if (d.type === 'Hero') {
+            if (heroes(s, p).length < cfg.maxHeroes) A.push({ type: 'play', uid: u, source: u, label: 'Play Hero' + cl });
+          } else if (d.type === 'Companion') {
+            A.push({ type: 'play', uid: u, source: u, label: 'Play Companion' + cl });
+          } else if (d.type === 'Heroic Class') {
+            heroes(s, p).filter(h => alive(s, h) && !s.objs[h].heroic && heroClass(s, h) === d.cls)
+              .forEach(h => A.push({ type: 'play', uid: u, target: h, source: u, label: `Become ${d.name} on ${nameOf(s, h)}` + cl }));
+          } else if (d.type === 'Subclass') {
+            heroes(s, p).filter(h => alive(s, h) && !s.objs[h].subclass && heroClass(s, h) === d.cls)
+              .forEach(h => A.push({ type: 'play', uid: u, target: h, source: u, label: `Slide under ${nameOf(s, h)}` + cl }));
+          } else if (d.isGear) {
+            gearTargets(s, p, u).forEach(h => A.push({ type: 'play', uid: u, target: h, source: u, label: `Equip to ${nameOf(s, h)}` + cl }));
+          } else if (d.type === 'Item') {
+            if (d.playAs === 'Reaction') return;
+            if (d.playAs === 'Quick Action') heroes(s, p).filter(h => alive(s, h) && canQuick(s, h))
+              .forEach(h => A.push({ type: 'play', uid: u, target: h, source: u, label: `Use with ${nameOf(s, h)}` + cl }));
+            else if (heroes(s, p).some(h => alive(s, h))) A.push({ type: 'play', uid: u, source: u, label: 'Use' + cl });
+          } else if (d.type === 'Spell') {
+            A.push({ type: 'play', uid: u, source: u, label: 'Cast' + cl });
+          } else if (d.type === 'Trap') {
+            const cap = cfg.R29_trapsAtOnce;
+            if (s.flags.trapsPlaced < 1 && (!cap || P.traps.length < cap)) A.push({ type: 'play', uid: u, source: u, label: 'Set face down (free, pay when sprung)' });
+          }
+        });
+        // Stash Actions: Equip (X) from Stash, Undead from Stash
+        const undeadOk = heroes(s, p).some(h => alive(s, h) && ['Priest', 'Wizard'].includes(heroClass(s, h)));
+        P.stash.forEach(u => {
+          const d = def(s, u);
+          if (!d || !d.playable) return;
+          if (d.isGear && d.stashEquip) {
+            const c = Math.max(0, cost(s, u, p) - d.stashEquip.x);
+            if (c > P.loot) return;
+            gearTargets(s, p, u).filter(h => !d.stashEquip.quick || canQuick(s, h))
+              .forEach(h => A.push({ type: 'stashPlay', uid: u, target: h, source: u, label: `Equip (${d.stashEquip.x}) to ${nameOf(s, h)} (${c} loot)` }));
+          }
+          if (undeadOk && d.tribeBase === 'Undead' && (d.type === 'Hero' || d.type === 'Companion')) {
+            const c = cost(s, u, p);
+            if (c > P.loot) return;
+            if (d.type === 'Hero' && heroes(s, p).length >= cfg.maxHeroes) return;
+            A.push({ type: 'stashPlay', uid: u, source: u, label: `Play from Stash (Undead) (${c} loot)` });
+          }
+        });
+      }
+      if (s.phase === 'precombat' || s.phase === 'combat') {
+        P.party.forEach(u => {
+          if (!canAttack(s, u)) return;
+          attackTargets(s, u).forEach(t => A.push({ type: 'attack', uid: u, target: t, source: u,
+            label: t === 'stash' ? `Attack ${pname(s, opp(p))}'s Stash` : `Attack ${nameOf(s, t)}` }));
+        });
+        if (s.phase === 'precombat') A.push({ type: 'endTurn', label: s.forced.length ? 'Go to combat (forced attacks)' : 'Skip combat, end turn' });
+        else A.push({ type: 'doneAttacking', label: 'Done attacking' });
+        return A;
+      }
+      if (s.phase === 'reaction') {
+        const q = opp(p), Q = s.players[q];
+        if (Q.loot >= cfg.counterattackCost) heroes(s, q).forEach(u => {
+          const o = s.objs[u];
+          if (!alive(s, u) || o.used.reaction || hasCond(o, 'Feared')) return;
+          if (o.subclass && def(s, o.subclass).id === 'defender') return; // loses Counterattack
+          const myRanged = stats(s, u).ranged;
+          const tg = cfg.gap_counterOnlyAttackers ? [...new Set(s.attacks.map(a => a.uid))] : partyCreatures(s, p);
+          tg.forEach(t => {
+            if (!s.objs[t]) return;
+            if (stats(s, t).ranged && !myRanged) return; // Ranged: no melee Counterattack
+            if (H().reactionBlocked && H().reactionBlocked(s, api, t)) return;
+            A.push({ type: 'counter', uid: u, target: t, source: u,
+              label: `${myRanged ? 'Ranged ' : ''}Counterattack ${nameOf(s, t)} (${cfg.counterattackCost} loot)` });
+          });
+        });
+        const cap = cfg.R29_springsPerReaction;
+        if (!cap || s.flags.springs < cap) Q.traps.forEach(u => {
+          const c = cost(s, u, q);
+          if (c <= Q.loot) A.push({ type: 'spring', uid: u, source: u, label: `Spring Trap (${c} loot)` });
+        });
+        A.push({ type: 'doneReacting', label: 'Done reacting' });
+        return A;
+      }
+      return A;
+    }
+
+    // ---------- applying actions ----------
+    const keyOf = a => JSON.stringify([a.type, a.mode || null, a.uid || null, a.target || null, a.id === undefined ? null : a.id]);
+    function apply(state, action) {
+      const s = clone(state);
+      if (action.type === 'manual') { manual(s, action); run(s); return s; }
+      const legal = legalActions(s).find(a => keyOf(a) === keyOf(action));
+      if (!legal) throw new Error('Illegal action: ' + JSON.stringify(action));
+      doAction(s, legal);
+      run(s);
+      return s;
+    }
+    function enterCombat(s) {
+      if (s.phase === 'precombat') {
+        s.phase = 'combat';
+        // forced attacks (Lillith's Charm)
+        s.forced.filter(f => f.player === s.active).forEach(f => {
+          if (s.objs[f.uid] && alive(s, f.uid) && s.objs[f.target] && alive(s, f.target)) {
+            s.attacks.push({ uid: f.uid, target: f.target, forced: true });
+            s.objs[f.uid].used.main = true;
+            log(s, `${nameOf(s, f.uid)} is forced to attack ${nameOf(s, f.target)} (Charmed).`, s.active);
+          }
+        });
+        s.forced = s.forced.filter(f => f.player !== s.active);
+      }
+    }
+    function toReaction(s) {
+      if (!s.attacks.length && !cfg.gap_reactionWithoutAttacks) { s.phase = 'end'; s.step = 0; return; }
+      s.phase = 'reaction';
+      log(s, `Reaction Phase: ${pname(s, opp(s.active))} may react.`, opp(s.active));
+    }
+    function doAction(s, a) {
+      const p = s.active, P = s.players[p];
+      switch (a.type) {
+        case 'choose': {
+          const pd = s.pending;
+          s.pending = null;
+          const fn = G.handlers.choices[pd.handler];
+          if (!fn) throw new Error('No choice handler ' + pd.handler);
+          fn(s, api, pd.ctx, a.id, pd.player);
+          return;
+        }
+        case 'draw': {
+          if (a.mode === 'stash') stashCard(s, a.uid, 'Draw Phase');
+          if (a.mode === 'exhaust') { const g = Math.floor(cost(s, a.uid, p) / 2); exhaustCard(s, a.uid, 'Draw Phase'); gainLoot(s, p, g, 'exhausted a card'); }
+          draw(s, p, P.heroesReward ? 2 : 1);
+          s.phase = 'dungeon';
+          return;
+        }
+        case 'dungeon': {
+          s.phase = 'precombat';
+          if (a.mode === 'flip') flipEncounter(s, p);
+          else log(s, `${P.name} stays in ${encDef(s, p).name}.`, p);
+          return;
+        }
+        case 'play': return playCard(s, a.uid, a.target, true);
+        case 'stashPlay': return playCard(s, a.uid, a.target, false);
+        case 'attack': {
+          enterCombat(s);
+          const o = s.objs[a.uid];
+          if (cfg.R31_meleeIsMain) o.used.main = true; else o.used.quick = true;
+          s.attacks.push({ uid: a.uid, target: a.target });
+          const t = a.target === 'stash' ? null : s.objs[a.target];
+          if (t && t.kind === 'monster' && t.owner !== p) s.flags.attackedOpp = true;
+          log(s, `${nameOf(s, a.uid)} declares Melee Attack on ${a.target === 'stash' ? pname(s, opp(p)) + "'s Stash" : nameOf(s, a.target)}.`, p);
+          tookAction(s, a.uid, cfg.R31_meleeIsMain ? 'main' : 'quick');
+          return;
+        }
+        case 'endTurn': {
+          enterCombat(s);
+          return toReaction(s);
+        }
+        case 'doneAttacking': return toReaction(s);
+        case 'counter': {
+          const q = opp(p);
+          loseLoot(s, q, cfg.counterattackCost, 'Counterattack');
+          s.objs[a.uid].used.reaction = true;
+          s.counters.push({ uid: a.uid, target: a.target });
+          log(s, `${nameOf(s, a.uid)} declares Counterattack on ${nameOf(s, a.target)}.`, q);
+          tookAction(s, a.uid, 'reaction');
+          return;
+        }
+        case 'spring': {
+          const q = opp(p);
+          loseLoot(s, q, cost(s, a.uid, q), 'Trap');
+          s.flags.springs++;
+          const d = def(s, a.uid);
+          log(s, `${pname(s, q)} springs ${d.name}. ${d.effects['On Play'] || ''} (resolve by hand)`, q);
+          exhaustCard(s, a.uid, 'Trap sprung');
+          return;
+        }
+        case 'doneReacting': {
+          resolveCombat(s);
+          s.phase = 'end'; s.step = 0;
+          return;
+        }
+      }
+    }
+    function playCard(s, uid, target, fromHand) {
+      const p = s.active, P = s.players[p], d = def(s, uid);
+      let c = cost(s, uid, p);
+      if (!fromHand && d.isGear && d.stashEquip) c = Math.max(0, c - d.stashEquip.x);
+      if (fromHand) markPlayed(s, d);
+      if (c) loseLoot(s, p, c, d.name);
+      if (d.type === 'Hero' || d.type === 'Companion') {
+        moveTo(s, uid, 'party');
+        s.objs[uid].entered = s.turn;
+        log(s, `${P.name} plays ${d.name}${fromHand ? '' : ' from Stash'}.`, p);
+        if (d.type === 'Hero') draw(s, p, 1);
+        if (d.effects['On Play']) runOnPlay(s, uid);
+        return;
+      }
+      if (d.type === 'Heroic Class') {
+        removeFromZones(s, uid); s.objs[uid].attachedTo = target;
+        const h = s.objs[target];
+        h.heroic = uid; h.heroicTurn = s.turn; h.heroicDamageAtPlay = h.damage;
+        log(s, `${nameOf(s, target)} becomes ${d.name} until the start of ${P.name}'s next turn.`, p);
+        if (d.effects['On Play']) runOnPlay(s, uid, target);
+        return;
+      }
+      if (d.type === 'Subclass') {
+        removeFromZones(s, uid); s.objs[uid].attachedTo = target;
+        s.objs[target].subclass = uid;
+        log(s, `${d.name} slides under ${nameOf(s, target)}.`, p);
+        if (d.effects['On Play']) runOnPlay(s, uid, target);
+        return;
+      }
+      if (d.isGear) {
+        const h = s.objs[target];
+        if (d.playAs === 'Quick Action' || (!fromHand && d.stashEquip && d.stashEquip.quick)) { h.used.quick = true; tookAction(s, target, 'quick'); }
+        else tookAction(s, target, 'free');
+        const slot = d.tags.find(t => ['Weapon', 'Armor', 'Shield'].includes(t));
+        const unlimited = H().noSlotLimit && H().noSlotLimit(s, api, target, slot);
+        if (slot && !unlimited) h.gear.filter(g => def(s, g).tags.includes(slot)).forEach(g => {
+          h.gear = h.gear.filter(x => x !== g);
+          stashCard(s, g, `replaced by ${d.name}`);
+        });
+        removeFromZones(s, uid); s.objs[uid].attachedTo = target;
+        h.gear.push(uid);
+        log(s, `${d.name} is equipped to ${nameOf(s, target)}.`, p);
+        return;
+      }
+      if (d.type === 'Trap') {
+        moveTo(s, uid, 'traps'); s.flags.trapsPlaced++;
+        log(s, `${P.name} sets a Trap face down.`, p);
+        return;
+      }
+      // Items (non-Gear) and Spells
+      if (target) { s.objs[target].used.quick = true; tookAction(s, target, 'quick'); }
+      log(s, `${P.name} uses ${d.name}${target ? ' with ' + nameOf(s, target) : ''}.`, p);
+      removeFromZones(s, uid);
+      s.players[p][cfg.gap_usedItemsExhaust ? 'exhausted' : 'stash'].push(uid);
+      const h = H().cards[d.id];
+      if (h && h.onUse) h.onUse(s, api, p, uid, target);
+      else log(s, `Effect (resolve by hand): ${Object.values(d.effects).join(' ')}`, p);
+    }
+    function runOnPlay(s, uid, target) {
+      const d = def(s, uid), o = s.objs[uid];
+      const h = H().cards[d.id];
+      if (h && h.onPlay) h.onPlay(s, api, o.owner, uid, target);
+      else log(s, `On Play (resolve by hand): ${d.effects['On Play']}`, o.owner);
+    }
+    function attackDamage(s, a, isReaction) {
+      let dmg = stats(s, a.uid).attack;
+      if (H().attackBonus) dmg += H().attackBonus(s, api, a.uid, a.target, isReaction);
+      return Math.max(0, dmg);
+    }
+    function resolveCombat(s) {
+      const p = s.active, q = opp(p);
+      // all damage is dealt at once: compute every hit first, then apply
+      const hits = [];
+      s.attacks.forEach(a => hits.push({ src: a.uid, target: a.target, dmg: attackDamage(s, a, false), side: p }));
+      s.counters.forEach(c => hits.push({ src: c.uid, target: c.target, dmg: attackDamage(s, c, true), side: q }));
+      if (hits.length) log(s, 'Combat damage resolves.');
+      hits.forEach(h => {
+        if (!s.objs[h.src]) return;
+        if (h.target === 'stash') { loseLoot(s, opp(h.side), cfg.stashHitLoss, `${nameOf(s, h.src)} hits the Stash`); return; }
+        if (!s.objs[h.target]) return;
+        if (H().beforeHit && H().beforeHit(s, api, h)) return; // handler replaced the hit
+        damage(s, h.target, h.dmg, 'combat', h.side, nameOf(s, h.src));
+      });
+      s.attacks = []; s.counters = [];
+    }
+
+    // ---------- manual sandbox tools (playtest only) ----------
+    function manual(s, a) {
+      const who = a.by === 0 || a.by === 1 ? pname(s, a.by) : 'Manual';
+      if (a.op === 'loot') { const P = s.players[a.player]; P.loot = Math.max(0, P.loot + a.delta); log(s, `[manual] ${P.name} loot ${a.delta > 0 ? '+' : ''}${a.delta}. Now ${P.loot}.`, a.player); }
+      if (a.op === 'damage') { const o = s.objs[a.uid]; if (!o) return; if (a.delta > 0) damage(s, a.uid, a.delta, 'lose', null, '[manual]'); else heal(s, a.uid, -a.delta); }
+      if (a.op === 'armor') { const o = s.objs[a.uid]; if (!o) return; o.armorDmg = Math.max(0, (o.armorDmg || 0) - a.delta); log(s, `[manual] ${nameOf(s, a.uid)} Armor ${a.delta > 0 ? '+' : ''}${a.delta}.`, o.owner); }
+      if (a.op === 'cond') {
+        const o = s.objs[a.uid]; if (!o || !o.conds) return;
+        if (hasCond(o, a.name)) { o.conds = o.conds.filter(c => c.name !== a.name); log(s, `[manual] ${nameOf(s, a.uid)} is no longer ${a.name}.`, o.owner); }
+        else { o.conds.push({ name: a.name, until: null }); log(s, `[manual] ${nameOf(s, a.uid)} is ${a.name}.`, o.owner); }
+      }
+      if (a.op === 'move') {
+        const o = s.objs[a.uid]; if (!o || o.kind !== 'card') return;
+        // detach from host if attached
+        Object.values(s.objs).forEach(h => {
+          if (h.gear) h.gear = h.gear.filter(g => g !== a.uid);
+          if (h.subclass === a.uid) h.subclass = null;
+          if (h.heroic === a.uid) h.heroic = null;
+        });
+        if (zoneOf(s, a.uid) === 'party' && a.zone !== 'party') {
+          const host = o; (host.gear || []).forEach(g => moveTo(s, g, 'stash'));
+          if (host.subclass) moveTo(s, host.subclass, 'exhausted');
+          if (host.heroic) moveTo(s, host.heroic, 'exhausted');
+        }
+        moveTo(s, a.uid, a.zone);
+        if (a.zone === 'party') o.entered = s.turn;
+        log(s, `[manual] ${nameOf(s, a.uid)} moved to ${a.zone}.`, o.owner);
+      }
+      if (a.op === 'draw') { draw(s, a.player, 1); }
+      if (a.op === 'killMonster') { const o = s.objs[a.uid]; if (o) damage(s, a.uid, 999, 'lose', a.player, '[manual]'); }
+    }
+
+    const api = { db, cfg, rand, randInt, pick, shuffle, log, obj, def, nameOf, pname, newObj, creatureInit, gainLoot, loseLoot,
+      stealLoot, moveTo, removeFromZones, draw, stashCard, exhaustCard, isHero, partyCreatures, heroes, heroClass, hasCond, addCond,
+      untilEndOfThisTurn, untilStartOfNext, untilEndOfNext, stats, health, armorNow, alive, damage, heal, monstersOf,
+      aliveMonsters, encDef, flipEncounter, ask, opp, zoneOf, cost, actor };
+
+    return { cfg, db, newGame, legalActions, apply, actor, api, stats: (s, u) => stats(s, u),
+      health: (s, u) => health(s, u), armorNow: (s, u) => armorNow(s, u), alive: (s, u) => alive(s, u),
+      def: (s, u) => def(s, u), nameOf: (s, u) => nameOf(s, u), zoneOf: (s, u) => zoneOf(s, u),
+      canFlee: (s, p) => canFlee(s, p), aliveMonsters: (s, p) => aliveMonsters(s, p), encDef: (s, p) => encDef(s, p) };
+  };
+})(globalThis.Greed = globalThis.Greed || {});
+
+</script>
+<script>
+// Greed effects: named handlers keyed by card or encounter ID.
+// Anything not listed here is shown as text and resolved by hand
+// (the Manual tools in the UI), so missing automation never blocks a playtest.
+(function (G) {
+  const H = G.handlers = { encounters: {}, cards: {}, choices: {} };
+
+  // ---------- helpers ----------
+  function liveHeroes(s, a, p) { return a.heroes(s, p).filter(u => a.alive(s, u)); }
+  function sortedBy(s, a, list, key, desc) {
+    // random tiebreak so "highest Health Hero" ties don't always pick the same card
+    const tagged = list.map(u => ({ u, k: key(u), r: a.rand(s) }));
+    tagged.sort((x, y) => (desc ? y.k - x.k : x.k - y.k) || x.r - y.r);
+    return tagged.map(t => t.u);
+  }
+  const highestHealth = (s, a, p) => sortedBy(s, a, liveHeroes(s, a, p), u => a.health(s, u), true)[0];
+  const lowestHealth = (s, a, p) => sortedBy(s, a, liveHeroes(s, a, p), u => a.health(s, u), false)[0];
+  const randomHero = (s, a, p) => { const l = liveHeroes(s, a, p); return l.length ? a.pick(s, l) : null; };
+  function encDmg(s, a, uid, n, why) { if (uid) a.damage(s, uid, n, 'encounter', null, why); }
+  function allDiedThisTurn(s, a, owner) {
+    const e = s.players[owner].encounter;
+    return e && e.monsters.every(m => s.objs[m] && s.objs[m].dead && s.objs[m].diedTurn === s.turn);
+  }
+  function killerOf(s, dead) { return s.objs[dead[dead.length - 1]].rewardTo; }
+  function cardOpts(s, a, uids) { return uids.map(u => ({ id: u, label: a.nameOf(s, u) })); }
+  function isUndead(s, a, uid) {
+    const o = s.objs[uid], d = a.def(s, uid);
+    if (!o || o.kind === 'monster') return /Zombie|Skeleton/.test(o ? o.name : '');
+    return (d && d.tribeBase === 'Undead') || (o.subclass && a.def(s, o.subclass).id === 'blackguard');
+  }
+  function attachedGear(s, a, p) {
+    const out = [];
+    a.heroes(s, p).forEach(h => (s.objs[h].gear || []).forEach(g => out.push(g)));
+    return out;
+  }
+  function detachGear(s, g) { Object.values(s.objs).forEach(h => { if (h.gear) h.gear = h.gear.filter(x => x !== g); }); }
+
+  // ---------- generic choice handlers ----------
+  H.choices.stashFromHand = (s, a, ctx, id) => { if (id !== 'skip') a.stashCard(s, id, ctx.why); };
+  H.choices.condOnHero = (s, a, ctx, id) => { a.addCond(s, id, ctx.cond, ctx.until); };
+  H.choices.addToHand = (s, a, ctx, id) => {
+    if (id === 'skip') return;
+    const o = s.objs[id];
+    a.moveTo(s, id, 'hand');
+    a.log(s, `${a.nameOf(s, id)} goes to ${a.pname(s, o.owner)}'s hand.`, o.owner);
+    if (ctx.next) H.choices[ctx.next.handler](s, a, ctx.next.ctx, null, o.owner);
+  };
+  H.choices.healFull = (s, a, ctx, id) => a.heal(s, id, Infinity);
+
+  // ---------- Encounters (The Dragon's Lair) ----------
+  function lookTop3Stash(type, label) {
+    return {
+      onFlip(s, a, p) {
+        const P = s.players[p];
+        const top = P.deck.splice(0, 3);
+        const keep = [], bottom = [];
+        top.forEach(u => (a.def(s, u).type === type ? keep : bottom).push(u));
+        a.log(s, `Looks at ${top.map(u => a.nameOf(s, u)).join(', ') || 'nothing'}.`, p);
+        keep.forEach(u => { P.stash.push(u); a.log(s, `${a.nameOf(s, u)} is stashed (${label}).`, p); });
+        bottom.forEach(u => P.deck.push(u));
+      },
+      endPhase(s, a, owner, v) { encDmg(s, a, highestHealth(s, a, v), 3, 'End Phase'); },
+    };
+  }
+  H.encounters['enc-lightfist-inn'] = lookTop3Stash('Item', 'Item');
+  H.encounters['enc-fireforge-tavern'] = lookTop3Stash('Spell', 'Spell');
+  H.encounters['enc-stockade'] = lookTop3Stash('Companion', 'Companion');
+
+  H.encounters['enc-ambush-at-the-inn'] = {
+    onFlip(s, a, p) {
+      const l = liveHeroes(s, a, p);
+      a.ask(s, p, 'Ambush at the Inn: pick one of your Heroes to be Slowed this turn.', cardOpts(s, a, l), 'condOnHero',
+        { cond: 'Slowed', until: a.untilEndOfThisTurn(s) });
+    },
+    endPhase(s, a, owner, v) {
+      const brute = a.aliveMonsters(s, owner).some(m => s.objs[m].base === 'Orc Brute');
+      a.partyCreatures(s, v).filter(u => a.alive(s, u)).forEach(u => encDmg(s, a, u, brute ? 2 : 1, 'Ambush at the Inn'));
+    },
+  };
+  H.encounters['enc-local-graveyard'] = {
+    onFlip(s, a, p) { const h = randomHero(s, a, p); if (h) a.addCond(s, h, 'Disarmed', a.untilEndOfThisTurn(s)); },
+    endPhase(s, a, owner, v) { a.aliveMonsters(s, owner).forEach(m => encDmg(s, a, highestHealth(s, a, v), 2, s.objs[m].name)); },
+    onRewards(s, a, owner, dead) { if (allDiedThisTurn(s, a, owner)) a.gainLoot(s, killerOf(s, dead), 1, 'all Zombies in one turn'); },
+  };
+  H.encounters['enc-watch-house-on-fire'] = {
+    onFlip(s, a, p) {
+      const P = s.players[p];
+      const top = P.deck.splice(0, 3);
+      top.forEach(u => { P.exhausted.push(u); });
+      a.log(s, `Exhausts ${top.map(u => a.nameOf(s, u)).join(', ') || 'nothing'}.`, p);
+      const ok = top.filter(u => ['Hero', 'Heroic Class', 'Subclass'].includes(a.def(s, u).type));
+      a.ask(s, p, 'Watch House on Fire: add 1 of these to your hand.', cardOpts(s, a, ok), 'addToHand', {});
+    },
+    endPhase(s, a, owner, v) { a.aliveMonsters(s, owner).forEach(m => encDmg(s, a, randomHero(s, a, v), 3, s.objs[m].name)); },
+    onRewards(s, a, owner, dead) { if (allDiedThisTurn(s, a, owner)) a.gainLoot(s, killerOf(s, dead), 2, 'both Orcs in one turn'); },
+  };
+  H.encounters['enc-the-dark-gates'] = {
+    endPhase(s, a, owner, v) {
+      const l = liveHeroes(s, a, v);
+      if (!l.length) return;
+      let t = sortedBy(s, a, l, u => a.armorNow(s, u), true)[0];
+      if (a.armorNow(s, t) === 0) t = sortedBy(s, a, l, u => a.def(s, u).armor || 0, true)[0];
+      encDmg(s, a, t, 6, 'Ogre');
+    },
+  };
+  H.encounters['enc-castle-courtyard'] = {
+    onFlip(s, a, p) { encDmg(s, a, lowestHealth(s, a, p), 3, 'Castle Courtyard'); },
+    endPhase(s, a, owner, v) { a.aliveMonsters(s, owner).forEach(m => encDmg(s, a, lowestHealth(s, a, v), 3, s.objs[m].name)); },
+    onRewards(s, a, owner, dead) { if (allDiedThisTurn(s, a, owner)) a.gainLoot(s, killerOf(s, dead), 1, 'all Worgs in one turn'); },
+  };
+  function charmAndForce(s, a, p, until) {
+    const l = liveHeroes(s, a, p);
+    if (!l.length) return;
+    const h = a.pick(s, l);
+    a.addCond(s, h, 'Charmed', until);
+    const others = l.filter(u => u !== h);
+    if (others.length) {
+      const t = a.pick(s, others);
+      s.forced.push({ player: p, uid: h, target: t });
+      a.log(s, `${a.nameOf(s, h)} must attack ${a.nameOf(s, t)} in ${a.pname(s, p)}'s next combat.`, p);
+    }
+  }
+  H.encounters['enc-lillith-the-succubus'] = {
+    onFlip(s, a, p) { charmAndForce(s, a, p, a.untilStartOfNext(s, p)); },
+    endPhase(s, a, owner, v) { charmAndForce(s, a, v, a.untilEndOfNext(s, v)); },
+    onRewards(s, a, owner, dead) {
+      const k = killerOf(s, dead);
+      const l = liveHeroes(s, a, k).filter(u => s.objs[u].damage > 0);
+      a.ask(s, k, 'Lillith Reward: remove all damage from one of your Heroes.', cardOpts(s, a, l), 'healFull', {});
+    },
+  };
+  H.encounters['enc-madman-s-pathway'] = {
+    onFlip(s, a, p) {
+      const next = s.players[p].encDeck[0];
+      s.players[p].encounter.revealed = next || null;
+      if (next) a.log(s, `Revealed next Encounter: ${a.db.encounters[next].name}.`, p);
+    },
+    endPhase(s, a, owner, v) {
+      const top = s.players[v].deck[0];
+      if (!top) return;
+      const c = a.def(s, top).cost || 0;
+      a.log(s, `Reveals ${a.nameOf(s, top)} (cost ${c}).`, v);
+      const cr = a.partyCreatures(s, v).filter(u => a.alive(s, u));
+      if (cr.length && c) encDmg(s, a, a.pick(s, cr), c, 'Floating Eye');
+    },
+    onRewards(s, a, owner, dead) {
+      const k = killerOf(s, dead), P = s.players[k];
+      if (!P.deck.length) return;
+      const u = P.deck[0];
+      a.draw(s, k, 1);
+      a.ask(s, k, `Floating Eye Reward: you drew ${a.nameOf(s, u)}. Stash it?`, [{ id: u, label: 'Stash it' }, { id: 'skip', label: 'Keep in hand' }], 'stashFromHand', { why: 'Floating Eye' });
+    },
+  };
+  H.encounters['enc-den-of-scattered-bones'] = {
+    endPhase(s, a, owner, v) { a.aliveMonsters(s, owner).forEach(m => encDmg(s, a, highestHealth(s, a, v), 1, s.objs[m].name)); },
+    onRewards(s, a, owner, dead) { if (!a.monstersOf(s, owner).length) a.gainLoot(s, killerOf(s, dead), 2, 'slew the last Skeleton'); },
+  };
+  H.encounters['enc-oozing-hallway'] = {
+    onFlip(s, a, p) {
+      const h = highestHealth(s, a, p);
+      if (h) { a.addCond(s, h, 'Feared', a.untilStartOfNext(s, p)); encDmg(s, a, h, 2, 'Oozing Hallway'); }
+    },
+    endPhase(s, a, owner, v) {
+      const l = sortedBy(s, a, liveHeroes(s, a, v), u => a.health(s, u), false);
+      const h = l[1] || l[0];
+      if (h) { a.addCond(s, h, 'Feared', a.untilStartOfNext(s, v)); encDmg(s, a, h, 2, 'Gelatinous Cube'); }
+    },
+    onRewards(s, a, owner, dead) {
+      const k = killerOf(s, dead), P = s.players[k];
+      const items = P.exhausted.filter(u => a.def(s, u).type === 'Item');
+      const hs = P.exhausted.filter(u => a.def(s, u).type === 'Hero');
+      const itemStep = { handler: 'oozeItem', ctx: { items } };
+      if (!a.ask(s, k, 'Gelatinous Cube Reward: take 1 Hero from your Exhausted pile.', cardOpts(s, a, hs), 'addToHand', { next: itemStep }))
+        H.choices.oozeItem(s, a, { items }, null, k);
+    },
+  };
+  H.choices.oozeItem = (s, a, ctx, _id, p) => {
+    const items = s.players[p].exhausted.filter(u => a.def(s, u).type === 'Item');
+    a.ask(s, p, 'Gelatinous Cube Reward: take 1 Item from your Exhausted pile.', cardOpts(s, a, items), 'addToHand', {});
+  };
+  H.encounters['enc-ritual-chamber'] = {
+    onFlip(s, a, p) {
+      a.ask(s, p, 'Ritual Chamber: Exhaust a Hero in your Party Zone (and everything on it).', cardOpts(s, a, a.heroes(s, p)), 'ritualExhaust', {});
+    },
+    endPhase(s, a, owner, v) {
+      const alive = a.aliveMonsters(s, owner).map(m => s.objs[m].base);
+      if (alive.includes('Ritual Chalice')) [0, 1].forEach(q => liveHeroes(s, a, q).forEach(u => a.damage(s, u, 2, 'lose', null, 'Ritual Chalice')));
+      if (alive.includes('Ritual Knife')) a.log(s, 'Ritual Knife: both players may exhaust up to 2 Companions; for each not exhausted the other player gains 2 loot. (Resolve by hand.)');
+    },
+    onRewards(s, a, owner, dead) {
+      dead.forEach(m => {
+        if (s.objs[m].base === 'Ritual Chalice') { a.log(s, 'Chalice defeated: all Heroes heal to full.'); [0, 1].forEach(q => a.heroes(s, q).forEach(u => a.heal(s, u, Infinity))); }
+        if (s.objs[m].base === 'Ritual Knife') a.log(s, 'Knife defeated: both players may play a Hero card from any zone. (Resolve by hand with Manual > Move to party.)');
+      });
+    },
+  };
+  H.choices.ritualExhaust = (s, a, ctx, id, p) => {
+    const o = s.objs[id];
+    (o.gear || []).forEach(g => a.exhaustCard(s, g, 'Ritual Chamber'));
+    if (o.subclass) a.exhaustCard(s, o.subclass, 'Ritual Chamber');
+    if (o.heroic) a.exhaustCard(s, o.heroic, 'Ritual Chamber');
+    a.exhaustCard(s, id, 'Ritual Chamber');
+    const back = s.players[p].exhausted.filter(u => u !== id && a.def(s, u).type === 'Hero');
+    if (!back.length) { a.log(s, 'No other Hero in the Exhausted pile, nothing comes back.', p); return; }
+    a.ask(s, p, 'Ritual Chamber: choose a Hero from your Exhausted pile to return to your Party Zone.', cardOpts(s, a, back), 'ritualReturn', {});
+  };
+  H.choices.ritualReturn = (s, a, ctx, id, p) => {
+    a.moveTo(s, id, 'party');
+    s.objs[id].entered = s.turn; // cannot act until your next turn
+    a.log(s, `${a.nameOf(s, id)} returns to the Party Zone. It cannot act until next turn.`, p);
+  };
+  H.encounters['enc-slave-pens'] = {
+    onFlip(s, a, p) { s.players[p].encounter.noFlee = true; },
+    endPhase(s, a, owner, v) {
+      const l = liveHeroes(s, a, v).filter(u => a.heroClass(s, u) !== 'Rogue');
+      if (!l.length) return;
+      const h = a.pick(s, l);
+      a.addCond(s, h, 'Disarmed', a.untilStartOfNext(s, v));
+      a.addCond(s, h, 'Feared', a.untilStartOfNext(s, v));
+    },
+    onRewards(s, a, owner, dead) {
+      if (a.monstersOf(s, owner).length) return;
+      const k = killerOf(s, dead);
+      for (let i = 0; i < 2; i++) {
+        const u = a.newObj(s, { kind: 'token', owner: k, token: { id: 'token-human-soldier', name: 'Human Soldier', type: 'Companion',
+          health: a.cfg.R28_soldierHealth, attack: 1, armor: 1, effects: {}, tags: [], tribeBase: '', race: '', cls: '' } });
+        a.creatureInit(s.objs[u]); s.objs[u].entered = s.turn;
+        s.players[k].party.push(u);
+      }
+      a.log(s, `Final blow: 2 Human Soldiers join ${a.pname(s, k)}'s Party Zone (Health ${a.cfg.R28_soldierHealth}, R28 open).`, k);
+    },
+  };
+  H.encounters['enc-the-loot-goblin'] = {
+    skipBaseReward: true,
+    onFlip(s, a, p) {
+      const g = a.aliveMonsters(s, p)[0];
+      a.log(s, 'Loot Goblin: every Hero on both sides attacks it once (auto, since each hit pays 1 loot).', p);
+      [p, a.opp(p)].forEach(q => liveHeroes(s, a, q).forEach(h => {
+        if (!a.alive(s, g)) return;
+        a.gainLoot(s, q, 1, 'hit the Loot Goblin');
+        a.damage(s, g, a.stats(s, h).attack, 'combat', q, a.nameOf(s, h));
+      }));
+    },
+    endPhase(s, a, owner) {
+      a.aliveMonsters(s, owner).forEach(m => { s.objs[m].dead = true; });
+      a.log(s, 'The Loot Goblin removes itself from the game. No Rewards.', owner);
+    },
+    onRewards(s, a, owner, dead) {
+      const k = killerOf(s, dead);
+      H.choices.goblinStash(s, a, { order: [k, a.opp(k)] }, null);
+    },
+  };
+  H.choices.goblinStash = (s, a, ctx, id, who) => {
+    if (id && id !== 'skip') { a.moveTo(s, id, 'stash'); a.log(s, `${a.nameOf(s, id)} goes from Exhausted to Stash.`, who); }
+    const order = ctx.order.slice();
+    while (order.length) {
+      const q = order.shift();
+      const ex = s.players[q].exhausted;
+      if (a.ask(s, q, 'Loot Goblin Reward: add 1 Exhausted card to your Stash.', cardOpts(s, a, ex), 'goblinStash', { order })) return;
+    }
+  };
+  H.encounters['enc-bellowing-pit'] = {
+    onFlip(s, a, p) { a.loseLoot(s, p, 3, 'Bellowing Pit'); a.loseLoot(s, a.opp(p), 3, 'Bellowing Pit'); },
+    endPhase(s, a, owner, v) {
+      const trolls = a.aliveMonsters(s, owner).length;
+      H.choices.trollPick(s, a, { v, left: trolls * 2, picked: [] }, null);
+    },
+  };
+  H.choices.trollPick = (s, a, ctx, id) => {
+    if (id) { a.damage(s, id, 2, 'encounter', null, 'Cave Troll'); ctx.picked.push(id); ctx.left--; }
+    if (ctx.left <= 0) return;
+    if (ctx.picked.length % 2 === 0) ctx.picked = []; // each Troll hits 2 different creatures
+    const l = a.partyCreatures(s, ctx.v).filter(u => a.alive(s, u) && !ctx.picked.includes(u));
+    const chooser = a.opp(ctx.v);
+    if (!a.ask(s, chooser, `Cave Troll: pick a creature of ${a.pname(s, ctx.v)}'s to take 2 damage (${ctx.left} hits left).`, cardOpts(s, a, l), 'trollPick', ctx)) return;
+  };
+  H.encounters['enc-zayvrot-the-red-death'] = {
+    skipBaseReward: true,
+    onFlip(s, a, p) {
+      liveHeroes(s, a, p).forEach(h => { encDmg(s, a, h, 3, 'Zayvrot'); a.addCond(s, h, 'Feared', a.untilStartOfNext(s, p)); });
+    },
+    endPhase(s, a, owner) {
+      const all = liveHeroes(s, a, 0).concat(liveHeroes(s, a, 1));
+      if (!all.length) return;
+      const top = sortedBy(s, a, all, u => a.health(s, u), true)[0];
+      all.forEach(u => encDmg(s, a, u, u === top ? 4 : 1, 'Huge Red Dragon'));
+    },
+    onRewards(s, a, owner) { a.gainLoot(s, owner, 10, 'Zayvrot defeated'); a.draw(s, owner, 3); },
+  };
+
+  // ---------- Cards ----------
+  H.cards['backpack'] = {
+    onUse(s, a, p) {
+      a.ask(s, p, 'Backpack: stash a card from your hand.', cardOpts(s, a, s.players[p].hand).concat([{ id: 'skip', label: 'Nothing' }]), 'stashFromHand', { why: 'Backpack' });
+    },
+  };
+  H.cards['belt-pouch'] = {
+    onUse(s, a, p) {
+      a.ask(s, p, 'Belt Pouch: stash an Item from your Party Zone.', cardOpts(s, a, attachedGear(s, a, p)), 'beltPouch', {});
+    },
+  };
+  H.choices.beltPouch = (s, a, ctx, id) => { detachGear(s, id); a.stashCard(s, id, 'Belt Pouch'); };
+  H.cards['flint-and-steel'] = {
+    onUse(s, a, p) {
+      const items = s.players[p].stash.filter(u => a.def(s, u).type === 'Item');
+      if (!a.ask(s, p, 'Flint and Steel: exhaust an Item from your Stash.', cardOpts(s, a, items), 'flint', {}))
+        a.log(s, 'No Item in Stash to exhaust.', p);
+    },
+  };
+  H.choices.flint = (s, a, ctx, id, p) => {
+    a.exhaustCard(s, id, 'Flint and Steel');
+    a.draw(s, p, 1);
+    a.ask(s, p, 'Flint and Steel: stash 1 card from your hand.', cardOpts(s, a, s.players[p].hand), 'stashFromHand', { why: 'Flint and Steel' });
+  };
+  H.cards['rix-the-ready'] = {
+    onPlay(s, a, p, uid) {
+      const P = s.players[p];
+      const gear = P.stash.filter(u => a.def(s, u).isGear && Math.max(0, a.cost(s, u, p) - 2) <= P.loot);
+      a.ask(s, p, 'Rix the Ready On Play: Equip (2) a Gear from your Stash to Rix?', cardOpts(s, a, gear).concat([{ id: 'skip', label: 'No' }]), 'equipX', { host: uid, x: 2 });
+    },
+  };
+  H.choices.equipX = (s, a, ctx, id, p) => {
+    if (id === 'skip') return;
+    const c = Math.max(0, a.cost(s, id, p) - ctx.x);
+    a.loseLoot(s, p, c, a.nameOf(s, id));
+    const h = s.objs[ctx.host], d = a.def(s, id);
+    const slot = d.tags.find(t => ['Weapon', 'Armor', 'Shield'].includes(t));
+    if (slot) h.gear.filter(g => a.def(s, g).tags.includes(slot)).forEach(g => { h.gear = h.gear.filter(x => x !== g); a.stashCard(s, g, 'replaced'); });
+    a.removeFromZones(s, id); s.objs[id].attachedTo = ctx.host; h.gear.push(id);
+    a.log(s, `${d.name} is equipped to ${a.nameOf(s, ctx.host)}.`, p);
+  };
+
+  // ---------- passives and hooks ----------
+  const hasAlive = (s, a, p, id) => a.partyCreatures(s, p).some(u => a.def(s, u).id === id && a.alive(s, u));
+  H.modifyStats = (s, a, uid, st, base) => {
+    const o = s.objs[uid], d = a.def(s, uid);
+    const gear = (o.gear || []).map(g => a.def(s, g));
+    if (d.id === 'beastman') st.attack += 2 * gear.filter(g => g.tags.includes('Weapon')).length;
+    if (o.subclass && a.def(s, o.subclass).id === 'berserker') { st.attack += base.armor || 0; st.armorMax -= base.armor || 0; }
+    if (d.race === 'Dwarf' && d.id !== 'luva-lightfist' && hasAlive(s, a, o.owner, 'luva-lightfist')) { st.attack += 1; st.armorMax += 1; }
+  };
+  H.modifyCost = (s, a, uid, p, c) => {
+    const d = a.def(s, uid);
+    if (d.isGear && hasAlive(s, a, p, 'fili-fireforge')) c -= 1;
+    return c;
+  };
+  H.noSlotLimit = (s, a, host, slot) => slot === 'Weapon' && a.def(s, host).id === 'beastman';
+  H.attackBonus = (s, a, uid, target, isReaction) => {
+    const o = s.objs[uid], d = a.def(s, uid);
+    let b = 0;
+    const disarmed = a.hasCond(o, 'Disarmed');
+    const gear = disarmed ? [] : (o.gear || []).map(g => a.def(s, g).id);
+    if (!isReaction && d.id === 'fili-fireforge') b += (o.gear || []).length;
+    if (isReaction && gear.includes('whip')) b += 1;
+    if (isReaction && gear.includes('spear')) b += 2;
+    const sub = o.subclass ? a.def(s, o.subclass).id : null;
+    if (sub === 'undead-hunter' && target !== 'stash' && isUndead(s, a, target)) b += 2;
+    if (isUndead(s, a, uid) && a.heroes(s, o.owner).some(h => s.objs[h].subclass && a.def(s, s.objs[h].subclass).id === 'undead-hunter')) b -= 2;
+    return b;
+  };
+  H.beforeHit = (s, a, h) => {
+    const src = a.def(s, h.src), t = s.objs[h.target];
+    if (src && src.id === 'werebat' && t.kind !== 'monster' && a.isHero(s, h.target)) {
+      a.stealLoot(s, t.owner, h.side, h.dmg, 'Werebat');
+      return true;
+    }
+    if (t.kind === 'monster' && t.base === 'The Loot Goblin' && a.isHero(s, h.src)) a.gainLoot(s, h.side, 1, 'hit the Loot Goblin');
+    return false;
+  };
+  H.untargetable = (s, a, u) => a.def(s, u).id === 'banshee-of-lady-rose';
+  H.armorStopsMagic = (s, a, u) => { const d = a.def(s, u); return d && d.id === 'banshee-of-lady-rose'; };
+  H.reactionBlocked = (s, a, attacker) => {
+    if (a.def(s, attacker).id !== 'werebat') return false;
+    return s.attacks.some(x => x.uid === attacker && x.target !== 'stash' && s.objs[x.target] && a.isHero(s, x.target) && (s.objs[x.target].gear || []).length <= 1);
+  };
+  H.onStash = (s, a, owner) => {
+    if (s.active !== owner) return;
+    a.partyCreatures(s, owner).filter(u => a.def(s, u).id === 'bonnie-big-back' && a.alive(s, u)).forEach(u => {
+      s.objs[u].mods.push({ attack: 1, until: { at: 'end', turn: s.turn + 1 } });
+      a.log(s, 'Bonnie Big Back gains 1 Attack until the end of the opponent\'s turn.', owner);
+    });
+  };
+})(globalThis.Greed = globalThis.Greed || {});
+
+</script>
+<script>
+// Random bot: picks a legal action at random, nudged to keep games moving.
+// Used for smoke tests now; the real AI opponent comes in a later milestone.
+(function (G) {
+  G.randomBot = function (engine, state, rnd) {
+    rnd = rnd || Math.random;
+    const acts = engine.legalActions(state);
+    if (!acts.length) return null;
+    const w = acts.map(a => {
+      if (a.type === 'attack') return 6;
+      if (a.type === 'play' || a.type === 'stashPlay') return 4;
+      if (a.type === 'counter') return 2;
+      if (a.type === 'draw') return a.mode === 'none' ? 6 : 0.2;
+      if (a.type === 'dungeon') return a.mode === 'stay' ? 4 : 1;
+      if (['endTurn', 'doneAttacking', 'doneReacting'].includes(a.type)) return 3;
+      return 1;
+    });
+    let r = rnd() * w.reduce((x, y) => x + y, 0);
+    for (let i = 0; i < acts.length; i++) { r -= w[i]; if (r <= 0) return acts[i]; }
+    return acts[acts.length - 1];
+  };
+})(globalThis.Greed = globalThis.Greed || {});
+
+</script>
+<script>
+// Greed UI: renders the engine state and turns clicks into actions.
+// It never changes the state itself; every change goes through engine.apply.
+(function (G) {
+  const $ = sel => document.querySelector(sel);
+  const esc = t => String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem('greed.' + k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem('greed.' + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
+  };
+  const CONDS = ['Slowed', 'Disarmed', 'Feared', 'Charmed', 'Poisoned'];
+
+  const app = {
+    texts: null, db: null, engine: null, state: null, history: [], actions: [], startOpts: null,
+    config: null, solo: true, bot: false, sel: null, shownActor: null, overlay: 'setup', botTimer: null,
+  };
+
+  // ---------- data ----------
+  function embedded(id) { const el = document.getElementById(id); return el ? el.textContent.split('<\\/').join('</') : null; }
+  async function loadTexts() {
+    const t = { cards: embedded('csv-cards'), encounters: embedded('csv-encounters'), monsters: embedded('csv-monsters') };
+    if (t.cards && t.encounters && t.monsters) return t;
+    const get = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.text(); });
+    return { cards: await get('cards.csv'), encounters: await get('encounters.csv'), monsters: await get('monsters.csv') };
+  }
+  function useTexts(t) { app.texts = t; app.db = G.loadData(t); }
+
+  // ---------- game flow ----------
+  function newGame(opts) {
+    app.engine = G.createEngine(app.db, app.config);
+    app.startOpts = opts;
+    app.state = app.engine.newGame(opts);
+    app.history = []; app.actions = []; app.sel = null; app.shownActor = null;
+    app.overlay = null;
+    save(); render();
+  }
+  function act(a) {
+    try {
+      app.history.push(app.state);
+      if (app.history.length > 300) app.history.shift();
+      app.state = app.engine.apply(app.state, a);
+      app.actions.push(a);
+      if (a.type !== 'manual') app.sel = keepSel();
+    } catch (e) {
+      app.history.pop();
+      console.error(e);
+      flash('That move is not allowed right now: ' + e.message);
+    }
+    save(); render();
+  }
+  function keepSel() { // keep the selected card if it still has something to do
+    if (!app.sel) return null;
+    const acts = app.engine.legalActions(app.state);
+    return acts.some(x => x.source === app.sel) || app.state.objs[app.sel] ? app.sel : null;
+  }
+  function undo() {
+    if (!app.history.length) return;
+    app.state = app.history.pop(); app.actions.pop(); app.sel = null; app.shownActor = app.engine.actor(app.state);
+    save(); render();
+  }
+  function save() {
+    if (!app.state) return;
+    store.set('save', { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot });
+  }
+  function replay(saved) {
+    app.config = saved.config || G.defaultConfig();
+    app.solo = saved.solo !== false; app.bot = !!saved.bot;
+    app.engine = G.createEngine(app.db, app.config);
+    app.startOpts = saved.startOpts;
+    let s = app.engine.newGame(saved.startOpts);
+    const done = [];
+    for (const a of saved.actions || []) {
+      try { app.history.push(s); s = app.engine.apply(s, a); done.push(a); } catch (e) { app.history.pop(); break; }
+    }
+    app.state = s; app.actions = done; app.overlay = null; app.shownActor = app.engine.actor(s);
+    render();
+  }
+  function flash(msg) { const el = $('#flash'); if (!el) return; el.textContent = msg; el.hidden = false; setTimeout(() => { el.hidden = true; }, 3500); }
+
+  // ---------- art ----------
+  // Art is keyed by card or Encounter ID: art/<id>.png. The built single file
+  // embeds whatever is in art/ (see build.py); missing art shows a placeholder.
+  G.artMissing = G.artMissing || {};
+  G.artMiss = function (img, id) { G.artMissing[id] = true; img.remove(); };
+  let artMap = null;
+  function artSrc(id) {
+    if (artMap === null) { const el = document.getElementById('art-map'); artMap = el ? JSON.parse(el.textContent) : false; }
+    if (artMap) return artMap[id] || null;
+    return G.artMissing[id] ? null : 'art/' + id + '.png';
+  }
+  function initials(name) { return String(name).split(/[\s,'-]+/).filter(w => w && /[A-Za-z]/.test(w[0]) && !/^(of|the|and)$/i.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join(''); }
+  function artHTML(id, name, kind, big) {
+    const src = artSrc(id);
+    return `<div class="art art-${kind}${big ? ' big' : ''}" aria-hidden="true"><span>${esc(initials(name))}</span>${src ? `<img src="${src}" alt="" loading="lazy" onerror="Greed.artMiss(this,'${esc(id)}')">` : ''}</div>`;
+  }
+
+  // ---------- rendering helpers ----------
+  const E = () => app.engine, S = () => app.state;
+  function viewer() { return app.solo ? null : E().actor(S()); }
+  function canSeeHand(p) { if (app.solo) return true; if (app.bot && p === 1) return false; return viewer() === p || (app.bot && p === 0); }
+  function typeLine(d) {
+    const bits = [d.type];
+    if (d.subtype) bits.push(d.subtype);
+    if (d.cls && d.cls !== 'Neutral') bits.push(d.cls);
+    if (d.tribe) bits.push(d.tribe);
+    if (d.tags && d.tags.length && d.type === 'Item') bits.push(d.tags.join(', '));
+    return bits.join(' · ');
+  }
+  function sources() { const m = {}; app.actions_now.forEach(a => { if (a.source) m[a.source] = (m[a.source] || 0) + 1; }); return m; }
+  function cardHTML(uid, where) {
+    const s = S(), e = E(), o = s.objs[uid], d = e.def(s, uid);
+    if (!o || !d) return '';
+    const src = app.srcCount[uid] || 0;
+    const cls = ['card', 't-' + d.type.toLowerCase().replace(/\s+/g, '-')];
+    if (src) cls.push('can');
+    if (app.sel === uid) cls.push('sel');
+    const kind = d.type.toLowerCase().replace(/\s+/g, '-');
+    const artId = o.heroic ? e.def(s, o.heroic).id : d.id;
+    const art = artHTML(artId, o.heroic ? e.def(s, o.heroic).name : d.name, kind);
+    let body = `${art}<div class="nm">${esc(d.name)}</div><div class="ty">${esc(typeLine(d))}</div>`;
+    const costShown = d.type === 'Hero' ? (d.cost === null ? null : d.cost) : d.cost;
+    if (costShown !== null && costShown !== undefined && where !== 'party') body += `<div class="cost">${costShown}</div>`;
+    if (where === 'party') {
+      const st = e.stats(s, uid), hp = e.health(s, uid), max = st.maxHealth;
+      if (o.heroic) body = `${art}<div class="nm">${esc(d.name)}</div><div class="ty">as ${esc(e.def(s, o.heroic).name)}</div>`;
+      body += `<div class="st"><span>HP ${Math.max(0, hp)}/${max}</span><span>ATK ${st.attack}</span><span>ARM ${e.armorNow(s, uid)}/${st.armorMax}</span>${st.ranged ? '<span>Ranged</span>' : ''}</div>`;
+      body += `<div class="hp${hp / max < .35 ? ' low' : ''}"><i style="width:${Math.max(0, Math.min(100, 100 * hp / max))}%"></i></div>`;
+      const chips = [];
+      (o.conds || []).forEach(c => chips.push(`<span class="chip cond">${esc(c.name)}</span>`));
+      (o.gear || []).forEach(g => chips.push(`<span class="chip gear">${esc(e.nameOf(s, g))}</span>`));
+      if (o.subclass) chips.push(`<span class="chip sub">${esc(e.nameOf(s, o.subclass))}</span>`);
+      if (o.entered === s.turn) chips.push('<span class="chip">New</span>');
+      const used = o.used || {};
+      if (used.main || used.quick || used.reaction) chips.push(`<span class="chip">Used ${[used.main && 'Main', used.quick && 'Quick', used.reaction && 'Reaction'].filter(Boolean).join(', ')}</span>`);
+      if (chips.length) body += `<div class="chips">${chips.join('')}</div>`;
+      if (hp <= 0) cls.push('dead');
+    }
+    return `<button class="${cls.join(' ')}" data-sel="${uid}" aria-pressed="${app.sel === uid}">${body}</button>`;
+  }
+  function monsterHTML(uid) {
+    const s = S(), e = E(), o = s.objs[uid];
+    if (!o || o.dead) return '';
+    const hp = e.health(s, uid), max = o.maxHealth;
+    const cls = ['card', 'mon'];
+    if (hp <= 0) cls.push('dead');
+    if (app.sel === uid) cls.push('sel');
+    return `<button class="${cls.join(' ')}" data-sel="${uid}"><div class="nm">${esc(o.name)}</div><div class="st"><span>HP ${Math.max(0, hp)}/${max}</span>${o.reward ? `<span>${o.reward} loot</span>` : ''}</div><div class="hp${hp / max < .35 ? ' low' : ''}"><i style="width:${Math.max(0, 100 * hp / max)}%"></i></div>${hp <= 0 ? '<div class="ty">Defeated, Reward at End Phase</div>' : ''}</button>`;
+  }
+  function sideHTML(p) {
+    const s = S(), e = E(), P = s.players[p];
+    const active = s.active === p;
+    const enc = P.encounter ? app.db.encounters[P.encounter.id] : null;
+    let h = `<section class="side${active ? ' active' : ''}" aria-label="${esc(P.name)}">`;
+    h += `<div class="side-head"><span class="who">${esc(P.name)}</span>`;
+    h += `<span class="loot"><span class="n">${P.loot}</span><span class="track" title="${P.loot} of ${e.cfg.winLoot} loot"><i style="width:${Math.min(100, 100 * P.loot / e.cfg.winLoot)}%"></i></span></span>`;
+    h += `<span class="counts">Deck ${P.deck.length} · Hand ${P.hand.length} · Stash ${P.stash.length} · Exhausted ${P.exhausted.length} · Encounters left ${P.encDeck.length}</span>`;
+    if (P.heroesReward) h += '<span class="pill now">The Heroes\' Reward</span>';
+    if (active) h += `<span class="pill now">${G.PHASE_NAMES[s.phase]}</span>`;
+    h += '</div>';
+    // encounter
+    h += '<div><div class="zone-l">Encounter</div><div class="enc">';
+    if (enc) {
+      h += `<button class="enc-card${app.sel === 'enc' + p ? ' sel' : ''}" data-sel="enc${p}">${artHTML(enc.id, enc.name, 'enc')}<div class="nm">${esc(enc.name)}</div><div class="ty">${esc(enc.slot)} · Chapter ${enc.chapter}${P.encounter.noFlee ? ' · No Flee' : ''}</div><p><b>End Phase:</b> ${esc(enc.endPhase)}</p>${P.encounter.revealed ? `<p><b>Next:</b> ${esc(app.db.encounters[P.encounter.revealed].name)}</p>` : ''}</button>`;
+      h += `<div class="mons">${P.encounter.monsters.map(monsterHTML).join('') || '<span class="note">Room cleared. Next Dungeon Update flips the next card.</span>'}</div>`;
+    } else h += '<span class="note">No Encounter.</span>';
+    h += '</div></div>';
+    // party
+    h += `<div><div class="zone-l">Party Zone</div><div class="row">${P.party.map(u => cardHTML(u, 'party')).join('') || '<span class="note">Empty</span>'}</div></div>`;
+    if (P.traps.length) h += `<div><div class="zone-l">Traps (face down)</div><div class="row">${P.traps.map(u => canSeeHand(p) ? cardHTML(u, 'trap') : '<div class="card back"></div>').join('')}</div></div>`;
+    // hand
+    h += `<div><div class="zone-l">Hand</div><div class="row">`;
+    if (canSeeHand(p)) h += P.hand.map(u => cardHTML(u, 'hand')).join('') || '<span class="note">Empty</span>';
+    else h += P.hand.map(() => '<div class="card back" aria-label="Hidden card"></div>').join('') || '<span class="note">Empty</span>';
+    h += '</div></div>';
+    if (P.stash.length) h += `<div><div class="zone-l">Stash (face up)</div><div class="row">${P.stash.map(u => cardHTML(u, 'stash')).join('')}</div></div>`;
+    if (P.exhausted.length) h += `<details><summary class="zone-l">Exhausted (${P.exhausted.length})</summary><div class="row wrapit">${P.exhausted.map(u => cardHTML(u, 'exhausted')).join('')}</div></details>`;
+    h += '</section>';
+    return h;
+  }
+  function detailHTML() {
+    const s = S(), e = E(), sel = app.sel;
+    if (!sel) return '';
+    if (sel.startsWith('enc')) {
+      const p = +sel.slice(3), P = s.players[p];
+      if (!P.encounter) return '';
+      const d = app.db.encounters[P.encounter.id];
+      return `<div class="detail">${artHTML(d.id, d.name, 'enc', true)}<div class="name">${esc(d.name)}</div><div class="note">${esc(d.slot)} · Chapter ${d.chapter} · ${esc(P.name)}'s</div>
+        <div><span class="lbl">New Encounter:</span> ${esc(d.newEncounter)}</div><div><span class="lbl">Monsters:</span> ${esc(d.monstersText)}</div>
+        <div><span class="lbl">End Phase:</span> ${esc(d.endPhase)}</div><div><span class="lbl">Reward:</span> ${esc(d.reward)}</div>${d.notes ? `<div class="note">${esc(d.notes)}</div>` : ''}</div>`;
+    }
+    const o = s.objs[sel];
+    if (!o) return '';
+    if (o.kind === 'monster') return `<div class="detail"><div class="name">${esc(o.name)}</div><div>HP ${Math.max(0, e.health(s, sel))}/${o.maxHealth} · Reward ${o.reward} loot</div></div>`;
+    const d = e.def(s, sel);
+    let h = `<div class="detail">${artHTML(d.id, d.name, d.type.toLowerCase().replace(/\s+/g, '-'), true)}<div class="name">${esc(d.name)}</div><div class="note">${esc(typeLine(d))}${d.cost !== null && d.cost !== undefined ? ' · Cost ' + d.cost : ''}${d.playAs ? ' · ' + esc(d.playAs) : ''}</div>`;
+    if (d.health !== null && d.health !== undefined) h += `<div>${d.health} Health, ${d.attack || 0}/${d.armor || 0}</div>`;
+    else if (d.attack || d.armor) h += `<div>${d.attack ? '+' + d.attack + ' Attack ' : ''}${d.armor ? '+' + d.armor + ' Armor' : ''}</div>`;
+    Object.entries(d.effects || {}).forEach(([k, v]) => { h += `<div><span class="lbl">${esc(k)}:</span> ${esc(v)}</div>`; });
+    if (o.heroic) { const hc = e.def(s, o.heroic); h += `<div class="note">Heroic Class: ${esc(hc.name)} (${hc.health} Health, ${hc.attack}/${hc.armor})</div>`; Object.entries(hc.effects).forEach(([k, v]) => { h += `<div><span class="lbl">${esc(k)}:</span> ${esc(v)}</div>`; }); }
+    if (o.subclass) { const sc = e.def(s, o.subclass); Object.entries(sc.effects).forEach(([k, v]) => { h += `<div><span class="lbl">${esc(sc.name)} ${esc(k)}:</span> ${esc(v)}</div>`; }); }
+    (o.gear || []).forEach(g => { const gd = e.def(s, g); Object.entries(gd.effects).forEach(([k, v]) => { h += `<div><span class="lbl">${esc(gd.name)} ${esc(k)}:</span> ${esc(v)}</div>`; }); });
+    if (d.notes) h += `<div class="note">${esc(d.notes)}</div>`;
+    h += `<div class="note">ID ${esc(d.id)} · ${esc(d.status)} · ${esc(e.zoneOf(s, sel) || 'in play')}</div></div>`;
+    return h;
+  }
+  function manualHTML() {
+    const s = S(), sel = app.sel, o = sel && s.objs[sel];
+    const m = x => esc(JSON.stringify(Object.assign({ type: 'manual' }, x)));
+    let h = '<details class="manual"><summary>Manual fixes (for effects not automated yet)</summary><div class="acts">';
+    [0, 1].forEach(p => {
+      h += `<button class="btn small" data-man="${m({ op: 'loot', player: p, delta: -1 })}">${esc(s.players[p].name)} −1 loot</button>`;
+      h += `<button class="btn small" data-man="${m({ op: 'loot', player: p, delta: 1 })}">+1</button>`;
+      h += `<button class="btn small" data-man="${m({ op: 'draw', player: p })}">Draw</button>`;
+    });
+    if (o && o.kind === 'monster') {
+      h += `<button class="btn small" data-man="${m({ op: 'damage', uid: sel, delta: 1 })}">${esc(o.name)} +1 damage</button>`;
+      h += `<button class="btn small" data-man="${m({ op: 'damage', uid: sel, delta: -1 })}">Heal 1</button>`;
+      h += `<button class="btn small" data-man="${m({ op: 'killMonster', uid: sel, player: s.active })}">Defeat (active player)</button>`;
+    } else if (o) {
+      const name = esc(E().nameOf(s, sel));
+      if (o.conds) {
+        h += `<button class="btn small" data-man="${m({ op: 'damage', uid: sel, delta: 1 })}">${name} +1 damage</button>`;
+        h += `<button class="btn small" data-man="${m({ op: 'damage', uid: sel, delta: -1 })}">Heal 1</button>`;
+        h += `<button class="btn small" data-man="${m({ op: 'armor', uid: sel, delta: -1 })}">Armor −1</button>`;
+        h += `<button class="btn small" data-man="${m({ op: 'armor', uid: sel, delta: 1 })}">Armor +1</button>`;
+        CONDS.forEach(c => { h += `<button class="btn small" data-man="${m({ op: 'cond', uid: sel, name: c })}">${o.conds.some(x => x.name === c) ? 'Remove' : 'Add'} ${c}</button>`; });
+      }
+      if (o.kind === 'card') ['hand', 'stash', 'exhausted', 'party', 'deck'].forEach(z => {
+        if (E().zoneOf(s, sel) !== z) h += `<button class="btn small" data-man="${m({ op: 'move', uid: sel, zone: z })}">Move to ${z}</button>`;
+      });
+    }
+    h += '</div></details>';
+    return h;
+  }
+  function dockHTML() {
+    const s = S(), e = E();
+    if (s.winner) {
+      return `<div class="win">${esc(s.players[s.winner.player].name)} wins</div><p>${esc(s.winReason)}. Turn ${s.turn}.</p>
+        <div class="acts"><button class="btn primary" data-ui="setup">New game</button><button class="btn" data-ui="undo">Undo last move</button></div>`;
+    }
+    const actor = e.actor(s);
+    const botTurn = app.bot && actor === 1;
+    let h = `<h3>${esc(s.players[actor].name)} to act · ${G.PHASE_NAMES[s.phase]}</h3>`;
+    if (botTurn) return h + '<p class="note">The bot is thinking...</p>';
+    const acts = app.actions_now;
+    if (s.pending) {
+      h += `<div class="prompt"><p>${esc(s.pending.prompt)}</p><div class="acts">${acts.map((a, i) => `<button class="btn" data-act="${i}">${esc(a.label)}</button>`).join('')}</div></div>`;
+    } else {
+      const global = acts.map((a, i) => [a, i]).filter(([a]) => !a.source);
+      const mine = app.sel ? acts.map((a, i) => [a, i]).filter(([a]) => a.source === app.sel) : [];
+      const hint = { draw: 'Draw Phase: you may stash or exhaust a card first, then draw.', dungeon: 'Monsters are still alive. Stay and fight, or Flee to flip the next Encounter.',
+        precombat: 'Play cards (1 of each type from hand), equip Gear, then attack or skip combat.', combat: 'Declare more attacks or finish. Damage lands after Reactions.',
+        reaction: 'Counterattack the attackers, spring Traps, or pass. Then all damage resolves at once.' }[s.phase];
+      if (hint) h += `<p class="note">${hint} Tap a highlighted card to see its moves.</p>`;
+      if (mine.length) h += `<div class="acts">${mine.map(([a, i]) => `<button class="btn" data-act="${i}">${esc(a.label)}</button>`).join('')}</div>`;
+      h += `<div class="acts">${global.map(([a, i]) => `<button class="btn primary" data-act="${i}">${esc(a.label)}</button>`).join('')}</div>`;
+    }
+    h += detailHTML();
+    h += manualHTML();
+    return h;
+  }
+  function logHTML() {
+    const s = S();
+    const lines = s.log.slice(-400).reverse();
+    return lines.map(l => {
+      const c = l.text.startsWith('---') ? 'turn' : l.text.startsWith('[manual]') ? 'man' : (l.p === 0 ? 'p0' : l.p === 1 ? 'p1' : '');
+      return `<div class="${c}">${esc(l.text)}</div>`;
+    }).join('');
+  }
+  function setupHTML() {
+    const cfg = app.config || G.defaultConfig();
+    const groups = {};
+    G.CONFIG_FLAGS.forEach(f => { (groups[f.group] = groups[f.group] || []).push(f); });
+    const saved = store.get('save');
+    let h = `<div class="overlay"><div class="box"><h1>Greed</h1>
+      <p>Hot-seat playtest build, rules ${G.RULES_VERSION}. Two players, one screen. Decks are random test decks built from the playable cards in the workbook.</p>
+      <p class="note">Data: ${app.db.counts.cards} cards (${app.db.counts.playable} playable), ${app.db.counts.encounters} Encounters.${app.db.warnings.length ? ' Warnings: ' + esc(app.db.warnings.join('; ')) : ''}</p>
+      <div class="grid2">
+        <label class="field" for="n0">Player 1<input id="n0" type="text" value="${esc((app.startOpts && app.startOpts.names[0]) || 'Jacob')}"></label>
+        <label class="field" for="n1">Player 2<input id="n1" type="text" value="${esc((app.startOpts && app.startOpts.names[1]) || 'Mitch')}"></label>
+        <label class="field" for="seed">Seed (same seed, same decks)<input id="seed" type="number" value="${Math.floor(Math.random() * 99999)}"></label>
+        <label class="field" for="first">Who goes first<select id="first"><option value="roll">Roll a d6</option><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
+      </div>
+      <label class="check" for="solo"><input id="solo" type="checkbox" ${app.solo ? 'checked' : ''}> <span>Solo test mode: show both hands, no pass-the-device screen</span></label>
+      <label class="check" for="bot"><input id="bot" type="checkbox" ${app.bot ? 'checked' : ''}> <span>Random bot plays Player 2 (not the real AI yet, it just clicks legal moves)</span></label>
+      <div class="acts"><button class="btn primary" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner ? '<button class="btn" data-ui="close">Back to game</button>' : ''}</div>
+      <h2>Rules flags</h2><p>Open rulings are switches, not decisions. Each default is how the 2.1 doc reads today. Flip one to test the other answer.</p><div>`;
+    Object.entries(groups).forEach(([g, fl]) => {
+      h += `<details ${g === 'Open rulings' ? 'open' : ''}><summary class="zone-l">${esc(g)} (${fl.length})</summary>`;
+      fl.forEach(f => {
+        const v = cfg[f.key];
+        const input = typeof f.def === 'boolean' ? `<input type="checkbox" id="f-${f.key}" data-flag="${f.key}" ${v ? 'checked' : ''}>` : `<input type="number" id="f-${f.key}" data-flag="${f.key}" value="${v}">`;
+        h += `<label class="flag" for="f-${f.key}"><span>${esc(f.label)}</span>${input}${f.note ? `<small>${esc(f.note)}</small>` : ''}</label>`;
+      });
+      h += '</details>';
+    });
+    h += `</div><button class="btn small" data-ui="resetflags">Reset flags to 2.1 defaults</button>
+      <h2>Card data</h2><p>To test fresh edits from the Greed workbook, download the Cards, Encounters and Monsters tabs as CSV (File, Download, CSV) and pick all three here. Files are matched by name.</p>
+      <input id="csvfiles" type="file" accept=".csv,text/csv" multiple>
+      </div></div>`;
+    return h;
+  }
+  function curtainHTML(p) {
+    return `<div class="overlay curtain"><div class="box"><p>Hand the device to</p><div class="who">${esc(S().players[p].name)}</div><p>${esc(G.PHASE_NAMES[S().phase])}${S().pending ? ': ' + esc(S().pending.prompt) : ''}</p><button class="btn primary" data-ui="reveal">I'm ${esc(S().players[p].name)}, show my cards</button></div></div>`;
+  }
+
+  function render() {
+    const root = $('#app');
+    if (app.overlay === 'setup' || !app.state) { root.innerHTML = setupHTML(); return; }
+    const s = S(), e = E();
+    app.actions_now = e.legalActions(s);
+    app.srcCount = sources();
+    const actor = e.actor(s);
+    if (!app.solo && actor !== null && !(app.bot && actor === 1) && app.shownActor !== actor && !s.winner) {
+      root.innerHTML = curtainHTML(actor); return;
+    }
+    const first = s.first;
+    const topP = app.solo ? 1 : (actor === null ? 1 : 1 - actor), botP = 1 - topP;
+    root.innerHTML = `<div class="wrap">
+      <header class="top"><span class="brand">Greed</span>
+        <span class="phase"><b>Turn ${s.turn}</b><span class="pill now">${esc(s.players[s.active].name)}</span>${['start', 'draw', 'dungeon', 'precombat', 'combat', 'reaction', 'end'].map(ph => `<span class="pill${ph === s.phase ? ' now' : ''}">${G.PHASE_NAMES[ph]}</span>`).join('')}</span>
+        <span class="tools"><button class="btn small" data-ui="undo" ${app.history.length ? '' : 'disabled'}>Undo</button><button class="btn small" data-ui="copylog">Copy log</button><button class="btn small" data-ui="copyreplay">Copy replay</button><button class="btn small" data-ui="setup">Menu</button></span>
+      </header>
+      <div id="flash" class="pill" hidden></div>
+      <div class="layout"><div class="board">${sideHTML(topP)}${sideHTML(botP)}
+        <section><div class="zone-l">Game log (newest first) · seed ${s.seed} · ${esc(s.players[first].name)} went first</div><div class="log">${logHTML()}</div></section></div>
+        <aside class="dock" aria-label="Actions">${dockHTML()}</aside></div></div>`;
+    scheduleBot();
+  }
+  function scheduleBot() {
+    clearTimeout(app.botTimer);
+    const s = S();
+    if (!app.bot || s.winner || E().actor(s) !== 1) return;
+    app.botTimer = setTimeout(() => { const a = G.randomBot(E(), S()); if (a) act(a); }, 450);
+  }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); flash('Copied.'); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); flash('Select all and copy the text box.'); setTimeout(() => ta.remove(), 15000); }
+  }
+  function readFlags() {
+    const cfg = Object.assign(G.defaultConfig(), app.config || {});
+    document.querySelectorAll('[data-flag]').forEach(el => { const k = el.dataset.flag; cfg[k] = el.type === 'checkbox' ? el.checked : Number(el.value); });
+    return cfg;
+  }
+
+  // ---------- events ----------
+  function onClick(ev) {
+    const t = ev.target.closest('[data-act],[data-sel],[data-ui],[data-man]');
+    if (!t) return;
+    if (t.dataset.act !== undefined) { act(app.actions_now[+t.dataset.act]); return; }
+    if (t.dataset.man) { const a = JSON.parse(t.dataset.man); a.by = E().actor(S()); act(a); return; }
+    if (t.dataset.sel) { app.sel = app.sel === t.dataset.sel ? null : t.dataset.sel; render(); return; }
+    const u = t.dataset.ui;
+    if (u === 'start') {
+      app.config = readFlags(); app.solo = $('#solo').checked; app.bot = $('#bot').checked;
+      const f = $('#first').value;
+      newGame({ seed: +$('#seed').value || 1, names: [$('#n0').value || 'Player 1', $('#n1').value || 'Player 2'], first: f === 'roll' ? undefined : +f });
+    }
+    if (u === 'resume') replay(store.get('save'));
+    if (u === 'close') { app.config = readFlags(); app.overlay = null; render(); }
+    if (u === 'setup') { app.overlay = 'setup'; render(); }
+    if (u === 'resetflags') { app.config = G.defaultConfig(); render(); }
+    if (u === 'undo') undo();
+    if (u === 'reveal') { app.shownActor = E().actor(S()); render(); }
+    if (u === 'copylog') copy(S().log.map(l => (l.text.startsWith('---') ? '\n' : '') + l.text).join('\n'));
+    if (u === 'copyreplay') copy(JSON.stringify({ greedReplay: 1, rules: G.RULES_VERSION, startOpts: app.startOpts, config: app.config, actions: app.actions }));
+  }
+  async function onChange(ev) {
+    if (ev.target.id !== 'csvfiles') return;
+    const t = Object.assign({}, app.texts);
+    for (const f of ev.target.files) {
+      const n = f.name.toLowerCase(), txt = await f.text();
+      if (n.includes('monster')) t.monsters = txt; else if (n.includes('encounter')) t.encounters = txt; else if (n.includes('card')) t.cards = txt;
+    }
+    try { useTexts(t); flash('Card data loaded.'); } catch (e) { flash('Could not read those files: ' + e.message); }
+    render();
+  }
+
+  G.startUI = async function () {
+    document.addEventListener('click', onClick);
+    document.addEventListener('change', onChange);
+    try { useTexts(await loadTexts()); }
+    catch (e) { $('#app').innerHTML = `<div class="overlay"><div class="box"><h1>Greed</h1><p>Could not load card data (${esc(e.message)}). Open the built greed.html, or serve this folder with a local web server.</p></div></div>`; return; }
+    app.config = G.defaultConfig();
+    const hot = globalThis.claude && globalThis.claude.hot;
+    if (hot && hot.snapshot) hot.snapshot(() => ({ save: app.state ? { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot } : null }));
+    const boot = data => { if (data && data.save && data.save.actions) replay(data.save); else render(); };
+    if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+  };
+  G._app = app;
+})(globalThis.Greed = globalThis.Greed || {});
+
+</script>
+<script>Greed.startUI();</script>
+
