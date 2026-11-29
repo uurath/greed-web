@@ -19,6 +19,7 @@ const path = require('path');
     let clicks = 0, confirms = 0;
     for (let i = 0; i < 160; i++) {
       if (await page.$('.win')) break;
+      if (await page.$('[data-ui=revealdone]')) { await page.click('[data-ui=revealdone]'); continue; }
       if (await page.$('.scrim .inspect')) { await page.click('.x-close'); continue; }
       if (await page.$('.confirm-box')) { confirms++; await page.click(Math.random() < 0.8 ? '[data-ui=confirmyes]' : '[data-ui=confirmno]'); continue; }
       const can = await page.$$('.hcard.can, .unit.can, .mon.can, .tgt');

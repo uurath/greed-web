@@ -17,6 +17,7 @@
     texts: null, db: null, engine: null, state: null, history: [], actions: [], startOpts: null,
     config: null, solo: true, bot: false, botType: 'default', sel: null, inspect: null, drawer: null, tgtFilter: null,
     shownActor: null, overlay: 'setup', botTimer: null, scroll: {},
+    reveal: null, hints: true, hint: null, hintTimer: null, fxState: null, seen: { 0: 0, 1: 0 },
   };
 
   // ---------- icons (simple original glyphs) ----------
@@ -39,6 +40,9 @@
     paw: '<circle cx="5.8" cy="10" r="2.2"/><circle cx="9.8" cy="5.8" r="2.2"/><circle cx="14.4" cy="5.8" r="2.2"/><circle cx="18.4" cy="10" r="2.2"/><path d="M12 11c3 0 6 4 6 7 0 2-2 3-3.5 2.4-1.5-.6-3.5-.6-5 0C8 21 6 20 6 18c0-3 3-7 6-7z"/>',
     pouch: '<path d="M9 2.5h6l-1.5 3h-3z"/><path d="M8.5 6.5h7C19 9 21 12.8 21 16.3 21 19.4 18.8 22 16 22H8c-2.8 0-5-2.6-5-5.7C3 12.8 5 9 8.5 6.5z"/>',
     star: '<path d="M12 2l2.2 7.2L22 12l-7.8 2.8L12 22l-2.2-7.2L2 12l7.8-2.8z"/>',
+    sound: '<path d="M3 9h4l5-4.5v15L7 15H3z"/><path d="M15.5 8.2a5 5 0 0 1 0 7.6l-1.2-1.3a3.3 3.3 0 0 0 0-5z"/><path d="M18 5.5a8.6 8.6 0 0 1 0 13l-1.2-1.3a6.9 6.9 0 0 0 0-10.4z"/>',
+    mute: '<path d="M3 9h4l5-4.5v15L7 15H3z"/><path d="M15 9.4l1.2-1.2 2.4 2.4 2.4-2.4 1.2 1.2-2.4 2.4 2.4 2.4-1.2 1.2-2.4-2.4-2.4 2.4-1.2-1.2 2.4-2.4z"/>',
+    bulb: '<path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/><path d="M9 18.5h6V20H9zM10 21h4v1.5h-4z"/>',
     scroll: '<path d="M5 4h14v2H5zM5 9h14v2H5zM5 14h14v2H5zM5 19h9v2H5z"/>',
     menu: '<path d="M3 5h18v2.2H3zM3 10.9h18v2.2H3zM3 16.8h18V19H3z"/>',
     undo: '<path d="M9.5 4.5L3 10l6.5 5.5V12c4.6 0 8 1.4 10.5 5.5C19.4 11.6 16.3 8 9.5 8z"/>',
@@ -67,7 +71,7 @@
     app.startOpts = opts;
     app.state = app.engine.newGame(opts);
     app.history = []; app.actions = []; clearSel(); app.shownActor = null; app.drawer = null;
-    app.overlay = null;
+    app.overlay = null; app.reveal = 'pending'; app.hint = null; app.fxState = null; app.seen = { 0: 0, 1: 0 };
     save(); render();
   }
   function clearSel() { app.sel = null; app.inspect = null; app.tgtFilter = null; }
@@ -76,7 +80,10 @@
     try {
       app.history.push(app.state);
       if (app.history.length > 300) app.history.shift();
+      const who = app.engine.actor(app.state);
+      if (who === 0 || who === 1) app.seen[who] = app.state.log.length; // what follows this move still makes the recap
       app.state = app.engine.apply(app.state, a);
+      if (a.type !== 'manual' && G.sfx && !(app.bot && who === 1)) G.sfx.play('tap');
       app.actions.push(a);
       app.inspect = null; app.tgtFilter = null;
       if (a.type !== 'manual') app.sel = keepSel();
@@ -94,6 +101,9 @@
     return [...new Set(app.actions_now.filter(a => a.type === 'attack').map(a => a.uid))].map(u => e.nameOf(s, u));
   }
   function tryAct(a) {
+    if (a && a.type === 'dungeon' && a.mode === 'flip' && !(app.bot && E().actor(S()) === 1) && E().aliveMonsters(S(), S().active).length) {
+      app.confirm = { action: a, flee: true }; render(); return;
+    }
     if (a && (a.type === 'endTurn' || a.type === 'doneAttacking') && !(app.bot && E().actor(S()) === 1)) {
       const idle = idleAttackers();
       if (idle.length) { app.confirm = { action: a, idle }; render(); return; }
@@ -124,7 +134,7 @@
     const n = undoSteps();
     if (!n) { flash('Nothing of yours to undo since the hand-off.'); return; }
     for (let i = 0; i < n; i++) { app.state = app.history.pop(); app.actions.pop(); }
-    clearSel(); app.confirm = null; app.shownActor = app.engine.actor(app.state);
+    clearSel(); app.confirm = null; app.shownActor = app.engine.actor(app.state); app.fxState = null;
     save(); render();
   }
   function save() {
@@ -133,7 +143,7 @@
   }
   function replay(saved) {
     app.config = Object.assign(G.defaultConfig(), saved.config || {});
-    if (saved.config && saved.config.startingHeroes === undefined) app.config.startingHeroes = 4; // saved before 2.4 setup
+    if (saved.config) Object.entries(G.LEGACY_DEFAULTS).forEach(([k, v]) => { if (saved.config[k] === undefined) app.config[k] = v; }); // saved before that switch
     app.solo = saved.solo !== false; app.bot = !!saved.bot; app.botType = aiLevel(saved.botType);
     app.engine = G.createEngine(app.db, app.config);
     app.startOpts = saved.startOpts;
@@ -144,6 +154,7 @@
       try { app.history.push(s); s = app.engine.apply(s, a); done.push(a); } catch (e) { app.history.pop(); break; }
     }
     app.state = s; app.actions = done; app.overlay = null; app.shownActor = app.engine.actor(s);
+    app.reveal = 'done'; app.hint = null; app.fxState = null; app.seen = { 0: s.log.length, 1: s.log.length };
     render();
   }
   let flashTimer = null;
@@ -201,7 +212,8 @@
   const kslug = k => 'k-' + k.replace(/\s+/g, '');
   function fxList(effects) { return FX_ORDER.filter(k => effects && effects[k]).map(k => [k, effects[k]]); }
   function fxHTML(effects) {
-    return fxList(effects).map(([k, v]) => k === 'Other Effects' ? `<p>${esc(v)}</p>` : `<p><b class="k ${kslug(k)}">${esc(k)}:</b> ${esc(v)}</p>`).join('');
+    const mk = v => G.markKeywords ? G.markKeywords(esc(v)) : esc(v);
+    return fxList(effects).map(([k, v]) => k === 'Other Effects' ? `<p>${mk(v)}</p>` : `<p><b class="k ${kslug(k)}">${esc(k)}:</b> ${mk(v)}</p>`).join('');
   }
   function kindsHTML(effects) {
     return fxList(effects).filter(([k]) => k !== 'Other Effects').map(([k]) => `<b class="k ${kslug(k)}">${esc(k)}</b>`).join('');
@@ -313,6 +325,8 @@
       <span class="bdg loot" title="Reward">${o.reward || 0}</span><span class="bdg hp${hp < max ? ' hurt' : ''}" title="Health">${Math.max(0, hp)}</span>
       <span class="m-name">${esc(o.name)}</span></button>`;
   }
+  const bioSlug = d => String((d && d.biome) || 'none').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  function bioOf(p) { const P = S().players[p]; return P.encounter ? bioSlug(app.db.encounters[P.encounter.id]) : 'none'; }
   function roomHTML(p) {
     const s = S(), P = s.players[p];
     const enc = P.encounter ? app.db.encounters[P.encounter.id] : null;
@@ -323,7 +337,7 @@
       <button class="room ${app.sel === id ? 'sel' : ''}" data-sel="${id}" aria-label="${esc(P.name)}'s Encounter: ${esc(enc.name)}">
         <span class="r-art">${artHTML(enc.id, 'enc')}</span>
         <span class="r-body"><span class="r-name">${esc(enc.name)}</span>
-          <span class="r-meta">${esc(enc.slot)} · Ch ${esc(enc.chapter)}${P.encounter.noFlee ? ' · No Flee' : ''}${P.encDeck ? ` · ${P.encDeck.length} left` : ''}</span>
+          <span class="r-meta">${enc.biome ? esc(enc.biome) + ' · ' : ''}${esc(enc.slot)} · Ch ${esc(enc.chapter)}${P.encounter.noFlee ? ' · No Flee' : ''}${P.encDeck ? ` · ${P.encDeck.length} left` : ''}</span>
           <span class="r-end"><b>End Phase:</b> ${esc(enc.endPhase)}</span>
           ${P.encounter.revealed ? `<span class="r-meta">Next: ${esc(app.db.encounters[P.encounter.revealed].name)}</span>` : ''}</span>
       </button>
@@ -442,7 +456,7 @@
     }
     const hint = HINTS[s.phase] || '';
     const any = Object.keys(app.srcCount).length;
-    return `<div class="tray idle"><div class="t-head" style="max-width:none"><span class="t-hint">${esc(hint)}${any ? ' Glowing cards have moves.' : ''}</span></div></div>`;
+    return `<div class="tray idle"><div class="t-head" style="max-width:none"><span class="t-hint">${esc(hint)}${any ? ' Glowing cards have moves.' : ''}</span><span class="t-sugg" hidden></span></div></div>`;
   }
 
   // ---------- overlays ----------
@@ -478,7 +492,8 @@
       card = encFace(d, 'big');
       info = `<h2>${esc(d.name)}</h2><div class="i-meta">${esc(P.name)}'s Encounter · ${esc(d.slot)} · Chapter ${esc(d.chapter)} · ${P.encDeck.length} left in the Encounter deck</div>
         <div class="i-block"><h3>Monsters</h3>${P.encounter.monsters.filter(u => s.objs[u] && !s.objs[u].dead).map(u => { const o = s.objs[u]; return `<p>${esc(o.name)}: ${Math.max(0, e.health(s, u))} of ${o.maxHealth} Health, Reward ${o.reward} loot</p>`; }).join('') || '<p>Cleared</p>'}</div>
-        ${d.notes ? `<div class="i-block"><h3>Notes</h3><p>${esc(d.notes)}</p></div>` : ''}`;
+        ${d.notes ? `<div class="i-block"><h3>Notes</h3><p>${esc(d.notes)}</p></div>` : ''}
+        ${keywordBlock([d.newEncounter, d.endPhase, d.reward, 'New Encounter End Phase Reward'].join(' '))}`;
     } else {
       const o = s.objs[id];
       if (!o) return '';
@@ -508,12 +523,20 @@
         if (d.notes) info += `<div class="i-block"><h3>Notes</h3><p>${esc(d.notes)}</p></div>`;
         info += `<p class="note">ID ${esc(d.id)} · ${esc(d.status)}</p>`;
       }
+      info += keywordBlock(Object.values((o.kind === 'card' && e.def(s, id).effects) || {}).join(' ') + ' ' + (o.kind === 'card' ? typeLine(e.def(s, id)) : '') + ' ' + (o.conds || []).map(c => c.name).join(' ') + (o.heroic ? ' Heroic Class ' + Object.values(e.def(s, o.heroic).effects || {}).join(' ') : ''));
       const a = actsFor(id);
       if (a) info += `<div class="i-acts">${a}</div>`;
       info += manualCardHTML(id);
     }
     return `<div class="scrim" data-ui="closeinspect"><button class="btn icon x-close" data-ui="closeinspect" aria-label="Close">${ic('x')}</button>
       <div class="inspect" role="dialog" aria-modal="true" aria-label="Card details" data-stop="1"><div class="i-card">${card}</div><div class="i-info">${info}</div></div></div>`;
+  }
+  // Keywords on a card, with their meaning from the rules doc
+  function keywordBlock(text) {
+    if (!G.keywordsIn) return '';
+    const ks = G.keywordsIn(text);
+    if (!ks.length) return '';
+    return `<div class="i-block kw-list"><h3>Keywords</h3>${ks.map(k => `<p><b>${esc(k)}:</b> ${esc(G.KEYWORDS[k])}</p>`).join('')}</div>`;
   }
   function drawerHTML() {
     const s = S(), d = app.drawer;
@@ -579,6 +602,13 @@
   function confirmHTML() {
     const c = app.confirm;
     if (!c) return '';
+    if (c.flee) {
+      const s = S(), mons = E().aliveMonsters(s, s.active);
+      return `<div class="scrim center"><div class="win-box confirm-box" role="dialog" aria-label="Flee?">
+        <h2>Flee this room?</h2>
+        <p>You lose ${E().cfg.fleeLoss} loot and get no Rewards from the ${mons.length} monster${mons.length === 1 ? '' : 's'} still alive. Then your next Encounter flips.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn" data-ui="confirmno">Stay</button><button class="btn blood" data-ui="confirmyes">Flee (−${E().cfg.fleeLoss} loot)</button></div></div></div>`;
+    }
     const n = c.idle.length;
     const pv = previewNow();
     return `<div class="scrim center"><div class="win-box confirm-box" role="dialog" aria-label="End turn?">
@@ -644,11 +674,62 @@
     return `<div class="picker"><header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>
-        <button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+        ${hintBtn()}<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
       </header>
       <div class="pk-body"><h2>${esc(pd.prompt)}</h2>
         <p class="pk-hint">${botPick ? esc(P.name) + ' is picking its starting Hero.' : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). The rest of your deck is shuffled and you draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
         <p class="pk-hint zoom-hint">${botPick ? '' : '<span class="hov">Hover a card to read it.</span><span class="tch">Hold a card to read it, tap to pick it.</span>'}</p>
+        <p class="pk-hint pk-sugg t-sugg" hidden></p>
+        <div class="pk-grid">${cards}</div></div></div>`;
+  }
+  function soundBtn() {
+    if (!G.sfx || !G.sfx.count) return ''; // shows once there are sounds in sfx/
+    return `<button class="btn small sound-toggle${G.sfx.on ? ' on' : ''}" data-ui="sound" aria-pressed="${G.sfx.on}" aria-label="Sound ${G.sfx.on ? 'on' : 'off'}">${ic(G.sfx.on ? 'sound' : 'mute')}<span class="lbl">Sound</span></button>`;
+  }
+  function hintBtn() { return `<button class="btn small hint-toggle${app.hints ? ' on' : ''}" data-ui="hints" aria-pressed="${app.hints}" aria-label="Move hints ${app.hints ? 'on' : 'off'}" title="Move hints: star the best move by the math">${ic('bulb')}<span class="lbl">Hints ${app.hints ? 'on' : 'off'}</span></button>`; }
+  function topbarSimple() {
+    return `<header class="topbar"><button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
+      <span class="logo">Greed</span><span class="sp"></span></header>`;
+  }
+  // After the Hero picks, before anyone sees their opening hand: show each player's first
+  // Encounter. The rooms flip (and their New Encounter effects run) once the hands are drawn.
+  function firstRoom(p) {
+    const P = S().players[p];
+    return P.encounter ? P.encounter.id : P.encDeck[0];
+  }
+  function revealHTML() {
+    const s = S(), before = !!(s.setup && s.setup.flipped);
+    const rooms = [0, 1].map(p => {
+      const d = app.db.encounters[firstRoom(p)];
+      if (!d) return '';
+      const st = s.players[p].stash.map(u => E().nameOf(s, u));
+      const did = before ? `<div class="rv-did">${st.length ? 'Stashed: ' + esc(st.join(', ')) : 'Nothing stashed'}</div>` : '';
+      return `<div class="rv bio-${bioSlug(d)}" style="--i:${p}"><div class="rv-who">${esc(s.players[p].name)}'s first room</div>
+        <div class="rv-card" data-zoom="encid:${esc(d.id)}" aria-label="${esc(s.players[p].name)}'s first Encounter: ${esc(d.name)}">${encFace(d)}</div>${did}</div>`;
+    }).join('');
+    return `<div class="picker reveal">${topbarSimple()}
+      <div class="pk-body"><h2>The dungeon opens</h2>
+        <p class="pk-hint">${before ? 'Each player\'s first Encounter flips before the opening hands are drawn, and its New Encounter effect has already happened.' : 'Each player\'s first Encounter. Your room flips face up once both opening hands are drawn, so its New Encounter effect happens after the draw.'}</p>
+        <p class="pk-hint zoom-hint"><span class="hov">Hover a room to read it.</span><span class="tch">Hold a room to read it.</span></p>
+        <div class="rv-grid">${rooms}</div>
+        <div class="pk-acts"><button class="btn gold" data-ui="revealdone">Draw opening hands</button></div></div></div>`;
+  }
+  // Mulligan (Proposed 2.4): full screen, like the Hero picker. A forced mulligan reveals the hand,
+  // so it is shown even when it's the AI's; a mulligan by choice only shows your own hand.
+  function mulliganHTML() {
+    const s = S(), e = E(), pd = s.pending, P = s.players[pd.player];
+    const botTurn = app.bot && pd.player === 1;
+    const showHand = !botTurn || pd.ctx.forced;
+    const cards = showHand ? P.hand.map(u => `<div class="pick static" data-zoom="${u}">${cardFace(e.def(s, u), { uid: u })}</div>`).join('') : '';
+    const btns = botTurn ? '' : app.actions_now.map((a, i) => `<button class="btn${a.id === 'mulligan' && !pd.ctx.forced ? '' : ' gold'}" data-act="${i}">${esc(a.label)}</button>`).join('');
+    const bonus = e.cfg.mulliganBonus;
+    const why = pd.ctx.forced
+      ? `Like Pokemon: a hand with no Heroes is shown to ${esc(s.players[1 - pd.player].name)}, shuffled back into your deck, and you draw ${e.cfg.startHand} new cards. Repeat until you have a Hero.${bonus ? ` ${esc(s.players[1 - pd.player].name)} draws ${bonus} extra card${bonus > 1 ? 's' : ''} for each one (if you both mulligan, only the difference counts).` : ''}`
+      : 'Your hand has a Hero. You can keep it, or take 1 mulligan by choice (testing flag).';
+    return `<div class="picker mull">${topbarSimple()}
+      <div class="pk-body"><h2>${botTurn ? esc(P.name) + ': opening hand' : 'Your opening hand'}</h2>
+        <p class="pk-hint"><b>${esc(pd.prompt)}</b></p><p class="pk-hint">${why}</p>
+        ${btns ? `<div class="pk-acts">${btns}</div>` : `<p class="pk-hint">${esc(P.name)} is deciding...</p>`}
         <div class="pk-grid">${cards}</div></div></div>`;
   }
   function curtainHTML(p) {
@@ -673,31 +754,42 @@
     if (app.sel && !isObj(app.sel) && !String(app.sel).startsWith('enc')) app.sel = null;
     computeInteraction();
     const actor = e.actor(s);
+    const picking = s.phase === 'setup' && s.pending && s.pending.handler === 'pickStarter';
+    if (app.reveal === 'pending' && !picking && !s.winner) { // public: no hand-off needed
+      root.innerHTML = revealHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>'; return;
+    }
     if (!app.solo && !app.bot && actor !== null && app.shownActor !== actor && !s.winner) { // vs AI there is only one human: no hand-off
       root.innerHTML = curtainHTML(actor); return;
     }
     if (s.phase === 'setup' && s.pending && s.pending.handler === 'pickStarter') {
       root.innerHTML = pickerHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>';
+      scheduleBot(); scheduleHint(); return;
+    }
+    if (s.phase === 'setup' && s.pending && s.pending.handler === 'mulligan') {
+      root.innerHTML = mulliganHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>';
       scheduleBot(); return;
     }
     if (!s.winner) app.hideWin = false;
     saveScroll();
+    const rects = captureRects();
     const botP = bottomPlayer(), topP = 1 - botP;
     root.innerHTML = `<div class="table">
       <header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>
-        <button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+        ${soundBtn()}${hintBtn()}<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
         <button class="btn small" data-ui="drawer" data-d="fixes" aria-label="Manual fixes">${ic('wrench')}<span class="lbl">Fixes</span></button>
         <button class="btn small" data-ui="drawer" data-d="log" aria-label="Game log">${ic('scroll')}<span class="lbl">Log</span></button>
       </header>
       <main class="board">
-        <section class="half top" aria-label="${esc(s.players[topP].name)}">
+        <section class="half top bio-${bioOf(topP)}" aria-label="${esc(s.players[topP].name)}">
+          <div class="shroud" aria-hidden="true"></div>
           ${plateHTML(topP, true)}
           ${roomHTML(topP)}${partyHTML(topP)}
         </section>
         ${midbarHTML()}
-        <section class="half bot" aria-label="${esc(s.players[botP].name)}">
+        <section class="half bot bio-${bioOf(botP)}" aria-label="${esc(s.players[botP].name)}">
+          <div class="shroud" aria-hidden="true"></div>
           ${partyHTML(botP)}${roomHTML(botP)}${plateHTML(botP, false)}
         </section>
       </main>
@@ -705,9 +797,104 @@
       ${canSeeHand(handOwner()) ? handHTML(handOwner()) : ''}
     </div>
     <svg id="arrows" aria-hidden="true"></svg><div class="preview" hidden></div><div class="peek" hidden></div>
-    ${drawerHTML()}${inspectHTML()}${winHTML()}${confirmHTML()}`;
+    ${bannerHTML()}${drawerHTML()}${inspectHTML()}${winHTML()}${confirmHTML()}<div id="fx" aria-hidden="true"></div>`;
     postRender();
+    runFx(rects);
     scheduleBot();
+  }
+
+  // ---------- "what just happened" banner ----------
+  // Shows the other player's turn when control comes back to you (vs AI, or after a hand-off).
+  function bannerViewer() {
+    if (app.solo) return null;
+    if (app.bot) return 0;
+    const a = app.shownActor;
+    return a === 0 || a === 1 ? a : null;
+  }
+  const BANNER_RE = / plays | declares | takes \d+ .*damage| dies\.| flips | Flees | springs | is saved with |Counterattack|Reaction Phase: .* skipped|draws \d+ extra/;
+  function bannerHTML() {
+    const s = S(), v = bannerViewer();
+    if (v === null || s.winner || s.phase === 'setup' || s.phase === 'reaction') return ''; // during a Reaction the attack itself is on screen
+    if (app.bot && E().actor(s) === 1) return '';
+    // their latest turn, from where you last looked (you may have acted in its Reaction Phase)
+    const L = s.log, from = app.seen[v] || 0, isTurn = l => /^--- Turn/.test(l.text);
+    let t = L.length - 1;
+    while (t >= 0 && !(isTurn(L[t]) && L[t].p === 1 - v)) t--;
+    if (t < 0) return '';
+    let end = t + 1;
+    while (end < L.length && !isTurn(L[end])) end++;
+    if (from >= end) return '';
+    const fresh = L.slice(Math.max(from, t), end);
+    const net = s.players.map((P, q) => { let n = 0; fresh.forEach(l => { const m = l.p === q && l.text.match(/ (gains|loses) (\d+) loot/); if (m) n += (m[1] === 'gains' ? 1 : -1) * +m[2]; }); return n; });
+    const lines = fresh.filter(l => BANNER_RE.test(l.text)).map(l => l.text.replace(/ Now \d+\.?$/, '')).slice(-7);
+    if (!lines.length && from > t) return '';
+    const who = s.players[1 - v].name;
+    const lootLine = [0, 1].filter(q => net[q]).map(q => `${s.players[q].name} ${net[q] > 0 ? '+' : ''}${net[q]} loot`).join(', ');
+    return `<div class="banner" role="status"><div class="bn-head"><b>${esc(who)}'s turn</b>${lootLine ? `<span>${esc(lootLine)}</span>` : ''}<button class="btn small" data-ui="banner">Got it</button></div>
+      ${lines.length ? `<ul>${lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>Nothing much happened.</p>'}</div>`;
+  }
+
+  // ---------- combat effects and sounds ----------
+  // Compares the last screen with this one: damage, blocks, heals and deaths float over the
+  // creature (it shakes when hit), loot changes pop on the purse, and each event plays its sound.
+  function captureRects() {
+    const r = {};
+    document.querySelectorAll('[data-unit]').forEach(el => { r[el.dataset.unit] = el.getBoundingClientRect(); });
+    return r;
+  }
+  function floatAt(rect, text, cls, k) {
+    const layer = $('#fx');
+    if (!layer || !rect || !rect.width) return;
+    const d = document.createElement('div');
+    d.className = 'fx-float ' + cls; d.textContent = text;
+    d.style.left = (rect.left + rect.width / 2) + 'px';
+    d.style.top = (rect.top + rect.height * 0.35 + (k || 0) * 22) + 'px';
+    layer.appendChild(d);
+    setTimeout(() => d.remove(), 1500);
+  }
+  function runFx(rects) {
+    const s = S(), prev = app.fxState;
+    app.fxState = s;
+    if (!prev || prev === s || prev.seed !== s.seed || s.log.length < prev.log.length) return;
+    const e = E(), evs = [];
+    const inPlay = (st, u) => { const o = st.objs[u]; if (!o) return false; return o.kind === 'monster' ? !o.dead && (st.players[o.owner].encounter || { monsters: [] }).monsters.includes(u) : !!o.conds && st.players[o.owner].party.includes(u); };
+    Object.keys(prev.objs).forEach(u => {
+      if (!inPlay(prev, u)) return;
+      const po = prev.objs[u], mon = po.kind === 'monster';
+      if (!inPlay(s, u)) { floatAt(rects[u], '☠', 'death'); evs.push(mon ? 'monster-death' : 'death'); return; }
+      const el = document.querySelector(`[data-unit="${u}"]`);
+      const rect = el ? el.getBoundingClientRect() : rects[u];
+      const b = e.health(prev, u), a = e.health(s, u);
+      const ab = mon ? 0 : e.armorNow(prev, u), aa = mon ? 0 : e.armorNow(s, u);
+      let k = 0;
+      if (a < b) { floatAt(rect, `−${b - a}`, 'dmg', k++); evs.push('hit'); if (el) { el.classList.add('fx-hit'); } }
+      else if (a > b) { floatAt(rect, `+${a - b}`, 'heal', k++); evs.push('heal'); }
+      if (aa < ab && s.turn === prev.turn) { floatAt(rect, `Armor −${ab - aa}`, 'block', k++); if (a >= b) evs.push('block'); }
+      if (a <= 0 && b > 0 && el) el.classList.add('fx-dying');
+    });
+    [0, 1].forEach(q => {
+      const d = s.players[q].loot - prev.players[q].loot;
+      if (!d) return;
+      const c = document.querySelector(`[data-plate="${q}"] .coin`);
+      floatAt(c && c.getBoundingClientRect(), `${d > 0 ? '+' : '−'}${Math.abs(d)} loot`, d > 0 ? 'gain' : 'loss');
+      evs.push(d > 0 ? 'coin' : 'loot-loss');
+    });
+    if ((s.attacks || []).length > (prev.attacks || []).length && s.turn === prev.turn) {
+      evs.push('attack');
+      s.attacks.slice((prev.attacks || []).length).forEach(x => { const el = document.querySelector(`[data-unit="${x.uid}"]`); if (el) el.classList.add('fx-lunge'); });
+    }
+    s.log.slice(prev.log.length).forEach(l => {
+      const x = l.text;
+      if (/ plays /.test(x)) evs.push('card-play');
+      if (/ flips /.test(x)) evs.push('room-flip');
+      if (/ Flees /.test(x)) evs.push('flee');
+      if (/springs/i.test(x)) evs.push('trap');
+      if (/ mulligans /.test(x)) evs.push('shuffle');
+      if (/ is saved with /.test(x)) evs.push('save');
+      if (/^--- Turn/.test(x)) evs.push('turn');
+    });
+    if (s.winner && !prev.winner) evs.push('win');
+    if (G.sfx) [...new Set(evs)].forEach((n, i) => setTimeout(() => G.sfx.play(n), i * 70));
   }
   function postRender() {
     const b = $('.board');
@@ -723,6 +910,69 @@
       fanHand();
     }
     drawArrows();
+    scheduleHint();
+  }
+  // ---------- move hints ----------
+  // Worked out a moment after the screen draws (it plays each move out a few times), then the
+  // best move gets a star: its button, the card that makes it, and its target.
+  function hintWanted() {
+    const s = S();
+    if (!app.hints || !s || s.winner || app.overlay) return false;
+    const a = E().actor(s);
+    if (a === null || a === undefined) return false;
+    if (app.bot && a === 1) return false; // never for the AI
+    if (s.pending && s.pending.handler === 'mulligan') return false;
+    return true;
+  }
+  function scheduleHint() {
+    clearTimeout(app.hintTimer);
+    if (!hintWanted()) return;
+    if (app.hint && app.hint.state === S()) { applyHint(); return; }
+    const want = S();
+    app.hintTimer = setTimeout(() => {
+      if (S() !== want || !hintWanted()) return;
+      let h = null;
+      try { h = G.makeHinter(E(), { timeMs: 400 })(want); } catch (e) { console.error(e); }
+      if (S() !== want) return;
+      app.hint = { state: want, h };
+      applyHint();
+    }, 90);
+  }
+  function hintText(h) {
+    const s = S(), e = E(), a = h.action;
+    const who = a.source && isObj(a.source) ? e.nameOf(s, a.source) + ': ' : '';
+    const m = h.margin;
+    const why = m === null ? '' : m >= 0.5 ? ` About ${m.toFixed(1)} loot better than the next best move.` : ' A close call with the next best move.';
+    return `Suggested: ${who}${a.label}.${why}`;
+  }
+  function applyHint() {
+    const hh = app.hint && app.hint.state === S() ? app.hint.h : null;
+    document.querySelectorAll('.hint, .hinted, .hinted-tgt').forEach(el => el.classList.remove('hint', 'hinted', 'hinted-tgt'));
+    const sg = $('.t-sugg');
+    if (!hh || !app.hints) { if (sg) sg.hidden = true; return; }
+    const i = app.actions_now.findIndex(a => G.moveKey(a) === G.moveKey(hh.action));
+    if (i < 0) return;
+    const a = app.actions_now[i];
+    document.querySelectorAll(`[data-act="${i}"]`).forEach(el => el.classList.add('hint'));
+    const mark = (id, cls) => {
+      if (!id) return;
+      const sel = id === 'stash' ? `[data-stashp="${1 - S().active}"]` : `[data-sel="${id}"]`;
+      document.querySelectorAll(sel).forEach(el => el.classList.add(cls));
+    };
+    if (a.source && app.sel !== a.source) {
+      mark(a.source, 'hinted');
+      // a hinted hand card may sit off the edge of the carousel: bring it into view once per hint
+      const hc = document.querySelector(`.hand [data-sel="${a.source}"]`), h = $('.hand');
+      if (hc && h && app.hint.scrolled !== app.hint.state) {
+        app.hint.scrolled = app.hint.state;
+        const x = hc.offsetLeft + hc.offsetWidth / 2 - h.clientWidth / 2;
+        if (hc.offsetLeft < h.scrollLeft || hc.offsetLeft + hc.offsetWidth > h.scrollLeft + h.clientWidth) h.scrollTo({ left: x, behavior: 'smooth' });
+      }
+    }
+    if (a.target && (app.sel === a.source || !a.source)) mark(a.target, 'hinted-tgt');
+    if (a.type === 'choose' && isObj(a.id)) mark(a.id, 'hinted');
+    if (sg) { sg.textContent = hintText(hh); sg.hidden = false; }
+    const pb = $('.pk-sugg'); if (pb) { pb.textContent = hintText(hh); pb.hidden = false; }
   }
   // Fan the hand: cards near the centre of the view sit up straight, cards
   // towards the edges tilt and drop, like holding a hand of cards.
@@ -778,6 +1028,7 @@
   function zoomHTML(id) {
     const s = S();
     if (!id || !s) return '';
+    if (id.startsWith('encid:')) { const d = app.db.encounters[id.slice(6)]; return d ? encFace(d, 'big') : ''; }
     if (id.startsWith('enc')) { const P = s.players[+id.slice(3)]; return P && P.encounter ? encFace(app.db.encounters[P.encounter.id], 'big') : ''; }
     if (!isObj(id) || s.objs[id].kind !== 'card') return '';
     const o = s.objs[id], d = E().def(s, id), zone = E().zoneOf(s, id);
@@ -905,6 +1156,10 @@
     if (u === 'confirmyes') { const a = app.confirm && app.confirm.action; app.confirm = null; act(a); }
     if (u === 'confirmno') { app.confirm = null; render(); }
     if (u === 'reveal') { app.shownActor = E().actor(S()); render(); }
+    if (u === 'revealdone') { app.reveal = 'done'; render(); }
+    if (u === 'sound') { G.sfx.on = !G.sfx.on; store.set('sound', G.sfx.on); render(); }
+    if (u === 'banner') { app.banner = null; app.seen[bannerViewer()] = S().log.length; render(); }
+    if (u === 'hints') { app.hints = !app.hints; store.set('hints', app.hints); if (!app.hints) app.hint = null; render(); }
     if (u === 'deselect') { clearSel(); render(); }
     if (u === 'inspect') { app.inspect = app.sel; render(); }
     if (u === 'closeinspect') { app.inspect = null; render(); }
@@ -949,9 +1204,11 @@
     document.addEventListener('pointercancel', onPointerUp);
     document.addEventListener('contextmenu', ev => { if (press.shown || (ev.target.closest && zoomTarget(ev.target) && !mouseLike())) ev.preventDefault(); });
     window.addEventListener('resize', () => { if (app.state && !app.overlay) render(); });
+    if (G.sfx) { G.sfx.on = store.get('sound') !== false; G.sfx.load().then(() => { if (G.sfx.count && app.state && !app.overlay) render(); }); }
     try { useTexts(await loadTexts()); }
     catch (e) { $('#app').innerHTML = `<div class="menu"><div class="box"><h1>Greed</h1><p>Could not load card data (${esc(e.message)}). Open the built dist/index.html, or serve this folder with a local web server.</p></div></div>`; return; }
     app.config = G.defaultConfig();
+    app.hints = store.get('hints') !== false;
     const m = store.get('mode'); if (m) { app.bot = !!m.bot; app.botType = aiLevel(m.botType); }
     const hot = globalThis.claude && globalThis.claude.hot;
     if (hot && hot.snapshot) hot.snapshot(() => ({ save: app.state ? { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType } : null }));

@@ -8,7 +8,9 @@ const G = globalThis.Greed;
 const rd = f => fs.readFileSync(path.join(root, 'data', f), 'utf8');
 const db = G.loadData({ cards: rd('cards.csv'), encounters: rd('encounters.csv'), monsters: rd('monsters.csv') });
 // startingHeroes 4 puts the listed starters straight into play, so each test controls the board.
-const e = G.createEngine(db, { startingHeroes: 4 });
+// The Proposed 2.4 switches go back to the 2.3 rules here (these are card checks); they have their own checks below.
+const OLD = { startingHeroes: 4, costPlus: 0, skipEmptyReaction: false, lastHeroRevive: false, roomsBeforeDraw: false, winLoot: 50 };
+const e = G.createEngine(db, OLD);
 const MIDS = ['enc-ambush-at-the-inn', 'enc-local-graveyard', 'enc-watch-house-on-fire', 'enc-the-dark-gates',
   'enc-castle-courtyard', 'enc-madman-s-pathway', 'enc-oozing-hallway', 'enc-slave-pens'];
 const FILLER = Array(30).fill('helmet');
@@ -237,6 +239,103 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
     }
   }
   check(`End Phase preview: loot matches the real End Phase (${agree}/${total})`, total > 50 && agree === total, { agree, total });
+}
+// ---------- mulligan (Proposed 2.4, Pokemon style) ----------
+{
+  // 1 Hero to pick + 1 more Hero buried in 38 filler: most opening hands have no Hero
+  const mk = (cfg) => G.createEngine(db, Object.assign({ startingHeroes: 1 }, cfg));
+  const deck = () => ({ start: ['gutsmack', 'fili-fireforge', 'helmet', 'helmet'], main: Array(36).fill('helmet'), ch1: 'enc-stockade', mids: MIDS, boss: 'enc-zayvrot-the-red-death' });
+  const isHero = (en, s, u) => en.def(s, u).type === 'Hero';
+  const setup = (en, seed, pick) => { // each player picks Gutsmack, then answer mulligans with `pick`
+    let s = en.newGame({ seed, decks: [deck(), deck()], first: 0 });
+    let guard = 0;
+    while (s.phase === 'setup' && guard++ < 200) {
+      const A = en.legalActions(s);
+      const a = s.pending.handler === 'pickStarter' ? A.find(x => en.def(s, x.id).id === 'gutsmack') : pick(A);
+      s = en.apply(s, a);
+    }
+    return s;
+  };
+  const on = mk({}), off = mk({ mulligan: false });
+  let forced = 0, games = 0, bonusOk = true, heroOk = true, logOk = true;
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = setup(on, seed, A => A.find(a => a.id === 'mulligan') || A[0]);
+    games++;
+    const m = s.setup.mull;
+    if (m[0] + m[1]) forced++;
+    s.players.forEach((P, p) => { if (!P.hand.concat(P.deck).some(u => isHero(on, s, u))) return; if (!P.hand.some(u => isHero(on, s, u)) && P.deck.some(u => isHero(on, s, u))) heroOk = false; });
+    // first player skips the turn-1 draw, so hand = 7 + extra for both at turn 1
+    const extra = [m[1], m[0]]; // every mulligan gives the opponent 1 card (Jacob, Nov 29 2026)
+    if (s.players.some((P, p) => P.hand.length !== 7 + extra[p])) bonusOk = false;
+    if ((m[0] || m[1]) && !s.log.some(l => /mulligans and reveals/.test(l.text))) logOk = false;
+  }
+  check(`Mulligan: some opening hands mulligan (${forced} of ${games} games)`, forced > 5, forced);
+  check('Mulligan: nobody starts turn 1 without a Hero in hand while their deck still has one', heroOk);
+  check('Mulligan: the opponent starts with 1 extra card per mulligan taken', bonusOk);
+  check('Mulligan: the log shows the revealed hand', logOk);
+  // off = the old setup, card for card
+  const a = setup(off, 5, A => A[0]), b = mk({ mulligan: false, mulliganByChoice: true });
+  check('Mulligan off: no mulligan prompts and 7 cards each', a.players.every(P => P.hand.length === 7) && !a.log.some(l => /mulligan/i.test(l.text)));
+  let sd = 1, noM = null;
+  for (; sd <= 40; sd++) { noM = setup(on, sd, A => A[0]); if (!noM.setup.mull[0] && !noM.setup.mull[1]) break; }
+  const same = setup(off, sd, A => A[0]);
+  if (sd <= 40) check('Mulligan on, no mulligan needed: same game as with it off', JSON.stringify(noM.players.map(P => P.hand)) === JSON.stringify(same.players.map(P => P.hand)) && noM.rng === same.rng);
+  // by choice: a hand with a Hero may still mulligan once
+  const ch = mk({ mulliganByChoice: true });
+  let s = ch.newGame({ seed: 11, decks: [deck(), deck()], first: 0 });
+  let sawChoice = false, guard = 0;
+  while (s.phase === 'setup' && guard++ < 200) {
+    const A = ch.legalActions(s);
+    if (s.pending.handler === 'mulligan' && !s.pending.ctx.forced) { sawChoice = true; check('Mulligan by choice: Keep and Mulligan offered', A.length === 2 && A[0].id === 'keep'); }
+    s = ch.apply(s, s.pending.handler === 'pickStarter' ? A.find(x => ch.def(s, x.id).id === 'gutsmack') : (A.find(x => x.id === 'keep') || A[0]));
+  }
+  check('Mulligan by choice: offered when a hand has a Hero', sawChoice);
+}
+// ---------- Proposed 2.4, round 2 (Jacob, Nov 29 2026) ----------
+{
+  const NEW = G.createEngine(db, { startingHeroes: 4 });
+  const deck = () => ({ start: ['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back'], main: FILLER.concat(['helmet', 'helmet', 'helmet', 'helmet', 'helmet', 'helmet']).slice(0, 36), ch1: 'enc-stockade', mids: MIDS, boss: 'enc-zayvrot-the-red-death' });
+  let s = NEW.newGame({ seed: 3, decks: [deck(), deck()], first: 0 });
+  const L = s.log.map(l => l.text);
+  const flipAt = L.findIndex(x => / flips Stockade/.test(x)), drawAt = L.findIndex(x => /'s party:/.test(x));
+  check('Rooms flip before the opening draw', flipAt >= 0 && drawAt > flipAt, { flipAt, drawAt });
+  const OLDE = G.createEngine(db, OLD);
+  const s2 = OLDE.newGame({ seed: 3, decks: [deck(), deck()], first: 0 });
+  const L2 = s2.log.map(l => l.text);
+  check('Rooms flip after the draw with the switch off (2.3)', L2.findIndex(x => / flips Stockade/.test(x)) > L2.findIndex(x => /'s party:/.test(x)));
+  check('75 loot to win by default', NEW.cfg.winLoot === 75);
+  // costs: +1 to play, Heroes unchanged, exhaust pays half the printed cost
+  const P = s.players[0];
+  const helm = P.hand.concat(P.deck).find(u => s.objs[u].id === 'helmet');
+  check('Cards cost 1 more to play', NEW.api.cost(s, helm, 0) === OLDE.api.cost(s, helm, 0) + 1, [NEW.api.cost(s, helm, 0), OLDE.api.cost(s, helm, 0)]);
+  check('Heroes cost the same', NEW.api.cost(s, P.party[0], 0) === OLDE.api.cost(s, P.party[0], 0));
+  // revive: kill all of Player 1's Heroes in the End Phase and pay to keep one
+  s = game(['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back'], ['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back']);
+  const RE = G.createEngine(db, Object.assign({}, OLD, { lastHeroRevive: true, reviveCost: 3 }));
+  s.players[0].party.forEach(u => { s.objs[u].damage = 99; });
+  s = RE.apply(s, RE.legalActions(s).find(a => a.type === 'endTurn'));
+  const pr = s.pending;
+  check('Last Hero: the owner is asked to pay to save one', pr && pr.handler === 'reviveHero' && pr.player === 0 && pr.options.length === 5, pr && pr.options.map(o => o.label));
+  const before = s.players[0].loot, target = pr.options[1].id;
+  s = RE.apply(s, { type: 'choose', id: target });
+  const alive = s.players[0].party.filter(u => RE.alive(s, u));
+  check('Last Hero: one Hero is saved at half Health, the rest die, 3 loot paid', alive.length === 1 && alive[0] === target && RE.health(s, target) === 5 && before - s.players[0].loot >= 3, { alive: alive.length, hp: RE.health(s, target), paid: before - s.players[0].loot });
+  // not asked while another Hero survives
+  s = game(['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back'], ['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back']);
+  s.objs[s.players[0].party[0]].damage = 99;
+  s = RE.apply(s, RE.legalActions(s).find(a => a.type === 'endTurn'));
+  check('Last Hero: no offer while another Hero lives', !s.pending || s.pending.handler !== 'reviveHero');
+  // skip an empty Reaction Phase: defender broke with no Traps and no Reaction cards
+  const SK = G.createEngine(db, Object.assign({}, OLD, { skipEmptyReaction: true }));
+  s = game(['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back'], ['rix-the-ready', 'bonnie-big-back', 'morwen', 'phoenix']);
+  s.players[1].loot = 1; s.players[1].hand = []; s.players[1].traps = [];
+  const atk = SK.legalActions(s).find(a => a.type === 'attack' && s.objs[a.target] && s.objs[a.target].owner === 1);
+  s = SK.apply(s, atk); s = SK.apply(s, SK.legalActions(s).find(a => a.type === 'doneAttacking'));
+  check('Reaction Phase is skipped when the defender has nothing to react with', s.phase !== 'reaction' && s.log.some(l => /has no Reactions, so it is skipped/.test(l.text)), s.phase);
+  s = game(['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back'], ['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back']);
+  s = SK.apply(s, SK.legalActions(s).find(a => a.type === 'attack' && s.objs[a.target] && s.objs[a.target].owner === 1));
+  s = SK.apply(s, SK.legalActions(s).find(a => a.type === 'doneAttacking'));
+  check('Reaction Phase still happens when the defender can Counterattack', s.phase === 'reaction');
 }
 console.log(`\n${passes} passed, ${fails} failed.`);
 process.exit(fails ? 1 : 0);

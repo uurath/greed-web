@@ -507,3 +507,148 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* halo: every button that makes a move glows softly */
+.btn[data-act] { animation: halo 2.6s ease-in-out infinite; }
+.btn.blood[data-act] { animation-name: halo-blood; }
+@keyframes halo {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(241,210,138,.35), 0 0 8px 1px rgba(212,166,74,.28); }
+  50% { box-shadow: 0 0 0 2px rgba(241,210,138,.7), 0 0 18px 4px rgba(212,166,74,.5); }
+}
+@keyframes halo-blood {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(224,103,92,.35), 0 0 8px 1px rgba(224,103,92,.28); }
+  50% { box-shadow: 0 0 0 2px rgba(224,103,92,.7), 0 0 18px 4px rgba(224,103,92,.5); }
+}
+
+/* move hints: the best move by the math gets a green star */
+.btn.hint { border-color: var(--life); animation: halo-hint 1.6s ease-in-out infinite; position: relative; }
+.btn.hint::before { content: "★"; color: var(--life); font-size: 1.05em; line-height: 1; margin-right: .1em; }
+.btn.gold.hint::before { color: #1d5a37; }
+@keyframes halo-hint {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(134,194,155,.6), 0 0 10px 2px rgba(134,194,155,.35); }
+  50% { box-shadow: 0 0 0 3px rgba(134,194,155,.95), 0 0 22px 6px rgba(134,194,155,.55); }
+}
+.hinted, .hinted-tgt { outline: 3px solid var(--life); outline-offset: 3px; }
+.hcard.hinted, .mon.hinted, .mon.hinted-tgt { outline: none; }
+.hcard.hinted .cf { box-shadow: 0 0 0 .2em var(--life), 0 0 1.6em rgba(134,194,155,.6), 0 .4em 1em rgba(0,0,0,.55) !important; }
+.mon.hinted .m-face, .mon.hinted-tgt .m-face { box-shadow: 0 0 0 3px var(--life), 0 0 16px rgba(134,194,155,.6) !important; }
+.hcard.hinted::after, .unit.hinted::after, .mon.hinted::after, .unit.hinted-tgt::after, .mon.hinted-tgt::after {
+  content: "★"; position: absolute; top: -9px; left: -7px; z-index: 6; width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 13px; color: #10301d; background: var(--life); box-shadow: 0 2px 6px rgba(0,0,0,.6); }
+.pick.hint .cf { box-shadow: 0 0 0 .2em var(--life), 0 0 1.6em rgba(134,194,155,.6); }
+.pick.hint .pick-n::before { content: "★ Suggested · "; color: var(--life); }
+.t-sugg { display: block; color: var(--life); font-size: 12.5px; line-height: 1.25; margin-top: 2px; }
+.t-sugg[hidden] { display: none; }
+.pk-sugg { max-width: 62ch; text-align: center; }
+.hint-toggle .ic { opacity: .55; }
+.hint-toggle.on { border-color: var(--life); }
+.hint-toggle.on .ic { opacity: 1; color: var(--life); }
+
+/* setup: first rooms reveal and mulligan */
+.pk-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 6px 0 2px; }
+.rv-grid { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; margin-top: 8px; perspective: 900px; }
+.rv { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.rv-who { font-family: var(--f-title); font-weight: 700; color: var(--ink); font-size: 15px; }
+.rv-card .cf { --w: 230px; animation: rv-flip .7s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i) * .35s + .15s); box-shadow: 0 0 0 1px var(--gold-lo), 0 0 30px rgba(212,166,74,.25), 0 14px 30px rgba(0,0,0,.6); }
+@keyframes rv-flip { from { transform: rotateY(90deg) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+.pick.static { cursor: default; }
+.mull .pk-grid { --pk-w: 150px; gap: 14px 10px; }
+@media (max-width: 700px) { .mull .pk-grid { --pk-w: min(112px, 29vw); gap: 12px 8px; } }
+@media (max-width: 700px) { .rv-grid { gap: 12px; } .rv-card .cf { --w: min(172px, 44vw); } .rv-who { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) {
+  .btn[data-act] { box-shadow: 0 0 0 2px rgba(241,210,138,.55), 0 0 12px 2px rgba(212,166,74,.38); }
+  .btn.hint { box-shadow: 0 0 0 3px rgba(134,194,155,.9), 0 0 16px 4px rgba(134,194,155,.5); }
+}
+
+/* keywords: dotted underline in card text, full wording in the inspect panel */
+.kw { text-decoration: underline dotted rgba(241,210,138,.55); text-underline-offset: 2px; cursor: help; }
+.kw-list p { margin: 0; line-height: 1.35; color: var(--ink-dim); }
+.kw-list b { color: var(--ink); }
+.rv-did { font-size: 13px; color: var(--ink-dim); max-width: 230px; text-align: center; }
+
+/* biome shroud: each side of the table takes the look of its current room.
+   A soft tint from the edges plus slow particles (embers rise, dust falls, motes drift, sparks twinkle). */
+.half { position: relative; isolation: isolate; border-radius: 14px; }
+.shroud { position: absolute; inset: -3px; z-index: -1; pointer-events: none; border-radius: 14px; overflow: hidden;
+  --bio-a: transparent; --bio-p: transparent; --bio-anim: none; --bio-op: .5; transition: background .8s; }
+.shroud::before { content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 85% 75% at 50% 50%, transparent 25%, var(--bio-a) 100%),
+              linear-gradient(to var(--bio-dir, top), var(--bio-a), transparent 65%); opacity: 1; }
+.shroud::after { content: ""; position: absolute; inset: 0; opacity: var(--bio-op);
+  background-image: radial-gradient(circle, var(--bio-p) 0 1.4px, transparent 2.2px),
+                    radial-gradient(circle, var(--bio-p) 0 1px, transparent 1.8px),
+                    radial-gradient(circle, var(--bio-p) 0 2px, transparent 3px);
+  background-size: 140px 180px, 90px 130px, 210px 240px;
+  background-position: 0 0, 40px 60px, 100px 20px;
+  animation: var(--bio-anim) 14s linear infinite; }
+@keyframes bio-rise { to { background-position: 0 -180px, 40px -200px, 100px -220px; } }
+@keyframes bio-fall { to { background-position: 0 180px, 40px 320px, 100px 260px; } }
+@keyframes bio-drift { to { background-position: 140px 0, -140px 60px, 310px 20px; } }
+@keyframes bio-twinkle { 0%, 100% { opacity: calc(var(--bio-op) * .3); } 50% { opacity: var(--bio-op); } }
+.half.top .shroud { --bio-dir: bottom; }
+.bio-tavern   .shroud { --bio-a: rgba(217,138,78,.16); --bio-p: rgba(241,210,138,.55); --bio-anim: bio-drift; --bio-op: .35; }
+.bio-town     .shroud { --bio-a: rgba(147,169,182,.13); --bio-p: rgba(200,210,220,.4); --bio-anim: bio-drift; --bio-op: .25; }
+.bio-graveyard .shroud { --bio-a: rgba(150,175,150,.15); --bio-p: rgba(190,210,190,.35); --bio-anim: bio-drift; --bio-op: .3; }
+.bio-fire     .shroud { --bio-a: rgba(217,110,50,.22); --bio-p: rgba(255,160,80,.85); --bio-anim: bio-rise; --bio-op: .6; }
+.bio-castle   .shroud { --bio-a: rgba(120,135,160,.15); --bio-p: rgba(190,200,220,.35); --bio-anim: bio-fall; --bio-op: .2; }
+.bio-infernal .shroud { --bio-a: rgba(170,40,70,.22); --bio-p: rgba(240,90,110,.8); --bio-anim: bio-rise; --bio-op: .55; }
+.bio-dungeon  .shroud { --bio-a: rgba(90,70,50,.22); --bio-p: rgba(150,170,180,.45); --bio-anim: bio-fall; --bio-op: .3; }
+.bio-crypt    .shroud { --bio-a: rgba(200,190,160,.12); --bio-p: rgba(225,215,190,.45); --bio-anim: bio-fall; --bio-op: .3; }
+.bio-ooze     .shroud { --bio-a: rgba(155,184,98,.2); --bio-p: rgba(175,215,110,.7); --bio-anim: bio-rise; --bio-op: .45; }
+.bio-arcane   .shroud { --bio-a: rgba(165,147,219,.2); --bio-p: rgba(200,185,255,.9); --bio-anim: bio-twinkle; --bio-op: .6; }
+.bio-treasure .shroud { --bio-a: rgba(212,166,74,.18); --bio-p: rgba(255,225,140,.9); --bio-anim: bio-twinkle; --bio-op: .55; }
+.bio-cavern   .shroud { --bio-a: rgba(60,80,110,.22); --bio-p: rgba(150,180,210,.45); --bio-anim: bio-fall; --bio-op: .3; }
+.bio-lair     .shroud { --bio-a: rgba(163,49,47,.24); --bio-p: rgba(255,130,70,.8); --bio-anim: bio-rise; --bio-op: .5; }
+.shroud::after { animation-duration: 16s; }
+.bio-arcane .shroud::after, .bio-treasure .shroud::after { animation-duration: 3.5s; animation-timing-function: ease-in-out; }
+.rv[class*="bio-"] .rv-card .cf { box-shadow: 0 0 0 1px var(--gold-lo), 0 0 34px var(--rv-glow, rgba(212,166,74,.25)), 0 14px 30px rgba(0,0,0,.6); }
+.rv.bio-fire, .rv.bio-lair, .rv.bio-infernal { --rv-glow: rgba(217,90,60,.45); }
+.rv.bio-ooze, .rv.bio-graveyard { --rv-glow: rgba(155,184,98,.4); }
+.rv.bio-arcane { --rv-glow: rgba(165,147,219,.5); }
+.rv.bio-cavern, .rv.bio-castle, .rv.bio-town { --rv-glow: rgba(147,169,182,.4); }
+
+/* "what just happened" banner after the other player's turn */
+.banner { position: fixed; left: 50%; transform: translateX(-50%); top: calc(54px + env(safe-area-inset-top, 0px)); z-index: 85;
+  width: min(94vw, 520px); background: #1e1612; border: 1px solid var(--gold-lo); border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.6); padding: 9px 12px 10px; font-size: 14px; animation: banner-in .35s ease-out both; }
+.banner .bn-head { display: flex; align-items: center; gap: 10px; }
+.banner .bn-head b { font-family: var(--f-title); color: var(--gold-hi); }
+.banner .bn-head span { color: var(--ink-dim); font-size: 13px; flex: 1 1 auto; }
+.banner .bn-head .btn { margin-left: auto; }
+.banner ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink); display: flex; flex-direction: column; gap: 2px; }
+.banner li { line-height: 1.3; }
+.banner p { margin: 6px 0 0; color: var(--ink-dim); }
+@keyframes banner-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* combat effects: numbers float off whatever got hit, healed or blocked; the creature shakes or lunges */
+#fx { position: fixed; inset: 0; pointer-events: none; z-index: 95; overflow: hidden; }
+.fx-float { position: fixed; transform: translate(-50%, -50%); font-family: var(--f-title); font-weight: 900; font-size: 26px; line-height: 1;
+  white-space: nowrap; text-shadow: 0 2px 0 #000, 0 0 10px rgba(0,0,0,.9); animation: fx-up 1.4s cubic-bezier(.2,.7,.3,1) forwards; }
+.fx-float.dmg { color: var(--blood-hi); font-size: 30px; }
+.fx-float.heal { color: var(--life); }
+.fx-float.block { color: var(--steel); font-size: 18px; }
+.fx-float.death { font-size: 38px; color: var(--ink); }
+.fx-float.gain { color: var(--gold-hi); font-size: 18px; }
+.fx-float.loss { color: var(--blood-hi); font-size: 18px; }
+@keyframes fx-up { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
+  30% { transform: translate(-50%, -60%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -160%) scale(1); } }
+.fx-hit { animation: fx-shake .45s ease-in-out; }
+.fx-hit::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 7;
+  background: radial-gradient(circle, rgba(224,103,92,.55), transparent 70%); animation: fx-flash .6s ease-out forwards; }
+@keyframes fx-shake { 0%, 100% { translate: 0 0; } 20% { translate: -5px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
+@keyframes fx-flash { from { opacity: 1; } to { opacity: 0; } }
+.fx-dying { filter: grayscale(.7) brightness(.8); }
+.fx-lunge { animation: fx-lunge .5s cubic-bezier(.3,.6,.3,1); z-index: 5; }
+.half.top .fx-lunge { --lunge: 12px; }
+@keyframes fx-lunge { 0%, 100% { translate: 0 0; scale: 1; } 40% { translate: 0 var(--lunge, -12px); scale: 1.07; } }
+
+.sound-toggle .ic { opacity: .55; }
+.sound-toggle.on { border-color: var(--gold-lo); }
+.sound-toggle.on .ic { opacity: 1; color: var(--gold-hi); }
+
+@media (prefers-reduced-motion: reduce) {
+  .shroud::after { animation: none !important; }
+  .fx-float { animation: fx-fade 1.4s linear forwards !important; transform: translate(-50%, -50%); }
+  @keyframes fx-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+  .fx-hit::before { animation: none !important; opacity: .5; }
+}

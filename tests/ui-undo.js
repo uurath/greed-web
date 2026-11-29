@@ -21,6 +21,7 @@ const path = require('path');
   let lastActor = null;
   for (let i = 0; i < 400 && handoffs < 6; i++) {
     if (await page.$('.win')) break;
+    if (await page.$('[data-ui=revealdone]')) { await page.click('[data-ui=revealdone]'); continue; }
     if (await page.$('[data-ui=reveal]')) {
       await page.click('[data-ui=reveal]');
       const a = await actor();
@@ -31,6 +32,7 @@ const path = require('path');
       lastActor = a;
       continue;
     }
+    if (await page.$('.confirm-box[aria-label="Flee?"]')) { await page.click('[data-ui=confirmyes]'); continue; }
     if (await page.$('.confirm-box')) {
       confirms++;
       const txt = await page.textContent('.confirm-box');

@@ -42,8 +42,13 @@ Layout and habits borrowed from digital card games, with Greed's own look (dark 
 ## Systems, in build order
 
 - **Setup** (Proposed 2.4, flag `startingHeroes`, default 1): each player picks 1 Hero from their 40-card Main deck, face down. Then shuffle, draw 7, flip, Chapter 1, roll for first. Its On Play does not trigger and it does not draw a card. More Heroes come from hand, 1 per turn (the normal 1 Hero per turn limit), up to 4. Setting the flag to 4 gives the 2.3 setup (the deck's 4 starting creatures, no pick) and plays old replays back exactly; saves from before this change load with 4.
+- **First rooms before the draw** (Proposed 2.4, flag `roomsBeforeDraw`, default on): after the Hero picks, both Chapter 1 rooms flip and run their New Encounter (look at the top 3, stash some) before anyone draws, so they dig the deck, not the cards under your hand. A full-screen reveal shows both rooms and what each stashed before anyone sees a hand. Off = the 2.3 order (draw, mulligan, then flip).
+- **Mulligan** (Proposed 2.4, flags `mulligan` (default on), `mulliganBonus` (default 1), `mulliganByChoice` (default off)): Pokemon style. An opening hand with no Hero is revealed, shuffled back and redrawn, again until it has a Hero (or the deck has none left; capped at 30). Then each player draws `mulliganBonus` extra cards per mulligan the other player took. Every mulligan counts (flag `mulliganCancel`, default off; on = Pokemon, only the difference counts). The extra draw is automatic (Pokemon makes it optional, but drawing fewer is never better in a 40-card game). `mulliganByChoice` lets a hand with a Hero take 1 mulligan by choice (not in Pokemon). Saves from before this load with the mulligan off, and with it on a game that needs no mulligan plays out exactly as before.
 - **Phase loop**: Start, Armor Up, Draw, Dungeon Update, Pre-Combat, Combat, Reaction, End. Automatic steps run on their own and the game stops when someone has to choose.
-- **Loot and costs**: start 20, +1 per Start Phase, loot never below 0, 0 at your Start Phase loses, 50 at your End Phase wins. Draw Phase stash or exhaust for half cost.
+- **Loot and costs**: start 20, +1 per Start Phase, loot never below 0, 0 at your Start Phase loses, 75 at your End Phase wins (`winLoot`, Proposed 2.4; the 2.3 doc says 50). Draw Phase stash or exhaust for half the printed cost.
+- **Card costs +1** (Proposed 2.4, from Mitch, Nov 29 2026, flag `costPlus`, default 1): every non-Hero card costs 1 more whenever its cost is paid (hand, Stash, Equip, Rally, Bond, springing a Trap). Discounts like Fili apply after. Exhausting still pays half the printed cost.
+- **Last stand** (Proposed 2.4, flags `lastHeroRevive` on, `reviveCost` 3, `reviveLimit` 1, `reviveHealthPct` 50): when the deaths step would leave a player with no Heroes, they may pay loot to keep one of the dying Heroes at half Health. Asked once per player per turn, up to `reviveLimit` times a game. Sims picked the numbers (greed-2.4-round2-old-vs-new.md).
+- **Empty Reaction Phase skipped** (flag `skipEmptyReaction`, default on): when the defender has nothing they could use, the phase (and its hand-off) is skipped and the log says so.
 - **Playing cards**: 1 of each type from hand per turn, max 4 Heroes, draw on Hero play, new Heroes can't take their Main Action on the turn they enter. Heroic Class (with revert), Subclass, Gear slots (Weapon, Armor, Shield by tag), Equip (X) from Stash, Undead from Stash with a Priest or Wizard, Beast Companion limit, Traps set face down.
 - **Combat**: Main Action, Melee (Heroes and Companions), declared targets, Reaction Phase with Counterattack (2 loot, Ranged rules), then all damage at once. Armor soaks combat damage first. Encounter damage ignores Armor (switchable, it's marked Testing). Undefended Stash hits cost 3 loot.
 - **Deaths and rewards**: Hero death loot swing, Companion death, Gear exhausted with its Hero, monster Rewards to the killer, The Heroes' Reward for beating your own Boss, Guild loot.
@@ -118,6 +123,10 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 - `node tests/ui-undo.js`: hot-seat check that Undo can't cross a hand-off, plus the end-turn confirm.
 - GitHub Actions (`.github/workflows/tests.yml`) runs sim.js, cards.js and checks dist/ is rebuilt on every push and pull request.
 - `node tests/ai.js 40`: Play vs AI checks. Fair play first (Hard must pick the same move when the hidden cards are swapped around), then the in-game AI against Normal and Hard, and Normal against Random, with seats swapped every game. Prints win rate, game length and ms per move. Exits non-zero on a stuck game or a fair-play miss. `node tests/ai.js 200 hard normal` runs one pairing.
+- `node tests/balance.js 1000 mulligan`: mulligan on and off with random test decks, a Hero-light 4-Hero deck (`lean4`) and the warrior deck. Prints opening hands with no Hero, mulligans per game, how often the player who mulliganed more wins, and players with a 0-Hero turn.
+- `node tests/ui-setup.js`: headless check of the first-rooms reveal, the mulligan screen, the halos and the hint star and toggle, desktop and phone, with screenshots.
+- `node tests/balance.js 400 round2`: card costs +0/+1/+2 and the last stand at different costs and limits, with random, Warrior and Hero-light decks.
+- `node tests/ui-round2.js`: biome shroud, keyword tooltips, turn recap banner, combat effects and sound events, Flee confirm and the Sound button, desktop and phone, with screenshots.
 - `node tests/ui-ai.js`: headless Play vs AI check at desktop and phone size (mode picker, no hand-off screen, the AI's hand stays hidden, Hot-seat still starts), with screenshots.
 - `node tests/ui-smoke.js`: opens the built page in a headless browser at desktop and phone size, clicks random moves, takes screenshots.
 
@@ -132,6 +141,21 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 - **Hard**: look-ahead. For each legal move it plays the rest of the round out (its turn, then yours) with the test bot on both sides, 4 times, and keeps the move with the best average position. Position = loot difference plus Heroes on the field (Health, Attack, Armor, Gear, death swing), cards in hand, Traps, Rewards still in your room and closeness to the win.
 - Fair play: before each look-ahead Hard reshuffles everything it can't see: your hand and deck (and which cards your face-down Traps are), its own deck order, both Encounter decks' order and the dice. The shuffle starts from a sorted list, so its guess is the same whatever your real cards are; `tests/ai.js` checks this.
 - Speed: the in-game AI takes about 10 ms a move on a laptop, Hard about 50 ms. In the browser the AI stops after 600 ms of thinking (at least 2 look-aheads per move), so slow phones stay responsive.
+
+## Round 2 polish (Nov 29 2026)
+
+- **Keywords** (`src/keywords.js`): the glossary uses the rules doc 2.3 wording. Conditions and rarer keywords (Slowed, Flee, Ranged, Lose N Health, Equip, Rally, Bond...) get a dotted underline with a tooltip in card text, and the inspector lists every keyword on the card with its meaning.
+- **Turn recap banner**: when control comes back to you (vs AI, or after a hand-off) a banner lists what the other player did on their turn (plays, attacks, damage, deaths, flips, Flees, Traps) and the net loot. Got it, or any move, closes it. It stays hidden during your Reaction Phase, when the attack is on screen anyway.
+- **Combat effects**: each render is compared with the last one. Damage, heals, Armor soaks, deaths and loot changes float over the creature or purse, hit creatures shake, attackers lunge. Reduced-motion settings get still numbers.
+- **Biomes**: Encounters have a Biome column (CSV and workbook). Each half of the table takes a tint and slow particles from its current room (embers rise in Fire, Infernal and Lair, dust falls in Crypt, Castle, Dungeon and Cavern, motes drift in Tavern, Town and Graveyard, sparks twinkle in Arcane and Treasure, bubbles rise in Ooze).
+- **Sounds** (`src/sfx.js`, `sfx/`): drop `sfx/<event>.mp3|ogg|wav` in and run build.py, which embeds them and writes `sfx/index.json`. Event names are in `sfx/README.txt`. A Sound button shows in the top bar once there is at least one file.
+- **Flee confirm**: Flee asks first and names the loot cost.
+
+## Move hints (`src/hints.js`) and halos
+
+- Every button that makes a move has a soft gold halo (red for Flee). Reduced-motion settings get a still glow.
+- Hints: the Hints button in the top bar (on by default, remembered on the device) stars the best move by the math. It runs the Hard AI's look-ahead (`G.makeLookahead` in `src/ai.js`, shared with the AI whatever the difficulty menu offers) on every legal move, up to 40 moves, 400 ms. It marks the move's button, the card that makes it, and its target, and the tray says how much better it scored than the next best move, in loot.
+- Fair: the look-ahead reshuffles what you can't see, so a hint never leaks the other player's hand. Hints only show for the player whose turn it is, never for the AI, and not when there is only one move. The same position always gives the same hint (seeded from the state).
 
 ## Next milestones
 

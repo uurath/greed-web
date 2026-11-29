@@ -172,12 +172,17 @@
         const v = totals[i] / counts[i] + (guess && keyOf(a) === keyOf(guess) ? 0.3 : 0);
         if (v > bv) { bv = v; best = a; }
       });
-      bot.last = { ms: Date.now() - t0, cands: cands.length, value: bv };
+      const ranked = cands.map((a, i) => ({ a, v: counts[i] ? totals[i] / counts[i] : -Infinity })).sort((x, y) => y.v - x.v);
+      bot.last = { ms: Date.now() - t0, cands: cands.length, value: bv, ranked, guess };
       return best;
     };
     bot.determinize = determinize; // for tests
     return bot;
   }
+
+  // The look-ahead on its own, so move hints (src/hints.js) score moves the same way the AI does,
+  // whatever the difficulty menu offers.
+  G.makeLookahead = makeHard;
 
   // level: 'default' | 'easy' | 'normal' | 'hard' | 'random' (random = the old click-anything bot)
   G.makeAI = function (engine, level, opts) {
