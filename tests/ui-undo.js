@@ -16,7 +16,7 @@ const path = require('path');
   await page.click('[data-ui=start]');
   let fails = 0, handoffs = 0, ownUndo = 0, confirms = 0;
   const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-  const undoDisabled = async () => page.$eval('[data-ui=undo]', b => b.disabled);
+  const undoDisabled = async () => { const b = await page.$('[data-ui=undo]'); return b ? b.evaluate(x => x.disabled) : true; }; // setup screens have no Undo at all
   const actor = () => page.evaluate(() => Greed._app.engine.actor(Greed._app.state));
   let lastActor = null;
   for (let i = 0; i < 400 && handoffs < 6; i++) {

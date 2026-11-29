@@ -290,6 +290,26 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
     s = ch.apply(s, s.pending.handler === 'pickStarter' ? A.find(x => ch.def(s, x.id).id === 'gutsmack') : (A.find(x => x.id === 'keep') || A[0]));
   }
   check('Mulligan by choice: offered when a hand has a Hero', sawChoice);
+  // on by default (Jacob, Nov 29 2026): one by-choice mulligan, and the opponent still gets the extra card
+  check('Mulligan by choice: on by default', on.cfg.mulliganByChoice === true);
+  let okOnce = true, okExtra = true, took = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    let t = on.newGame({ seed, decks: [deck(), deck()], first: 0 }), offers = [0, 0], chose = [false, false], g = 0;
+    while (t.phase === 'setup' && g++ < 200) {
+      const A = on.legalActions(t), pd = t.pending;
+      let a;
+      if (pd.handler === 'pickStarter') a = A.find(x => on.def(t, x.id).id === 'gutsmack');
+      else if (!pd.ctx.forced) { offers[pd.player]++; a = A.find(x => x.id === 'mulligan'); chose[pd.player] = true; }
+      else a = A[0];
+      t = on.apply(t, a);
+    }
+    if (offers.some(n => n > 1)) okOnce = false;
+    if (chose[0] || chose[1]) took++;
+    const m = t.setup.mull;
+    if (t.players.some((P, p) => P.hand.length !== 7 + m[1 - p])) okExtra = false;
+  }
+  check(`Mulligan by choice: offered at most once per player (${took} of 40 games took one)`, okOnce && took > 5);
+  check('Mulligan by choice: the opponent draws 1 extra card for it', okExtra);
 }
 // ---------- Proposed 2.4, round 2 (Jacob, Nov 29 2026) ----------
 {

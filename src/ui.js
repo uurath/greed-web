@@ -724,8 +724,8 @@
     const btns = botTurn ? '' : app.actions_now.map((a, i) => `<button class="btn${a.id === 'mulligan' && !pd.ctx.forced ? '' : ' gold'}" data-act="${i}">${esc(a.label)}</button>`).join('');
     const bonus = e.cfg.mulliganBonus;
     const why = pd.ctx.forced
-      ? `Like Pokemon: a hand with no Heroes is shown to ${esc(s.players[1 - pd.player].name)}, shuffled back into your deck, and you draw ${e.cfg.startHand} new cards. Repeat until you have a Hero.${bonus ? ` ${esc(s.players[1 - pd.player].name)} draws ${bonus} extra card${bonus > 1 ? 's' : ''} for each one (if you both mulligan, only the difference counts).` : ''}`
-      : 'Your hand has a Hero. You can keep it, or take 1 mulligan by choice (testing flag).';
+      ? `Like Pokemon: a hand with no Heroes is shown to ${esc(s.players[1 - pd.player].name)}, shuffled back into your deck, and you draw ${e.cfg.startHand} new cards. Repeat until you have a Hero.${bonus ? ` ${esc(s.players[1 - pd.player].name)} draws ${bonus} extra card${bonus > 1 ? 's' : ''} for each one${e.cfg.mulliganCancel ? ' (if you both mulligan, only the difference counts)' : ''}.` : ''}`
+      : `Your hand has a Hero. Keep it, or shuffle it back and draw ${e.cfg.startHand} new cards, once.${bonus ? ` ${esc(s.players[1 - pd.player].name)} draws ${bonus} extra card${bonus > 1 ? 's' : ''} if you do.` : ''}`;
     return `<div class="picker mull">${topbarSimple()}
       <div class="pk-body"><h2>${botTurn ? esc(P.name) + ': opening hand' : 'Your opening hand'}</h2>
         <p class="pk-hint"><b>${esc(pd.prompt)}</b></p><p class="pk-hint">${why}</p>

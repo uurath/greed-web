@@ -403,7 +403,8 @@
     // An opening hand with no Hero must be revealed, shuffled back into the deck and redrawn,
     // again and again until it has a Hero (or the deck has none left). The opponent then draws
     // mulliganBonus extra cards per mulligan; when both players mulligan, only the difference counts.
-    // With mulliganByChoice on, a player who has a Hero may still take 1 mulligan by choice.
+    // With mulliganByChoice on (default since Nov 29 2026), a player whose opening hand has a Hero
+    // may still take 1 mulligan by choice, before any forced one. The opponent draws the extra card for it too.
     const MULL_CAP = 30;
     function handHasHero(s, p) { return s.players[p].hand.some(u => isHero(s, u)); }
     function needsMulligan(s, p) {

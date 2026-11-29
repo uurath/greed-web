@@ -18,9 +18,9 @@
     ['reviveCost', 3, 'Cost (loot) to keep your last Hero', 'Proposed 2.4', 'Picked from sims, see greed-2.4-round2-old-vs-new.md'],
     ['reviveLimit', 1, 'Times per game each player may save their last Hero (0 = no limit)', 'Proposed 2.4', 'Picked from sims: with no limit a Hero-light deck pays to save the same Hero every turn'],
     ['reviveHealthPct', 50, 'A saved Hero keeps this % of its max Health (rounded up)', 'Proposed 2.4', ''],
-    ['costPlus', 1, 'Every non-Hero card costs this much more to play (exhausting still pays half the printed cost)', 'Proposed 2.4', 'Mitch, Nov 29 2026: cards cost more, so each turn is a real choice. 0 = printed costs'],
+    ['costPlus', 1, 'Every non-Hero card costs this much more to play (exhausting still pays half the printed cost)', 'Proposed 2.4', 'Mitch, Nov 29 2026: cards cost more, so each turn is a real choice. Jacob, Nov 29 2026: try +1 on every card except Heroes. 0 = printed costs'],
     ['skipEmptyReaction', true, 'Skip the Reaction Phase (and its hand-off) when the defender has no Reaction they could use', 'Proposed 2.4', 'Jacob, Nov 29 2026. Shows the attacker that the defender had nothing to react with'],
-    ['mulliganByChoice', false, 'Mulligan: also allow 1 mulligan by choice when your hand has a Hero', 'Proposed 2.4', 'Not in Pokemon (forced only). For testing'],
+    ['mulliganByChoice', true, 'Mulligan: also allow 1 mulligan by choice when your hand has a Hero (the opponent still draws the extra card)', 'Proposed 2.4', 'Jacob, Nov 29 2026: on. Not in Pokemon (forced only)'],
     ['startHand', 7, 'Opening hand size', 'Rules 2.3', 'Setting up'],
     ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.3', 'Decks and zones'],
     ['heroDeathLoss', 2, 'Loot lost when your Hero dies', 'Rules 2.3', 'End Phase'],
@@ -53,7 +53,7 @@
     ['gap_usedItemsExhaust', true, 'Gap: non-Gear Items are Exhausted after use (off = Stash)', 'Doc is silent', ''],
   ];
   // A save from before a switch existed replays with the rule it was played under.
-  G.LEGACY_DEFAULTS = { startingHeroes: 4, mulligan: false, roomsBeforeDraw: false, lastHeroRevive: false, costPlus: 0, skipEmptyReaction: false, mulliganCancel: true };
+  G.LEGACY_DEFAULTS = { startingHeroes: 4, mulligan: false, mulliganByChoice: false, roomsBeforeDraw: false, lastHeroRevive: false, costPlus: 0, skipEmptyReaction: false, mulliganCancel: true };
   G.CONFIG_FLAGS = FLAGS.map(([key, def, label, group, note]) => ({ key, def, label, group, note }));
   G.defaultConfig = function () {
     const c = { rulesVersion: G.RULES_VERSION };
