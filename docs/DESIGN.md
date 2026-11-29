@@ -128,6 +128,7 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 - `node tests/balance.js 400 round2`: card costs +0/+1/+2 and the last stand at different costs and limits, with random, Warrior and Hero-light decks.
 - `node tests/ui-round2.js`: biome shroud, keyword tooltips, turn recap banner, combat effects and sound events, Flee confirm and the Sound button, desktop and phone, with screenshots.
 - `node tests/ui-ai.js`: headless Play vs AI check at desktop and phone size (mode picker, no hand-off screen, the AI's hand stays hidden, Hot-seat still starts), with screenshots.
+- `node tests/online.js 60` and `node tests/ui-online.js`: online play (see Online play below).
 - `node tests/ui-smoke.js`: opens the built page in a headless browser at desktop and phone size, clicks random moves, takes screenshots.
 
 ## Play vs AI (`src/ai.js`)
@@ -157,10 +158,22 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 - Hints: the Hints button in the top bar (on by default, remembered on the device) stars the best move by the math. It runs the Hard AI's look-ahead (`G.makeLookahead` in `src/ai.js`, shared with the AI whatever the difficulty menu offers) on every legal move, up to 40 moves, 400 ms. It marks the move's button, the card that makes it, and its target, and the tray says how much better it scored than the next best move, in loot.
 - Fair: the look-ahead reshuffles what you can't see, so a hint never leaks the other player's hand. Hints only show for the player whose turn it is, never for the AI, and not when there is only one move. The same position always gives the same hint (seeded from the state).
 
+## Online play (`src/net.js`, `src/online.js`, Nov 29 2026)
+
+- **How players meet.** One player makes a room and gets a 5-character code (no 0/O or 1/I/L). The other picks Online and types it, or opens the invite link (`?room=CODE`). The two browsers then talk directly over WebRTC. The free PeerJS cloud server (`0.peerjs.com`) only introduces them; no account, no key, nothing to host. PeerJS 1.5.4 is vendored in `src/vendor/` (MIT), so there's no CDN to go down. It works from GitHub Pages, itch.io and play.uurath.com alike.
+- **Strict networks.** PeerJS's defaults include Google's STUN server and PeerJS's free TURN relay, which covers most home, phone and work networks. A very strict network (some school or office Wi-Fi) can still block it; a paid TURN service (Twilio, Metered, Cloudflare) is the fix if that ever bites, and is one line in `peerOpts()`.
+- **Who runs the game.** The host's browser runs the real engine, the same as hot-seat; the host is always Player 1. After every change it sends the guest `Greed.online.viewFor(engine, state, 1)` plus the guest's legal moves (and, on the guest's turn, its End Phase preview and move hint, worked out on the host). The guest taps a move, the host checks it against `legalActions` and applies it. A move with an old move number is ignored and the host resends the state.
+- **Hidden info.** The guest's copy has no card behind the host's hand or face-down Traps, both Main decks are only a count (order never sent, even for cards you know), both Encounter decks are a count, the host's deck list is gone, and the seed and dice state are stripped (the seed would rebuild the test decks). The host's open choices are blank. During the starting-Hero pick the host's Party is hidden too; a forced mulligan shows that hand to both, as the rules say. Manual fixes from the guest can only touch cards the guest can see. The host's own browser holds everything, the same as a dealer; fine between friends, and the only way to avoid it would be a game server.
+- **Lobby.** The host sees the code, Copy invite link, both seats with a connected dot, Who goes first, and Start game (on once the guest is in). The host's rules flags and card data (even custom CSVs) go to the guest. After a game, Rematch takes both back to the lobby.
+- **Reconnecting.** Both sides ping every 2 s; 9 s of silence counts as a drop. The guest redials on its own with backoff and shows Reconnecting over the board. The host keeps the game; the guest's seat is held by a token stored on its device, so the same browser (or a reload, or a phone that killed the tab) takes the seat back and gets the full state. The host's game is saved after every move (`greed.netsave`), and `?host=CODE` in its address reopens the same room on reload; if the server still holds the old code it retries for up to 2 minutes. A third browser with the code is turned away while the guest is connected. Rooms are remembered for 24 hours.
+- **Online differences.** No Undo (a move can reveal a card or a roll). No pass-the-device screen. Hints on the guest's side come from the host. Copy replay is host only. The connection pill in the top bar shows the other player and turns red when they drop.
+- **Testing alone.** `?net=local` swaps WebRTC for BroadcastChannel, so two tabs of one browser can play each other. `?peer=host:port` points at your own PeerJS server.
+- **Tests.** `node tests/online.js 60`: redaction checked over every few states of 60 bot games for both seats, then host and guest over an in-memory network (a dropped link mid-game, a stale move, a third player, leaving and coming back, Keep or Mulligan over the network). `node tests/ui-online.js`: desktop host and phone guest in separate browsers over real WebRTC with a local PeerJS server (`npm i peer`; falls back to `?net=local` without it), including both tabs reloading mid-game.
+
 ## Next milestones
 
 1. Jacob playtests hot-seat, logs bugs with Copy replay.
 2. Automate the manual list card by card as rulings land (R11 first).
 3. Deck builder (pick 4 starters, 36 cards, Encounter deck) instead of random test decks.
 4. Play vs AI is in (see above). Next for the AI: let it build its own deck once the deck builder exists.
-5. Online play: send actions, not states, between two browsers. Then itch.io, then play.uurath.com.
+5. Online play is in (see above). Next: itch.io, then play.uurath.com. Later maybe a spectator seat and a take-back request.
