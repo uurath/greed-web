@@ -41,7 +41,7 @@
     return {
       id: r['ID'], name: r['Name'], chapter: num(r['Chapter']), slot: r['Slot'],
       newEncounter: r['New Encounter'], monstersText: r['Monsters'], endPhase: r['End Phase'],
-      reward: r['Reward'], status: r['Status'], notes: r['Notes'] || '', monsters: [],
+      reward: r['Reward'], status: r['Status'], notes: r['Notes'] || '', biome: (r['Biome'] || '').trim(), monsters: [],
     };
   }
 

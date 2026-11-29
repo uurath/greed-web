@@ -148,6 +148,12 @@
           const v = a => { const d = A.def(s, a.id); return (d.health || 0) + 2 * (d.attack || 0) + (d.armor || 0); };
           return acts.slice().sort((x, y) => v(y) - v(x))[0];
         }
+        case 'reviveHero': { // keep the sturdiest Hero if it leaves a little loot in hand
+          const c = Number(engine.cfg.reviveCost) || 0;
+          if (s.players[p].loot - c < 2) return opt('no') || acts[acts.length - 1];
+          const v = a => { const d = A.def(s, a.id); return (d.health || 0) + 2 * (d.attack || 0) + (d.armor || 0); };
+          return acts.filter(a => a.id !== 'no').sort((x, y) => v(y) - v(x))[0] || acts[0];
+        }
         case 'condOnHero': return byHP(acts, false)[0];
         case 'healFull': return acts.slice().sort((x, y) => (s.objs[y.id].damage || 0) - (s.objs[x.id].damage || 0))[0];
         case 'ritualExhaust': return byHP(acts, false)[0];

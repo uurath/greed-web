@@ -25,6 +25,16 @@ for f in sorted((root / 'art').glob('*')) if (root / 'art').is_dir() else []:
     if f.suffix.lower() in mime:
         art[f.stem] = f'data:{mime[f.suffix.lower()]};base64,' + base64.b64encode(f.read_bytes()).decode()
 csv += '<script type="application/json" id="art-map">' + json.dumps(art) + '</script>\n'
+# Sounds: sfx/<event>.mp3|.ogg|.wav get embedded too (event names in sfx/README.txt and src/sfx.js)
+sfx = {}
+amime = {'.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav'}
+sdir = root / 'sfx'
+for f in sorted(sdir.glob('*')) if sdir.is_dir() else []:
+    if f.suffix.lower() in amime and f.stem not in sfx:
+        sfx[f.stem] = f'data:{amime[f.suffix.lower()]};base64,' + base64.b64encode(f.read_bytes()).decode()
+if sdir.is_dir():  # running from source fetches this list instead
+    (sdir / 'index.json').write_text(json.dumps({k: f'sfx/{f.name}' for k in sfx for f in sorted(sdir.glob(k + '.*')) if f.suffix.lower() in amime}, indent=1, sort_keys=True) + '\n')
+csv += '<script type="application/json" id="sfx-map">' + json.dumps(sfx) + '</script>\n'
 out = out.replace('<!--CSV-->', csv)
 (root / 'dist').mkdir(exist_ok=True)
 (root / 'dist' / 'index.html').write_text(out)
@@ -33,4 +43,4 @@ frag = re.sub(r'<!doctype html>\s*<html[^>]*>\s*<head>\s*', '', out, flags=re.I)
 frag = re.sub(r'<meta charset="utf-8">\s*<meta name="viewport"[^>]*>\s*', '', frag)
 frag = re.sub(r'</head>\s*<body>', '', frag).replace('</body>\n</html>', '')
 (root / 'dist' / 'greed-artifact.html').write_text(frag)
-print('built dist/index.html', len(out) // 1024, 'KB,', len(art), 'art images')
+print('built dist/index.html', len(out) // 1024, 'KB,', len(art), 'art images,', len(sfx), 'sounds')

@@ -388,8 +388,10 @@
       return s;
     }
     function finishSetup(s) {
+      for (let p = 0; p < 2; p++) if (s.setup.picks) shuffle(s, s.players[p].deck); // picked from the open deck list, then shuffle
+      // Proposed 2.4 (Jacob, Nov 29 2026): flip your Chapter 1 Encounter and resolve it before you draw
+      if (cfg.roomsBeforeDraw) { for (let p = 0; p < 2; p++) flipEncounter(s, p); s.setup.flipped = true; }
       for (let p = 0; p < 2; p++) {
-        if (s.setup.picks) shuffle(s, s.players[p].deck); // picked from the open deck list, then shuffle
         draw(s, p, cfg.startHand);
         log(s, `${pname(s, p)}'s party: ${s.players[p].party.map(u => nameOf(s, u)).join(', ') || 'none'}.`, p);
       }
@@ -422,7 +424,8 @@
           }
         }
         for (let p = 0; p < 2; p++) {
-          const extra = Math.max(0, s.setup.mull[opp(p)] - s.setup.mull[p]) * Math.max(0, Math.floor(Number(cfg.mulliganBonus) || 0));
+          const them = s.setup.mull[opp(p)], mine = cfg.mulliganCancel ? s.setup.mull[p] : 0;
+          const extra = Math.max(0, them - mine) * Math.max(0, Math.floor(Number(cfg.mulliganBonus) || 0));
           if (extra) { draw(s, p, extra); log(s, `${pname(s, p)} draws ${extra} extra card${extra > 1 ? 's' : ''} for ${pname(s, opp(p))}'s mulligan${extra > 1 ? 's' : ''}.`, p); }
         }
       }
@@ -442,7 +445,7 @@
       mulliganStep(s);
     }
     function startFirstTurn(s) {
-      for (let p = 0; p < 2; p++) flipEncounter(s, p);
+      if (!s.setup.flipped) for (let p = 0; p < 2; p++) flipEncounter(s, p);
       const rolls = [0, 0], first = s.setup.first;
       if (first === 0 || first === 1) s.active = first;
       else {
@@ -555,6 +558,7 @@
         return;
       }
       if (step === 'deaths') {
+        if (cfg.lastHeroRevive && askRevive(s)) { s.step--; return; } // run this step again once they answer
         for (const q of [p, o]) partyCreatures(s, q).slice().forEach(u => { if (health(s, u) <= 0) killCreature(s, u); });
         return;
       }
@@ -574,6 +578,37 @@
       }
     }
 
+    // Proposed 2.4 (Jacob, Nov 29 2026): when deaths would leave you with no Heroes, you may pay
+    // reviveCost loot to keep one of them. It stays with reviveHealthPct of its max Health.
+    function askRevive(s) {
+      s.flags.reviveAsked = s.flags.reviveAsked || [false, false];
+      for (const q of [s.active, opp(s.active)]) {
+        if (s.flags.reviveAsked[q]) continue;
+        const hs = heroes(s, q);
+        const dying = hs.filter(u => health(s, u) <= 0);
+        if (!dying.length || dying.length < hs.length) continue; // only when no Hero would be left
+        s.flags.reviveAsked[q] = true;
+        const c = Math.max(0, Number(cfg.reviveCost) || 0);
+        if (s.players[q].loot < c) continue;
+        if (cfg.reviveLimit && (s.players[q].saves || 0) >= cfg.reviveLimit) continue;
+        const opts = dying.map(u => ({ id: u, label: `Pay ${c} loot to save ${nameOf(s, u)}` })).concat([{ id: 'no', label: 'Let them die' }]);
+        if (ask(s, q, `${pname(s, q)}: your last Hero${dying.length > 1 ? 'es are' : ' is'} about to die. Pay ${c} loot to keep one in play?`, opts, 'reviveHero', {})) return true;
+      }
+      return false;
+    }
+    function reviveHero(s, q, id) {
+      if (id === 'no') { log(s, `${pname(s, q)} lets their last Hero go.`, q); return; }
+      const o = s.objs[id];
+      if (!o || !heroes(s, q).includes(id)) throw new Error('Not your Hero');
+      const c = Math.max(0, Number(cfg.reviveCost) || 0);
+      loseLoot(s, q, c, 'saved their last Hero');
+      s.players[q].saves = (s.players[q].saves || 0) + 1;
+      const max = stats(s, id).maxHealth;
+      const keep = Math.max(1, Math.ceil(max * (Number(cfg.reviveHealthPct) || 50) / 100));
+      o.damage = Math.max(0, max - keep); o.killer = null;
+      log(s, `${nameOf(s, id)} is saved with ${keep} Health.`, q);
+    }
+
     // ---------- legal actions ----------
     function actor(s) {
       if (s.winner) return null;
@@ -581,9 +616,11 @@
       if (s.phase === 'reaction') return opp(s.active);
       return s.active;
     }
-    function cost(s, uid, p) {
+    function cost(s, uid, p, printed) {
       const d = def(s, uid);
       let c = d.type === 'Hero' && d.cost === null ? cfg.blankHeroCost : (d.cost || 0);
+      // Proposed 2.4 test (Mitch, Nov 29 2026): every non-Hero card costs more to play
+      if (!printed && d.type !== 'Hero' && cfg.costPlus) c += Number(cfg.costPlus) || 0;
       if (H().modifyCost) c = H().modifyCost(s, api, uid, p, c);
       return Math.max(0, c);
     }
@@ -661,7 +698,7 @@
         A.push({ type: 'draw', mode: 'none', label: 'Just draw' });
         P.hand.forEach(u => {
           A.push({ type: 'draw', mode: 'stash', uid: u, source: u, label: 'Stash, then draw' });
-          A.push({ type: 'draw', mode: 'exhaust', uid: u, source: u, label: `Exhaust for ${Math.floor(cost(s, u, p) / 2)} loot, then draw` });
+          A.push({ type: 'draw', mode: 'exhaust', uid: u, source: u, label: `Exhaust for ${Math.floor(cost(s, u, p, true) / 2)} loot, then draw` });
         });
         return A;
       }
@@ -794,6 +831,11 @@
     function toReaction(s) {
       if (!s.attacks.length && !(s.spellHits || []).length && !cfg.gap_reactionWithoutAttacks) { s.phase = 'end'; s.step = 0; return; }
       s.phase = 'reaction';
+      if (cfg.skipEmptyReaction && legalActions(s).length === 1) { // only "Done reacting"
+        log(s, `Reaction Phase: ${pname(s, opp(s.active))} has no Reactions, so it is skipped.`, opp(s.active));
+        resolveCombat(s); s.phase = 'end'; s.step = 0;
+        return;
+      }
       log(s, `Reaction Phase: ${pname(s, opp(s.active))} may react.`, opp(s.active));
     }
     function doAction(s, a) {
@@ -804,6 +846,7 @@
           s.pending = null;
           if (pd.handler === 'pickStarter') { pickStarter(s, pd.player, a.id); return; }
           if (pd.handler === 'mulligan') { doMulligan(s, pd.player, a.id); return; }
+          if (pd.handler === 'reviveHero') { reviveHero(s, pd.player, a.id); return; }
           const fn = G.handlers.choices[pd.handler];
           if (!fn) throw new Error('No choice handler ' + pd.handler);
           fn(s, api, pd.ctx, a.id, pd.player);
@@ -811,7 +854,7 @@
         }
         case 'draw': {
           if (a.mode === 'stash') stashCard(s, a.uid, 'Draw Phase');
-          if (a.mode === 'exhaust') { const g = Math.floor(cost(s, a.uid, p) / 2); exhaustCard(s, a.uid, 'Draw Phase'); gainLoot(s, p, g, 'exhausted a card'); }
+          if (a.mode === 'exhaust') { const g = Math.floor(cost(s, a.uid, p, true) / 2); exhaustCard(s, a.uid, 'Draw Phase'); gainLoot(s, p, g, 'exhausted a card'); }
           draw(s, p, P.heroesReward ? 2 : 1);
           s.phase = 'dungeon';
           return;

@@ -32,6 +32,7 @@ const path = require('path');
       lastActor = a;
       continue;
     }
+    if (await page.$('.confirm-box[aria-label="Flee?"]')) { await page.click('[data-ui=confirmyes]'); continue; }
     if (await page.$('.confirm-box')) {
       confirms++;
       const txt = await page.textContent('.confirm-box');
