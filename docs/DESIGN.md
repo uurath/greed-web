@@ -22,6 +22,19 @@ Rules version: 2.3 (Greed v2.3 doc, Nov 28 2026). Build: plain HTML and JavaScri
    - The random seed lives in the state, so the same seed plus the same moves always replays the same game. "Copy replay" in the game exports exactly that, for bug reports.
 3. **UI** (`src/ui.js`, `src/style.css`). Draws the state and turns taps into actions. It never changes the state itself. Hot-seat, the AI and online play will all just be different sources of actions.
 
+## The screen (UI overhaul, Nov 29 2026)
+
+Layout and habits borrowed from digital card games, with Greed's own look (dark dungeon, gold coins, blood red, iron and bone).
+
+- **Table**: opponent on top, you at the bottom, mirrored. Each side has a player plate (loot coin with a ring that fills toward the win number, deck, hand, Stash and Exhausted piles, face-down Traps), its Encounter room with monster tokens, and its Party Zone. The centre bar holds the turn, the phase track and the main button (Draw, Stay, Done attacking, End turn and so on). In hot-seat the acting player is always at the bottom.
+- **Cards are cards**: cost coin, name, art window, type banner, effect text with each label (Passive, Free Action, Quick Action, Main Action, Reaction, On Play, On Death, When Attacking) in its own colour, and Attack (gold), Armor (iron shield) and Health (blood drop) badges. Creatures in play are compact board cards with live stats, condition letters, Gear pips, and a New tag on the turn they enter. Encounter cards keep the physical deck's black and bone look.
+- **Hand**: a fanned carousel. If the hand fits it fans in place; if not, it scrolls and the card at the centre sits straight while cards toward the edges tilt and drop. In solo test mode the carousel shows whoever is acting.
+- **Playing**: glowing gold means a card has moves. Tap it and the tray above the hand lists its moves; any target it can aim at gets a red ring, and tapping the target fires the move. Tap the same card again (or Look) for the big readable card with live stats, attached Gear and per-card Manual fixes. On a computer, hovering any card shows a big copy beside it.
+- **Threats**: declared attacks draw red arrows from attacker to target (Counterattacks gold, forced attacks dashed), each target shows its incoming damage, and the centre bar turns red in the Reaction Phase.
+- **Choices** from Encounters and card effects appear in the tray; if the options are cards on the table, those cards get red rings too.
+- **Drawers**: Log (with Copy log and Copy replay), Manual fixes (loot and draw), and each player's Stash and Exhausted piles.
+- Nothing about specific cards is in the UI. It reads names, text, stats and the move list from the data and the engine, so rule changes (new flags in config.js) and new cards show up without UI changes. Art drops into the art windows by ID as before.
+
 ## Systems, in build order
 
 - **Phase loop**: Start, Armor Up, Draw, Dungeon Update, Pre-Combat, Combat, Reaction, End. Automatic steps run on their own and the game stops when someone has to choose.

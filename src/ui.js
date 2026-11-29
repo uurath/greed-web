@@ -1,5 +1,7 @@
-// Greed UI: renders the engine state and turns clicks into actions.
+// Greed UI: renders the engine state as a card table and turns taps into actions.
 // It never changes the state itself; every change goes through engine.apply.
+// Layout: opponent on top, you at the bottom, your hand as a fanned carousel.
+// Tap a glowing card to see what it can do; tap a red-ringed target to aim at it.
 (function (G) {
   const $ = sel => document.querySelector(sel);
   const esc = t => String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -8,11 +10,46 @@
     set(k, v) { try { localStorage.setItem('greed.' + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
   };
   const CONDS = ['Slowed', 'Disarmed', 'Feared', 'Charmed', 'Poisoned'];
+  const PHASE_ORDER = ['start', 'draw', 'dungeon', 'precombat', 'combat', 'reaction', 'end'];
+  const FX_ORDER = ['Passive', 'Free Action', 'Quick Action', 'Main Action', 'Reaction', 'On Play', 'On Death', 'When Attacking', 'Other Effects'];
 
   const app = {
     texts: null, db: null, engine: null, state: null, history: [], actions: [], startOpts: null,
-    config: null, solo: true, bot: false, sel: null, shownActor: null, overlay: 'setup', botTimer: null,
+    config: null, solo: true, bot: false, botType: 'test', sel: null, inspect: null, drawer: null, tgtFilter: null,
+    shownActor: null, overlay: 'setup', botTimer: null, scroll: {},
   };
+
+  // ---------- icons (simple original glyphs) ----------
+  const DAG = '<path d="M12 1.5l2.2 3.2v9.8H9.8V4.7z"/><path d="M6.5 14.5h11v2h-11z"/><path d="M11 16.5h2v4.2h-2z"/><circle cx="12" cy="21.6" r="1.4"/>';
+  const ICONS = {
+    dagger: DAG,
+    swords: `<g transform="rotate(40 12 12)">${DAG}</g><g transform="rotate(-40 12 12)">${DAG}</g>`,
+    drop: '<path d="M12 2.2c-.4.6-7 8.4-7 13.1A7 7 0 0 0 19 15.3c0-4.7-6.6-12.5-7-13.1z"/>',
+    shield: '<path d="M12 2l8 3v6.2c0 5-3.4 8.9-8 10.8-4.6-1.9-8-5.8-8-10.8V5z"/>',
+    skull: '<path fill-rule="evenodd" d="M12 2.5c-4.7 0-8 3.3-8 7.6 0 2.6 1.2 4.4 3 5.5v3.2c0 .9.7 1.7 1.6 1.7h6.8c.9 0 1.6-.8 1.6-1.7v-3.2c1.8-1.1 3-2.9 3-5.5 0-4.3-3.3-7.6-8-7.6zm-3.2 6.7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6.4 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 14l-1.2 2.2h2.4z"/>',
+    chest: '<path d="M3 10.5h18v9c0 .8-.7 1.5-1.5 1.5h-15c-.8 0-1.5-.7-1.5-1.5z"/><path opacity=".7" d="M5 4h14a2 2 0 0 1 2 2v3.5H3V6a2 2 0 0 1 2-2z"/>',
+    deck: '<rect x="7" y="2.5" width="13" height="17" rx="2" opacity=".5"/><rect x="4" y="4.5" width="13" height="17" rx="2"/>',
+    ash: '<path d="M6 2h12v2c0 3-2.5 5.2-4.4 8 1.9 2.8 4.4 5 4.4 8v2H6v-2c0-3 2.5-5.2 4.4-8C8.5 9.2 6 7 6 4z"/>',
+    door: '<path fill-rule="evenodd" d="M5 22V9a7 7 0 0 1 14 0v13zm9.5-8.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>',
+    hand: '<rect x="2.5" y="6" width="10" height="14" rx="1.5" transform="rotate(-12 7.5 13)" opacity=".6"/><rect x="11" y="4.5" width="10" height="14" rx="1.5" transform="rotate(10 16 11.5)"/>',
+    trap: '<path d="M2 15h20v3H2z"/><path d="M2.5 15l2.4-7 2.4 7 2.4-7 2.3 7 2.4-7 2.4 7 2.4-7 2.4 7z"/>',
+    helm: '<path d="M12 2C7 2 4 6 4 11v6l3 4h3v-7H8v-3h8v3h-2v7h3l3-4v-6c0-5-3-9-8-9z"/>',
+    flame: '<path d="M12 1.5c1 4.2 6.5 6.3 6.5 12.5a6.5 6.5 0 0 1-13 0c0-3.2 1.6-4.8 3.2-6.4 0 2.1 1 3.3 2.2 3.3 0-3.2-1-5.5 1.1-9.4z"/>',
+    rune: '<path opacity=".35" d="M12 1.5l8.5 10.5L12 22.5 3.5 12z"/><path d="M11 6h2v12h-2zM7.6 9.4l8.8 5.8-1.1 1.6-8.8-5.8zM16.4 9.4l-8.8 5.8 1.1 1.6 8.8-5.8z"/>',
+    paw: '<circle cx="5.8" cy="10" r="2.2"/><circle cx="9.8" cy="5.8" r="2.2"/><circle cx="14.4" cy="5.8" r="2.2"/><circle cx="18.4" cy="10" r="2.2"/><path d="M12 11c3 0 6 4 6 7 0 2-2 3-3.5 2.4-1.5-.6-3.5-.6-5 0C8 21 6 20 6 18c0-3 3-7 6-7z"/>',
+    pouch: '<path d="M9 2.5h6l-1.5 3h-3z"/><path d="M8.5 6.5h7C19 9 21 12.8 21 16.3 21 19.4 18.8 22 16 22H8c-2.8 0-5-2.6-5-5.7C3 12.8 5 9 8.5 6.5z"/>',
+    star: '<path d="M12 2l2.2 7.2L22 12l-7.8 2.8L12 22l-2.2-7.2L2 12l7.8-2.8z"/>',
+    scroll: '<path d="M5 4h14v2H5zM5 9h14v2H5zM5 14h14v2H5zM5 19h9v2H5z"/>',
+    menu: '<path d="M3 5h18v2.2H3zM3 10.9h18v2.2H3zM3 16.8h18V19H3z"/>',
+    undo: '<path d="M9.5 4.5L3 10l6.5 5.5V12c4.6 0 8 1.4 10.5 5.5C19.4 11.6 16.3 8 9.5 8z"/>',
+    wrench: '<path d="M21 7.2a5.2 5.2 0 0 1-6.8 4.9l-8.1 8.1a2 2 0 0 1-2.9-2.9l8.1-8.1A5.2 5.2 0 0 1 16.8 3l-3 3 .9 3.2 3.2.9z"/>',
+    eye: '<path fill-rule="evenodd" d="M12 5C6.5 5 2.6 9.8 1.5 12c1.1 2.2 5 7 10.5 7s9.4-4.8 10.5-7C21.4 9.8 17.5 5 12 5zm0 3.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/>',
+    x: '<path d="M5.6 4.2L12 10.6l6.4-6.4 1.4 1.4-6.4 6.4 6.4 6.4-1.4 1.4-6.4-6.4-6.4 6.4-1.4-1.4 6.4-6.4-6.4-6.4z"/>',
+  };
+  const ic = (n, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+  const KIND = { 'Hero': 'hero', 'Heroic Class': 'heroic', 'Subclass': 'subclass', 'Companion': 'companion', 'Item': 'item', 'Spell': 'spell', 'Trap': 'trap' };
+  const KIND_ICON = { hero: 'helm', heroic: 'flame', subclass: 'rune', companion: 'paw', item: 'pouch', spell: 'star', trap: 'trap', enc: 'door', mon: 'skull', other: 'star' };
+  const kindOf = d => (d && KIND[d.type]) || 'other';
 
   // ---------- data ----------
   function embedded(id) { const el = document.getElementById(id); return el ? el.textContent.split('<\\/').join('</') : null; }
@@ -29,16 +66,19 @@
     app.engine = G.createEngine(app.db, app.config);
     app.startOpts = opts;
     app.state = app.engine.newGame(opts);
-    app.history = []; app.actions = []; app.sel = null; app.shownActor = null;
+    app.history = []; app.actions = []; clearSel(); app.shownActor = null; app.drawer = null;
     app.overlay = null;
     save(); render();
   }
+  function clearSel() { app.sel = null; app.inspect = null; app.tgtFilter = null; }
   function act(a) {
+    if (!a) return;
     try {
       app.history.push(app.state);
       if (app.history.length > 300) app.history.shift();
       app.state = app.engine.apply(app.state, a);
       app.actions.push(a);
+      app.inspect = null; app.tgtFilter = null;
       if (a.type !== 'manual') app.sel = keepSel();
     } catch (e) {
       app.history.pop();
@@ -47,14 +87,13 @@
     }
     save(); render();
   }
-  function keepSel() { // keep the selected card if it still has something to do
+  function keepSel() { // keep the selected card only if it still has something to do
     if (!app.sel) return null;
-    const acts = app.engine.legalActions(app.state);
-    return acts.some(x => x.source === app.sel) || app.state.objs[app.sel] ? app.sel : null;
+    return app.engine.legalActions(app.state).some(x => x.source === app.sel) ? app.sel : null;
   }
   function undo() {
     if (!app.history.length) return;
-    app.state = app.history.pop(); app.actions.pop(); app.sel = null; app.shownActor = app.engine.actor(app.state);
+    app.state = app.history.pop(); app.actions.pop(); clearSel(); app.shownActor = app.engine.actor(app.state);
     save(); render();
   }
   function save() {
@@ -62,11 +101,11 @@
     store.set('save', { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType });
   }
   function replay(saved) {
-    app.config = saved.config || G.defaultConfig();
+    app.config = Object.assign(G.defaultConfig(), saved.config || {});
     app.solo = saved.solo !== false; app.bot = !!saved.bot; app.botType = saved.botType || 'test';
     app.engine = G.createEngine(app.db, app.config);
     app.startOpts = saved.startOpts;
-    app.history = []; app.sel = null;
+    app.history = []; clearSel(); app.drawer = null;
     let s = app.engine.newGame(saved.startOpts);
     const done = [];
     for (const a of saved.actions || []) {
@@ -75,29 +114,46 @@
     app.state = s; app.actions = done; app.overlay = null; app.shownActor = app.engine.actor(s);
     render();
   }
-  function flash(msg) { const el = $('#flash'); if (!el) return; el.textContent = msg; el.hidden = false; setTimeout(() => { el.hidden = true; }, 3500); }
+  let flashTimer = null;
+  function flash(msg) {
+    let el = $('#flash');
+    if (!el) { el = document.createElement('div'); el.id = 'flash'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = msg; el.hidden = false;
+    clearTimeout(flashTimer); flashTimer = setTimeout(() => { el.hidden = true; }, 3200);
+  }
 
   // ---------- art ----------
   // Art is keyed by card or Encounter ID: art/<id>.png. The built single file
-  // embeds whatever is in art/ (see build.py); missing art shows a placeholder.
+  // embeds whatever is in art/ (see build.py); missing art shows a placeholder sigil.
   G.artMissing = G.artMissing || {};
   G.artMiss = function (img, id) { G.artMissing[id] = true; img.remove(); };
   let artMap = null;
   function artSrc(id) {
-    if (artMap === null) { const el = document.getElementById('art-map'); artMap = el ? JSON.parse(el.textContent) : false; }
+    if (artMap === null) { const el = document.getElementById('art-map'); try { artMap = el ? JSON.parse(el.textContent) : false; } catch (e) { artMap = false; } }
     if (artMap) return artMap[id] || null;
     return G.artMissing[id] ? null : 'art/' + id + '.png';
   }
-  function initials(name) { return String(name).split(/[\s,'-]+/).filter(w => w && /[A-Za-z]/.test(w[0]) && !/^(of|the|and)$/i.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join(''); }
-  function artHTML(id, name, kind, big) {
-    const src = artSrc(id);
-    return `<div class="art art-${kind}${big ? ' big' : ''}" aria-hidden="true"><span>${esc(initials(name))}</span>${src ? `<img src="${src}" alt="" loading="lazy" onerror="Greed.artMiss(this,'${esc(id)}')">` : ''}</div>`;
+  function artHTML(id, kind) {
+    const src = id ? artSrc(id) : null;
+    return `<div class="art k-${kind}" aria-hidden="true">${ic(KIND_ICON[kind] || 'star')}${src ? `<img src="${src}" alt="" loading="lazy" onerror="Greed.artMiss(this,'${esc(id)}')">` : ''}</div>`;
   }
 
-  // ---------- rendering helpers ----------
+  // ---------- helpers ----------
   const E = () => app.engine, S = () => app.state;
+  const isObj = id => !!(id && S().objs[id]);
   function viewer() { return app.solo ? null : E().actor(S()); }
-  function canSeeHand(p) { if (app.solo) return true; if (app.bot && p === 1) return false; return viewer() === p || (app.bot && p === 0); }
+  function canSeeHand(p) { if (app.solo) return true; if (app.bot) return p === 0; return viewer() === p; }
+  function bottomPlayer() {
+    if (app.solo || app.bot) return 0;
+    const a = E().actor(S());
+    if (a !== null && a !== undefined) app.lastBottom = a;
+    return app.lastBottom || 0;
+  }
+  // Whose hand is in the carousel: the acting player in solo mode, else the bottom player.
+  function handOwner() {
+    if (app.solo) { const a = E().actor(S()); if (a !== null && a !== undefined && !S().winner) app.lastHand = a; return app.lastHand || 0; }
+    return bottomPlayer();
+  }
   function typeLine(d) {
     const bits = [d.type];
     if (d.subtype) bits.push(d.subtype);
@@ -106,240 +162,530 @@
     if (d.tags && d.tags.length && d.type === 'Item') bits.push(d.tags.join(', '));
     return bits.join(' · ');
   }
-  function sources() { const m = {}; app.actions_now.forEach(a => { if (a.source) m[a.source] = (m[a.source] || 0) + 1; }); return m; }
-  function cardHTML(uid, where) {
+  const kslug = k => 'k-' + k.replace(/\s+/g, '');
+  function fxList(effects) { return FX_ORDER.filter(k => effects && effects[k]).map(k => [k, effects[k]]); }
+  function fxHTML(effects) {
+    return fxList(effects).map(([k, v]) => k === 'Other Effects' ? `<p>${esc(v)}</p>` : `<p><b class="k ${kslug(k)}">${esc(k)}:</b> ${esc(v)}</p>`).join('');
+  }
+  function kindsHTML(effects) {
+    return fxList(effects).filter(([k]) => k !== 'Other Effects').map(([k]) => `<b class="k ${kslug(k)}">${esc(k)}</b>`).join('');
+  }
+  function costOf(uid, d) {
+    const base = d.type === 'Hero' && (d.cost === null || d.cost === undefined) ? E().cfg.blankHeroCost : d.cost;
+    if (uid && isObj(uid)) { try { return { now: E().api.cost(S(), uid, S().objs[uid].owner), base }; } catch (e) { /* fall through */ } }
+    return { now: base, base };
+  }
+
+  // A full card face. d = card definition; uid optional (for live cost).
+  function cardFace(d, opts) {
+    opts = opts || {};
+    const kind = kindOf(d);
+    const c = costOf(opts.uid, d);
+    const costCls = c.now !== null && c.base !== null && c.now < c.base ? ' down' : c.now > c.base ? ' up' : '';
+    const showCost = c.now !== null && c.now !== undefined;
+    let stats = '';
+    const creature = d.health !== null && d.health !== undefined;
+    if (creature) {
+      stats = `<span class="left"><span class="bdg atk" title="Attack">${d.attack || 0}</span></span><span class="right">${d.armor ? `<span class="bdg arm" title="Armor">${d.armor}</span>` : ''}<span class="bdg hp" title="Health">${d.health}</span></span>`;
+    } else if (d.attack || d.armor) {
+      stats = `<span class="left">${d.attack ? `<span class="bdg atk mod" title="Attack bonus">+${d.attack}</span>` : ''}</span><span class="right">${d.armor ? `<span class="bdg arm mod" title="Armor bonus">+${d.armor}</span>` : ''}</span>`;
+    }
+    return `<div class="cf k-${kind}${opts.cls ? ' ' + opts.cls : ''}">
+      ${showCost ? `<span class="c-cost${costCls}" title="Cost: ${c.now} loot">${c.now}</span>` : ''}
+      <div class="c-name">${esc(d.name)}</div>
+      <div class="c-art">${artHTML(d.id, kind)}</div>
+      <div class="c-type">${esc(typeLine(d))}</div>
+      <div class="c-text">${fxHTML(d.effects)}${d.playAs ? `<p><b class="k">Play as:</b> ${esc(d.playAs)}</p>` : ''}</div>
+      <div class="c-kinds">${kindsHTML(d.effects)}</div>
+      ${stats ? `<div class="c-stats">${stats}</div>` : ''}
+    </div>`;
+  }
+  function encFace(d, cls) {
+    return `<div class="cf enc${cls ? ' ' + cls : ''}">
+      <div class="c-name" style="padding-left:.3em">${esc(d.name)}</div>
+      <div class="c-art">${artHTML(d.id, 'enc')}</div>
+      <div class="c-type">${esc(d.slot)} · Chapter ${esc(d.chapter)}</div>
+      <div class="c-text">${d.newEncounter && d.newEncounter !== '(blank)' ? `<p><b class="k k-OnPlay">New Encounter:</b> ${esc(d.newEncounter)}</p>` : ''}
+        <p><b class="k">Monsters:</b> ${esc(d.monstersText)}</p>
+        <p><b class="k k-Reaction">End Phase:</b> ${esc(d.endPhase)}</p>
+        <p><b class="k k-MainAction">Reward:</b> ${esc(d.reward)}</p></div>
+    </div>`;
+  }
+
+  // ---------- interaction state ----------
+  function computeInteraction() {
+    const s = S(), acts = app.actions_now;
+    const src = {}; acts.forEach(a => { if (a.source) src[a.source] = (src[a.source] || 0) + 1; });
+    app.srcCount = src;
+    const tgt = {};
+    if (s.pending) {
+      acts.forEach((a, i) => { if (a.type === 'choose' && isObj(a.id)) (tgt[a.id] = tgt[a.id] || []).push(i); });
+    } else if (app.sel) {
+      acts.forEach((a, i) => { if (a.source === app.sel && a.target) (tgt[a.target] = tgt[a.target] || []).push(i); });
+    }
+    app.tgt = tgt;
+    // incoming damage per declared target
+    const inc = {}, attacking = {};
+    (s.attacks || []).forEach(x => { if (!isObj(x.uid)) return; inc[x.target] = (inc[x.target] || 0) + E().stats(s, x.uid).attack; attacking[x.uid] = 'a'; });
+    (s.counters || []).forEach(x => { if (!isObj(x.uid)) return; inc[x.target] = (inc[x.target] || 0) + E().stats(s, x.uid).attack; attacking[x.uid] = 'c'; });
+    app.inc = inc; app.attacking = attacking;
+  }
+  function stateCls(id) {
+    const c = [];
+    if (app.tgt[id]) c.push('tgt');
+    else if (app.sel === id) c.push('sel');
+    else if (app.srcCount[id]) c.push('can');
+    return c.join(' ');
+  }
+
+  // ---------- board pieces ----------
+  function unitHTML(uid) {
     const s = S(), e = E(), o = s.objs[uid], d = e.def(s, uid);
     if (!o || !d) return '';
-    const src = app.srcCount[uid] || 0;
-    const cls = ['card', 't-' + d.type.toLowerCase().replace(/\s+/g, '-')];
-    if (src) cls.push('can');
-    if (app.sel === uid) cls.push('sel');
-    const kind = d.type.toLowerCase().replace(/\s+/g, '-');
-    const artId = o.heroic ? e.def(s, o.heroic).id : d.id;
-    const art = artHTML(artId, o.heroic ? e.def(s, o.heroic).name : d.name, kind);
-    let body = `${art}<div class="nm">${esc(d.name)}</div><div class="ty">${esc(typeLine(d))}</div>`;
-    const costShown = d.type === 'Hero' ? (d.cost === null ? null : d.cost) : d.cost;
-    if (costShown !== null && costShown !== undefined && where !== 'party') body += `<div class="cost">${costShown}</div>`;
-    if (where === 'party') {
-      const st = e.stats(s, uid), hp = e.health(s, uid), max = st.maxHealth;
-      if (o.heroic) body = `${art}<div class="nm">${esc(d.name)}</div><div class="ty">as ${esc(e.def(s, o.heroic).name)}</div>`;
-      body += `<div class="st"><span>HP ${Math.max(0, hp)}/${max}</span><span>ATK ${st.attack}</span><span>ARM ${e.armorNow(s, uid)}/${st.armorMax}</span>${st.ranged ? '<span>Ranged</span>' : ''}</div>`;
-      body += `<div class="hp${hp / max < .35 ? ' low' : ''}"><i style="width:${Math.max(0, Math.min(100, 100 * hp / max))}%"></i></div>`;
-      const chips = [];
-      (o.conds || []).forEach(c => chips.push(`<span class="chip cond">${esc(c.name)}</span>`));
-      (o.gear || []).forEach(g => chips.push(`<span class="chip gear">${esc(e.nameOf(s, g))}</span>`));
-      if (o.subclass) chips.push(`<span class="chip sub">${esc(e.nameOf(s, o.subclass))}</span>`);
-      if (o.entered === s.turn) chips.push('<span class="chip">New</span>');
-      const used = o.used || {};
-      if (used.main || used.quick || used.reaction) chips.push(`<span class="chip">Used ${[used.main && 'Main', used.quick && 'Quick', used.reaction && 'Reaction'].filter(Boolean).join(', ')}</span>`);
-      if (chips.length) body += `<div class="chips">${chips.join('')}</div>`;
-      if (hp <= 0) cls.push('dead');
-    }
-    return `<button class="${cls.join(' ')}" data-sel="${uid}" aria-pressed="${app.sel === uid}">${body}</button>`;
+    const st = e.stats(s, uid), hp = e.health(s, uid), arm = e.armorNow(s, uid);
+    const hc = o.heroic ? e.def(s, o.heroic) : null;
+    const kind = hc ? 'heroic' : kindOf(d);
+    const cls = ['unit', 'k-' + kind, stateCls(uid)];
+    if (hp <= 0) cls.push('dead');
+    else if (o.used && o.used.main && s.active === o.owner) cls.push('spent');
+    const conds = (o.conds || []).map(c => `<span class="cond c-${esc(c.name)}" title="${esc(c.name)}">${esc(c.name[0])}</span>`).join('');
+    const gear = (o.gear || []).map(g => `<span class="gpip" title="${esc(e.nameOf(s, g))}">${ic('pouch')}</span>`).join('') + (o.subclass ? `<span class="gpip sc" title="${esc(e.nameOf(s, o.subclass))}">${ic('rune')}</span>` : '');
+    let tag = '';
+    if (o.entered === s.turn && s.turn > 0) tag = '<span class="flagtag">New</span>';
+    const mark = app.inc[uid] ? `<span class="inc" title="Incoming damage">${ic('dagger')}${app.inc[uid]}</span>` : app.attacking[uid] ? `<span class="atk-mark${app.attacking[uid] === 'c' ? ' counter' : ''}">${ic('swords')}</span>` : '';
+    const label = `${d.name}${hc ? ' as ' + hc.name : ''}: ${Math.max(0, hp)} of ${st.maxHealth} Health, ${st.attack} Attack, ${arm} Armor${(o.conds || []).length ? ', ' + o.conds.map(c => c.name).join(', ') : ''}`;
+    return `<button class="${cls.join(' ')}" data-sel="${uid}" data-unit="${uid}" aria-label="${esc(label)}">
+      <div class="u-art">${artHTML(hc ? hc.id : d.id, kind)}${hc ? `<span class="u-sub">${esc(hc.name)}</span>` : ''}</div>
+      <div class="u-name">${esc(d.name)}</div>
+      <span class="bdg atk" title="Attack">${st.attack}</span>
+      ${st.armorMax || arm ? `<span class="bdg arm${arm < st.armorMax ? ' broken' : ''}" title="Armor ${arm} of ${st.armorMax}">${arm}</span>` : ''}
+      <span class="bdg hp${hp < st.maxHealth ? ' hurt' : ''}" title="Health ${Math.max(0, hp)} of ${st.maxHealth}">${Math.max(0, hp)}</span>
+      ${conds ? `<span class="conds">${conds}</span>` : ''}${gear ? `<span class="gear">${gear}</span>` : ''}${tag}${mark}
+    </button>`;
   }
   function monsterHTML(uid) {
     const s = S(), e = E(), o = s.objs[uid];
     if (!o || o.dead) return '';
     const hp = e.health(s, uid), max = o.maxHealth;
-    const cls = ['card', 'mon'];
+    const cls = ['mon', stateCls(uid)];
     if (hp <= 0) cls.push('dead');
-    if (app.sel === uid) cls.push('sel');
-    return `<button class="${cls.join(' ')}" data-sel="${uid}"><div class="nm">${esc(o.name)}</div><div class="st"><span>HP ${Math.max(0, hp)}/${max}</span>${o.reward ? `<span>${o.reward} loot</span>` : ''}</div><div class="hp${hp / max < .35 ? ' low' : ''}"><i style="width:${Math.max(0, 100 * hp / max)}%"></i></div>${hp <= 0 ? '<div class="ty">Defeated, Reward at End Phase</div>' : ''}</button>`;
+    const src = artSrc(o.base ? 'mon-' + o.base.toLowerCase().replace(/[^a-z0-9]+/g, '-') : null);
+    const mark = app.inc[uid] ? `<span class="inc">${ic('dagger')}${app.inc[uid]}</span>` : '';
+    return `<button class="${cls.join(' ')}" data-sel="${uid}" data-unit="${uid}" aria-label="${esc(o.name)}: ${Math.max(0, hp)} of ${max} Health, Reward ${o.reward} loot">
+      <span class="m-face">${ic('skull')}${src ? `<img src="${src}" alt="" onerror="this.remove()">` : ''}${mark}</span>
+      <span class="bdg loot" title="Reward">${o.reward || 0}</span><span class="bdg hp${hp < max ? ' hurt' : ''}" title="Health">${Math.max(0, hp)}</span>
+      <span class="m-name">${esc(o.name)}</span></button>`;
   }
-  function sideHTML(p) {
+  function roomHTML(p) {
+    const s = S(), P = s.players[p];
+    const enc = P.encounter ? app.db.encounters[P.encounter.id] : null;
+    if (!enc) return `<div class="room-strip"><div class="room empty">${ic('door')} No Encounter</div></div>`;
+    const id = 'enc' + p;
+    const mons = P.encounter.monsters.map(monsterHTML).join('');
+    return `<div class="room-strip">
+      <button class="room ${app.sel === id ? 'sel' : ''}" data-sel="${id}" aria-label="${esc(P.name)}'s Encounter: ${esc(enc.name)}">
+        <span class="r-art">${artHTML(enc.id, 'enc')}</span>
+        <span class="r-body"><span class="r-name">${esc(enc.name)}</span>
+          <span class="r-meta">${esc(enc.slot)} · Ch ${esc(enc.chapter)}${P.encounter.noFlee ? ' · No Flee' : ''}${P.encDeck ? ` · ${P.encDeck.length} left` : ''}</span>
+          <span class="r-end"><b>End Phase:</b> ${esc(enc.endPhase)}</span>
+          ${P.encounter.revealed ? `<span class="r-meta">Next: ${esc(app.db.encounters[P.encounter.revealed].name)}</span>` : ''}</span>
+      </button>
+      <div class="mons">${mons || '<span class="cleared">Room cleared. The next Dungeon Update flips a new room.</span>'}</div>
+    </div>`;
+  }
+  function plateHTML(p, top) {
     const s = S(), e = E(), P = s.players[p];
     const active = s.active === p;
-    const enc = P.encounter ? app.db.encounters[P.encounter.id] : null;
-    let h = `<section class="side${active ? ' active' : ''}" aria-label="${esc(P.name)}">`;
-    h += `<div class="side-head"><span class="who">${esc(P.name)}</span>`;
-    h += `<span class="loot"><span class="n">${P.loot}</span><span class="track" title="${P.loot} of ${e.cfg.winLoot} loot"><i style="width:${Math.min(100, 100 * P.loot / e.cfg.winLoot)}%"></i></span></span>`;
-    h += `<span class="counts">Deck ${P.deck.length} · Hand ${P.hand.length} · Stash ${P.stash.length} · Exhausted ${P.exhausted.length} · Encounters left ${P.encDeck.length}</span>`;
-    if (P.heroesReward) h += '<span class="pill now">The Heroes\' Reward</span>';
-    if (active) h += `<span class="pill now">${G.PHASE_NAMES[s.phase]}</span>`;
-    h += '</div>';
-    // encounter
-    h += '<div><div class="zone-l">Encounter</div><div class="enc">';
-    if (enc) {
-      h += `<button class="enc-card${app.sel === 'enc' + p ? ' sel' : ''}" data-sel="enc${p}">${artHTML(enc.id, enc.name, 'enc')}<div class="nm">${esc(enc.name)}</div><div class="ty">${esc(enc.slot)} · Chapter ${enc.chapter}${P.encounter.noFlee ? ' · No Flee' : ''}</div><p><b>End Phase:</b> ${esc(enc.endPhase)}</p>${P.encounter.revealed ? `<p><b>Next:</b> ${esc(app.db.encounters[P.encounter.revealed].name)}</p>` : ''}</button>`;
-      h += `<div class="mons">${P.encounter.monsters.map(monsterHTML).join('') || '<span class="note">Room cleared. Next Dungeon Update flips the next card.</span>'}</div>`;
-    } else h += '<span class="note">No Encounter.</span>';
-    h += '</div></div>';
-    // party
-    h += `<div><div class="zone-l">Party Zone</div><div class="row">${P.party.map(u => cardHTML(u, 'party')).join('') || '<span class="note">Empty</span>'}</div></div>`;
-    if (P.traps.length) h += `<div><div class="zone-l">Traps (face down)</div><div class="row">${P.traps.map(u => canSeeHand(p) ? cardHTML(u, 'trap') : '<div class="card back"></div>').join('')}</div></div>`;
-    // hand
-    h += `<div><div class="zone-l">Hand</div><div class="row">`;
-    if (canSeeHand(p)) h += P.hand.map(u => cardHTML(u, 'hand')).join('') || '<span class="note">Empty</span>';
-    else h += P.hand.map(() => '<div class="card back" aria-label="Hidden card"></div>').join('') || '<span class="note">Empty</span>';
-    h += '</div></div>';
-    if (P.stash.length) h += `<div><div class="zone-l">Stash (face up)</div><div class="row">${P.stash.map(u => cardHTML(u, 'stash')).join('')}</div></div>`;
-    if (P.exhausted.length) h += `<details><summary class="zone-l">Exhausted (${P.exhausted.length})</summary><div class="row wrapit">${P.exhausted.map(u => cardHTML(u, 'exhausted')).join('')}</div></details>`;
-    h += '</section>';
-    return h;
+    const win = e.cfg.winLoot;
+    const pct = Math.max(0, Math.min(100, 100 * P.loot / win));
+    const stashTgt = app.tgt.stash && p !== s.active ? ' tgt' : '';
+    let traps = '';
+    if (P.traps.length) traps = `<span class="traps" title="Traps (face down)">${P.traps.map(u => canSeeHand(p)
+      ? `<button class="mini ${stateCls(u)}" data-sel="${u}" title="${esc(e.nameOf(s, u))} (Trap, face down)"><span class="mini-back card-back" style="display:block"></span></button>`
+      : '<span class="mini-back card-back" title="Face-down Trap"></span>').join('')}</span>`;
+    let oppHand = '';
+    if (top && !canSeeHand(p) && p !== handOwner()) oppHand = `<span class="opp-hand" aria-label="${P.hand.length} cards in hand">${P.hand.slice(0, 10).map(() => '<span class="card-back"></span>').join('')}</span>`;
+    const phase = active ? `<span class="now">${esc(G.PHASE_NAMES[s.phase])}</span>` : (e.actor(s) === p ? '<span class="now">Reacting</span>' : 'Waiting');
+    return `<div class="plate${active ? ' active' : ''}" data-plate="${p}">
+      <span class="sigil" aria-hidden="true">${esc((P.name || '?')[0].toUpperCase())}</span>
+      <span class="p-id"><div class="p-name">${esc(P.name)}</div><div class="p-sub">${phase}${P.heroesReward ? ' · <span class="tag">Heroes\' Reward</span>' : ''}</div></span>
+      <span class="purse" title="${P.loot} loot, ${win} to win"><span class="coin" style="--pct:${pct}"><b>${P.loot}</b></span><span class="of">loot<b>/ ${win}</b></span></span>
+      ${oppHand}
+      <span class="piles">
+        ${traps}
+        <span class="pile" title="Main deck">${ic('deck')}${P.deck.length}<span class="pl"> Deck</span></span>
+        ${p === handOwner() ? '' : canSeeHand(p) ? `<button class="pile" data-ui="pile" data-zone="hand" data-p="${p}" title="Hand">${ic('hand')}${P.hand.length}<span class="pl"> Hand</span></button>` : `<span class="pile${top ? ' ohc' : ''}" title="Cards in hand">${ic('hand')}${P.hand.length}</span>`}
+        <button class="pile${stashTgt}" data-ui="pile" data-zone="stash" data-p="${p}" data-stashp="${p}" title="Stash (face up)">${ic('chest')}${P.stash.length}<span class="pl"> Stash</span></button>
+        <button class="pile" data-ui="pile" data-zone="exhausted" data-p="${p}" title="Exhausted pile">${ic('ash')}${P.exhausted.length}<span class="pl"> Exhausted</span></button>
+      </span>
+    </div>`;
   }
-  function detailHTML() {
-    const s = S(), e = E(), sel = app.sel;
-    if (!sel) return '';
-    if (sel.startsWith('enc')) {
-      const p = +sel.slice(3), P = s.players[p];
+  function partyHTML(p) {
+    const P = S().players[p];
+    return `<div class="party" aria-label="${esc(P.name)}'s Party Zone">${P.party.map(unitHTML).join('') || '<span class="empty-note">Party Zone is empty</span>'}</div>`;
+  }
+  function miniHTML(uid) {
+    const d = E().def(S(), uid);
+    if (!d) return '';
+    return `<button class="mini ${stateCls(uid)}" data-sel="${uid}" aria-label="${esc(d.name)}">${cardFace(d, { uid, cls: 'mini' })}</button>`;
+  }
+  function handHTML(p) {
+    const P = S().players[p];
+    if (!P.hand.length) return `<div class="hand-wrap"><div class="hand-empty">${esc(P.name)}'s hand is empty</div></div>`;
+    const cards = P.hand.map(u => {
+      const d = E().def(S(), u);
+      return `<button class="hcard ${stateCls(u)}" data-sel="${u}" data-hand="1" aria-label="${esc(d.name)}, ${esc(d.type)}">${cardFace(d, { uid: u })}</button>`;
+    }).join('');
+    return `<div class="hand-wrap"><span class="hand-label">${esc(P.name)}'s hand · ${P.hand.length}</span><div class="hand" data-handp="${p}"><div class="hand-track">${cards}</div></div></div>`;
+  }
+
+  // ---------- center bar ----------
+  const HINTS = {
+    draw: 'Draw Phase. You may stash or exhaust a card from your hand first (tap it), then draw.',
+    dungeon: 'Monsters are still in your room. Stay and fight, or Flee to flip the next Encounter.',
+    precombat: 'Play cards (1 of each type), equip Gear, or tap a Hero to attack.',
+    combat: 'Declare more attacks, or finish. Damage lands after Reactions.',
+    reaction: 'Counterattack the attackers, spring Traps, or pass. Then all damage lands at once.',
+  };
+  const PRIMARY = { endTurn: 1, doneAttacking: 1, doneReacting: 1 };
+  function midbarHTML() {
+    const s = S(), e = E();
+    const actor = e.actor(s);
+    const pi = PHASE_ORDER.indexOf(s.phase);
+    const phases = PHASE_ORDER.map((ph, i) => `<span class="ph${ph === s.phase ? ' now' : i < pi ? ' done' : ''}" title="${esc(G.PHASE_NAMES[ph])}">${esc(G.PHASE_NAMES[ph])}</span>`).join('');
+    const botTurn = app.bot && actor === 1;
+    let acts = '';
+    if (!s.winner && !s.pending && !botTurn) {
+      acts = app.actions_now.map((a, i) => [a, i]).filter(([a]) => !a.source).map(([a, i]) => {
+        const style = a.type === 'dungeon' && a.mode === 'flip' ? 'blood' : (PRIMARY[a.type] || (a.type === 'draw') || (a.type === 'dungeon' && a.mode === 'stay')) ? 'gold' : '';
+        return `<button class="btn ${style}" data-act="${i}">${esc(a.label)}</button>`;
+      }).join('');
+    }
+    const incoming = (s.attacks || []).length;
+    const alarm = s.phase === 'reaction' && !botTurn;
+    let msg;
+    if (s.winner) msg = `<b>${esc(s.players[s.winner.player].name)} wins.</b> ${esc(s.winReason)}`;
+    else if (botTurn) msg = '<b>Bot</b> is thinking...';
+    else if (alarm) msg = `<span class="warn">${incoming} attack${incoming === 1 ? '' : 's'} incoming.</span> <b>${esc(s.players[actor].name)}</b>, react or pass.`;
+    else {
+      const last = [...s.log].reverse().find(l => !l.text.startsWith('---'));
+      msg = `<b>${esc(s.players[actor].name)}</b> to act. ${last ? esc(last.text) : ''}`;
+    }
+    return `<div class="midbar${alarm ? ' alarm' : ''}">
+      <span class="turn-no">Turn ${s.turn}</span>
+      <div class="phases" aria-label="Phase: ${esc(G.PHASE_NAMES[s.phase])}">${phases}</div>
+      <div class="mid-msg" aria-live="polite">${msg}</div>
+      <div class="mid-acts">${acts}</div>
+    </div>`;
+  }
+
+  // ---------- tray ----------
+  function trayHTML() {
+    const s = S(), e = E(), acts = app.actions_now;
+    const actor = e.actor(s);
+    if (s.winner) return `<div class="tray idle"><div class="t-head"><span class="t-hint">Game over. Undo, or start a new game from the menu.</span></div></div>`;
+    if (app.bot && actor === 1) return `<div class="tray idle"><div class="t-head"><span class="t-hint">The bot is taking its turn.</span></div></div>`;
+    if (s.pending) {
+      const btns = acts.map((a, i) => `<button class="btn${isObj(a.id) ? '' : ' gold'}" data-act="${i}">${esc(a.label)}</button>`).join('');
+      return `<div class="tray prompt" role="group" aria-label="Choice"><div class="t-head"><span class="t-title">${esc(s.pending.prompt)}</span>
+        <span class="t-hint">${Object.keys(app.tgt).length ? 'Tap a red-ringed card, or a button.' : ''}</span></div><div class="t-acts">${btns}</div></div>`;
+    }
+    if (app.sel) {
+      const name = app.sel.startsWith('enc') ? 'Encounter' : e.nameOf(s, app.sel);
+      let mine = acts.map((a, i) => [a, i]).filter(([a]) => a.source === app.sel);
+      if (app.tgtFilter) mine = mine.filter(([a]) => a.target === app.tgtFilter);
+      const hasTgt = mine.some(([a]) => a.target);
+      const btns = mine.map(([a, i]) => `<button class="btn${a.target ? '' : ' gold'}" data-act="${i}">${esc(a.label)}</button>`).join('');
+      return `<div class="tray" role="group" aria-label="Moves for ${esc(name)}"><div class="t-head"><span class="t-title">${esc(name)}</span>
+        <span class="t-hint">${hasTgt ? 'Tap a red-ringed target, or pick below.' : mine.length ? 'Pick a move.' : 'No moves right now.'}</span></div>
+        <div class="t-acts">${btns}<button class="btn ghost small" data-ui="inspect" aria-label="Look at the card">${ic('eye')} Look</button><button class="btn ghost small" data-ui="deselect">Cancel</button></div></div>`;
+    }
+    const hint = HINTS[s.phase] || '';
+    const any = Object.keys(app.srcCount).length;
+    return `<div class="tray idle"><div class="t-head" style="max-width:none"><span class="t-hint">${esc(hint)}${any ? ' Glowing cards have moves.' : ''}</span></div></div>`;
+  }
+
+  // ---------- overlays ----------
+  function manualCardHTML(sel) {
+    const s = S(), o = s.objs[sel];
+    if (!o) return '';
+    const m = x => esc(JSON.stringify(Object.assign({ type: 'manual' }, x)));
+    const b = (x, label) => `<button class="btn small" data-man="${m(x)}">${esc(label)}</button>`;
+    let h = '';
+    if (o.kind === 'monster') {
+      h += b({ op: 'damage', uid: sel, delta: 1 }, '+1 damage') + b({ op: 'damage', uid: sel, delta: -1 }, 'Heal 1') + b({ op: 'killMonster', uid: sel, player: s.active }, 'Defeat (active player gets it)');
+    } else {
+      if (o.conds) {
+        h += b({ op: 'damage', uid: sel, delta: 1 }, '+1 damage') + b({ op: 'damage', uid: sel, delta: -1 }, 'Heal 1') + b({ op: 'armor', uid: sel, delta: -1 }, 'Armor −1') + b({ op: 'armor', uid: sel, delta: 1 }, 'Armor +1');
+        CONDS.forEach(c => { h += b({ op: 'cond', uid: sel, name: c }, (o.conds.some(x => x.name === c) ? 'Remove ' : 'Add ') + c); });
+      }
+      if (o.kind === 'card') ['hand', 'stash', 'exhausted', 'party', 'deck'].forEach(z => { if (E().zoneOf(s, sel) !== z) h += b({ op: 'move', uid: sel, zone: z }, 'Move to ' + z); });
+    }
+    return `<details class="fix"><summary>${ic('wrench')} Manual fixes for this card</summary><div class="acts">${h}</div></details>`;
+  }
+  function actsFor(id) {
+    return app.actions_now.map((a, i) => [a, i]).filter(([a]) => a.source === id || (S().pending && a.id === id))
+      .map(([a, i]) => `<button class="btn${a.target ? '' : ' gold'}" data-act="${i}">${esc(a.label)}</button>`).join('');
+  }
+  function inspectHTML() {
+    const s = S(), e = E(), id = app.inspect;
+    if (!id) return '';
+    let card = '', info = '';
+    if (id.startsWith('enc')) {
+      const p = +id.slice(3), P = s.players[p];
       if (!P.encounter) return '';
       const d = app.db.encounters[P.encounter.id];
-      return `<div class="detail">${artHTML(d.id, d.name, 'enc', true)}<div class="name">${esc(d.name)}</div><div class="note">${esc(d.slot)} · Chapter ${d.chapter} · ${esc(P.name)}'s</div>
-        <div><span class="lbl">New Encounter:</span> ${esc(d.newEncounter)}</div><div><span class="lbl">Monsters:</span> ${esc(d.monstersText)}</div>
-        <div><span class="lbl">End Phase:</span> ${esc(d.endPhase)}</div><div><span class="lbl">Reward:</span> ${esc(d.reward)}</div>${d.notes ? `<div class="note">${esc(d.notes)}</div>` : ''}</div>`;
-    }
-    const o = s.objs[sel];
-    if (!o) return '';
-    if (o.kind === 'monster') return `<div class="detail"><div class="name">${esc(o.name)}</div><div>HP ${Math.max(0, e.health(s, sel))}/${o.maxHealth} · Reward ${o.reward} loot</div></div>`;
-    const d = e.def(s, sel);
-    let h = `<div class="detail">${artHTML(d.id, d.name, d.type.toLowerCase().replace(/\s+/g, '-'), true)}<div class="name">${esc(d.name)}</div><div class="note">${esc(typeLine(d))}${d.cost !== null && d.cost !== undefined ? ' · Cost ' + d.cost : ''}${d.playAs ? ' · ' + esc(d.playAs) : ''}</div>`;
-    if (d.health !== null && d.health !== undefined) h += `<div>${d.health} Health, ${d.attack || 0}/${d.armor || 0}</div>`;
-    else if (d.attack || d.armor) h += `<div>${d.attack ? '+' + d.attack + ' Attack ' : ''}${d.armor ? '+' + d.armor + ' Armor' : ''}</div>`;
-    Object.entries(d.effects || {}).forEach(([k, v]) => { h += `<div><span class="lbl">${esc(k)}:</span> ${esc(v)}</div>`; });
-    if (o.heroic) { const hc = e.def(s, o.heroic); h += `<div class="note">Heroic Class: ${esc(hc.name)} (${hc.health} Health, ${hc.attack}/${hc.armor})</div>`; Object.entries(hc.effects).forEach(([k, v]) => { h += `<div><span class="lbl">${esc(k)}:</span> ${esc(v)}</div>`; }); }
-    if (o.subclass) { const sc = e.def(s, o.subclass); Object.entries(sc.effects).forEach(([k, v]) => { h += `<div><span class="lbl">${esc(sc.name)} ${esc(k)}:</span> ${esc(v)}</div>`; }); }
-    (o.gear || []).forEach(g => { const gd = e.def(s, g); Object.entries(gd.effects).forEach(([k, v]) => { h += `<div><span class="lbl">${esc(gd.name)} ${esc(k)}:</span> ${esc(v)}</div>`; }); });
-    if (d.notes) h += `<div class="note">${esc(d.notes)}</div>`;
-    h += `<div class="note">ID ${esc(d.id)} · ${esc(d.status)} · ${esc(e.zoneOf(s, sel) || 'in play')}</div></div>`;
-    return h;
-  }
-  function manualHTML() {
-    const s = S(), sel = app.sel, o = sel && s.objs[sel];
-    const m = x => esc(JSON.stringify(Object.assign({ type: 'manual' }, x)));
-    let h = '<details class="manual"><summary>Manual fixes (for effects not automated yet)</summary><div class="acts">';
-    [0, 1].forEach(p => {
-      h += `<button class="btn small" data-man="${m({ op: 'loot', player: p, delta: -1 })}">${esc(s.players[p].name)} −1 loot</button>`;
-      h += `<button class="btn small" data-man="${m({ op: 'loot', player: p, delta: 1 })}">+1</button>`;
-      h += `<button class="btn small" data-man="${m({ op: 'draw', player: p })}">Draw</button>`;
-    });
-    if (o && o.kind === 'monster') {
-      h += `<button class="btn small" data-man="${m({ op: 'damage', uid: sel, delta: 1 })}">${esc(o.name)} +1 damage</button>`;
-      h += `<button class="btn small" data-man="${m({ op: 'damage', uid: sel, delta: -1 })}">Heal 1</button>`;
-      h += `<button class="btn small" data-man="${m({ op: 'killMonster', uid: sel, player: s.active })}">Defeat (active player)</button>`;
-    } else if (o) {
-      const name = esc(E().nameOf(s, sel));
-      if (o.conds) {
-        h += `<button class="btn small" data-man="${m({ op: 'damage', uid: sel, delta: 1 })}">${name} +1 damage</button>`;
-        h += `<button class="btn small" data-man="${m({ op: 'damage', uid: sel, delta: -1 })}">Heal 1</button>`;
-        h += `<button class="btn small" data-man="${m({ op: 'armor', uid: sel, delta: -1 })}">Armor −1</button>`;
-        h += `<button class="btn small" data-man="${m({ op: 'armor', uid: sel, delta: 1 })}">Armor +1</button>`;
-        CONDS.forEach(c => { h += `<button class="btn small" data-man="${m({ op: 'cond', uid: sel, name: c })}">${o.conds.some(x => x.name === c) ? 'Remove' : 'Add'} ${c}</button>`; });
-      }
-      if (o.kind === 'card') ['hand', 'stash', 'exhausted', 'party', 'deck'].forEach(z => {
-        if (E().zoneOf(s, sel) !== z) h += `<button class="btn small" data-man="${m({ op: 'move', uid: sel, zone: z })}">Move to ${z}</button>`;
-      });
-    }
-    h += '</div></details>';
-    return h;
-  }
-  function dockHTML() {
-    const s = S(), e = E();
-    if (s.winner) {
-      return `<div class="win">${esc(s.players[s.winner.player].name)} wins</div><p>${esc(s.winReason)}. Turn ${s.turn}.</p>
-        <div class="acts"><button class="btn primary" data-ui="setup">New game</button><button class="btn" data-ui="undo">Undo last move</button></div>`;
-    }
-    const actor = e.actor(s);
-    const botTurn = app.bot && actor === 1;
-    let h = `<h3>${esc(s.players[actor].name)} to act · ${G.PHASE_NAMES[s.phase]}</h3>`;
-    if (botTurn) return h + '<p class="note">The bot is thinking...</p>';
-    const acts = app.actions_now;
-    h += declaredHTML();
-    if (s.pending) {
-      h += `<div class="prompt"><p>${esc(s.pending.prompt)}</p><div class="acts">${acts.map((a, i) => `<button class="btn" data-act="${i}">${esc(a.label)}</button>`).join('')}</div></div>`;
+      card = encFace(d, 'big');
+      info = `<h2>${esc(d.name)}</h2><div class="i-meta">${esc(P.name)}'s Encounter · ${esc(d.slot)} · Chapter ${esc(d.chapter)} · ${P.encDeck.length} left in the Encounter deck</div>
+        <div class="i-block"><h3>Monsters</h3>${P.encounter.monsters.filter(u => s.objs[u] && !s.objs[u].dead).map(u => { const o = s.objs[u]; return `<p>${esc(o.name)}: ${Math.max(0, e.health(s, u))} of ${o.maxHealth} Health, Reward ${o.reward} loot</p>`; }).join('') || '<p>Cleared</p>'}</div>
+        ${d.notes ? `<div class="i-block"><h3>Notes</h3><p>${esc(d.notes)}</p></div>` : ''}`;
     } else {
-      const global = acts.map((a, i) => [a, i]).filter(([a]) => !a.source);
-      const mine = app.sel ? acts.map((a, i) => [a, i]).filter(([a]) => a.source === app.sel) : [];
-      const hint = { draw: 'Draw Phase: you may stash or exhaust a card first, then draw.', dungeon: 'Monsters are still alive. Stay and fight, or Flee to flip the next Encounter.',
-        precombat: 'Play cards (1 of each type from hand), equip Gear, then attack or skip combat.', combat: 'Declare more attacks or finish. Damage lands after Reactions.',
-        reaction: 'Counterattack the attackers, spring Traps, or pass. Then all damage resolves at once.' }[s.phase];
-      if (hint) h += `<p class="note">${hint} Tap a highlighted card to see its moves.</p>`;
-      if (mine.length) h += `<div class="acts">${mine.map(([a, i]) => `<button class="btn" data-act="${i}">${esc(a.label)}</button>`).join('')}</div>`;
-      h += `<div class="acts">${global.map(([a, i]) => `<button class="btn primary" data-act="${i}">${esc(a.label)}</button>`).join('')}</div>`;
+      const o = s.objs[id];
+      if (!o) return '';
+      if (o.kind === 'monster') {
+        const hp = e.health(s, id);
+        card = `<div class="mon" style="--mon:140px"><span class="m-face">${ic('skull')}</span></div>`;
+        info = `<h2>${esc(o.name)}</h2><div class="i-meta">Monster in ${esc(s.players[o.owner].name)}'s room</div>
+          <div class="statline"><span class="s-hp">${ic('drop')} ${Math.max(0, hp)} / ${o.maxHealth} Health</span><span>${ic('chest')} Reward ${o.reward} loot</span></div>`;
+      } else {
+        const d = e.def(s, id);
+        const hc = o.heroic ? e.def(s, o.heroic) : null;
+        card = cardFace(hc || d, { uid: hc ? null : id, cls: 'big' });
+        const zone = e.zoneOf(s, id) || 'in play';
+        info = `<h2>${esc(d.name)}${hc ? ` <span class="i-meta">as ${esc(hc.name)}</span>` : ''}</h2>
+          <div class="i-meta">${esc(typeLine(d))} · ${esc(s.players[o.owner].name)}'s ${esc(zone)}</div>`;
+        if (o.conds) {
+          const st = e.stats(s, id), hp = e.health(s, id), arm = e.armorNow(s, id);
+          info += `<div class="i-block"><h3>Now</h3><div class="statline"><span class="s-atk">${ic('dagger')} ${st.attack} Attack</span><span class="s-arm">${ic('shield')} ${arm} / ${st.armorMax} Armor</span><span class="s-hp">${ic('drop')} ${Math.max(0, hp)} / ${st.maxHealth} Health</span>${st.ranged ? '<span>Ranged</span>' : ''}</div>
+            ${(o.conds || []).length ? `<p>Conditions: ${o.conds.map(c => esc(c.name)).join(', ')}</p>` : ''}
+            ${o.used && (o.used.main || o.used.quick || o.used.reaction) ? `<p class="note">Used this turn: ${[o.used.main && 'Main', o.used.quick && 'Quick', o.used.reaction && 'Reaction'].filter(Boolean).join(', ')}</p>` : ''}
+            ${o.entered === s.turn && s.turn > 0 ? '<p class="note">Came in this turn: no Main Action yet.</p>' : ''}</div>`;
+          if (hc) info += `<div class="i-block"><h3>Base Hero: ${esc(d.name)}</h3>${fxHTML(d.effects)}</div>`;
+          const att = [].concat(o.subclass ? [o.subclass] : [], o.gear || []);
+          if (att.length) info += `<div class="i-block"><h3>Attached</h3><div class="attached">${att.map(miniHTML).join('')}</div>
+            ${att.map(g => { const gd = e.def(s, g); return `<p><b>${esc(gd.name)}</b> ${fxList(gd.effects).map(([k, v]) => `<b class="k ${kslug(k)}">${esc(k)}:</b> ${esc(v)}`).join(' ')}</p>`; }).join('')}</div>`;
+        }
+        if (d.notes) info += `<div class="i-block"><h3>Notes</h3><p>${esc(d.notes)}</p></div>`;
+        info += `<p class="note">ID ${esc(d.id)} · ${esc(d.status)}</p>`;
+      }
+      const a = actsFor(id);
+      if (a) info += `<div class="i-acts">${a}</div>`;
+      info += manualCardHTML(id);
     }
-    h += detailHTML();
-    h += manualHTML();
-    return h;
+    return `<div class="scrim" data-ui="closeinspect"><button class="btn icon x-close" data-ui="closeinspect" aria-label="Close">${ic('x')}</button>
+      <div class="inspect" role="dialog" aria-modal="true" aria-label="Card details" data-stop="1"><div class="i-card">${card}</div><div class="i-info">${info}</div></div></div>`;
   }
-  // Declared attacks and Counterattacks, so the defender can see what is coming before reacting
-  function declaredHTML() {
-    const s = S(), e = E();
-    const line = (x, tag) => {
-      const tgt = x.target === 'stash' ? `${esc(s.players[1 - s.objs[x.uid].owner].name)}'s Stash` : esc(e.nameOf(s, x.target));
-      return `<li>${tag ? '<b>' + tag + '</b> ' : ''}${esc(e.nameOf(s, x.uid))} (ATK ${e.stats(s, x.uid).attack}) → ${tgt}</li>`;
-    };
-    const rows = (s.attacks || []).map(x => line(x, x.forced ? 'Forced' : '')).concat((s.counters || []).map(x => line(x, 'Counter')));
-    if (!rows.length) return '';
-    return `<div class="declared"><div class="zone-l">Declared this turn</div><ul>${rows.join('')}</ul></div>`;
+  function drawerHTML() {
+    const s = S(), d = app.drawer;
+    if (!d) return '';
+    let title = '', body = '';
+    if (d === 'log') {
+      title = 'Game log';
+      body = `<div class="start-acts" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" data-ui="copylog">Copy log</button><button class="btn small" data-ui="copyreplay">Copy replay (for bug reports)</button></div>
+        <p class="note">Seed ${s.seed} · ${esc(s.players[s.first].name)} went first · newest first</p>
+        <div class="log">${s.log.slice(-400).reverse().map(l => {
+          const c = l.text.startsWith('---') ? 'turn' : l.text.startsWith('[manual]') ? 'man' : (l.p === 0 ? 'p0' : l.p === 1 ? 'p1' : '');
+          return `<div class="${c}">${esc(l.text)}</div>`;
+        }).join('')}</div>`;
+    } else if (d === 'fixes') {
+      title = 'Manual fixes';
+      const m = x => esc(JSON.stringify(Object.assign({ type: 'manual' }, x)));
+      body = '<p class="note">For effects that are not automated yet. To fix a single card, open it (tap it, then Look) and use its Manual fixes.</p>';
+      [0, 1].forEach(p => {
+        body += `<div class="i-block" style="display:flex;flex-direction:column;gap:6px"><h3>${esc(s.players[p].name)} · ${s.players[p].loot} loot</h3><div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn small" data-man="${m({ op: 'loot', player: p, delta: -1 })}">−1 loot</button><button class="btn small" data-man="${m({ op: 'loot', player: p, delta: 1 })}">+1 loot</button>
+          <button class="btn small" data-man="${m({ op: 'draw', player: p })}">Draw a card</button></div></div>`;
+      });
+    } else if (d.startsWith('pile:')) {
+      const [, zone, ps] = d.split(':'), p = +ps, P = s.players[p];
+      const list = P[zone] || [];
+      title = `${P.name}'s ${{ stash: 'Stash', exhausted: 'Exhausted pile', hand: 'hand' }[zone]} (${list.length})`;
+      body = list.length ? `<p class="note">${zone === 'stash' ? 'Face up. Tap a card to look at it or use its Stash Action.' : 'Tap a card to look at it.'}</p><div class="pile-grid">${list.map(u => {
+        const dd = E().def(s, u); return dd ? `<button class="${stateCls(u)}" data-sel="${u}" data-pile="1" style="border-radius:10px">${cardFace(dd, { uid: u })}</button>` : '';
+      }).join('')}</div>` : '<p class="note">Empty.</p>';
+    }
+    return `<aside class="drawer" role="dialog" aria-label="${esc(title)}"><div class="d-head"><h2>${esc(title)}</h2><button class="btn icon" data-ui="closedrawer" aria-label="Close">${ic('x')}</button></div><div class="d-body">${body}</div></aside>`;
   }
-  function logHTML() {
+  function winHTML() {
     const s = S();
-    const lines = s.log.slice(-400).reverse();
-    return lines.map(l => {
-      const c = l.text.startsWith('---') ? 'turn' : l.text.startsWith('[manual]') ? 'man' : (l.p === 0 ? 'p0' : l.p === 1 ? 'p1' : '');
-      return `<div class="${c}">${esc(l.text)}</div>`;
-    }).join('');
+    if (!s.winner || app.hideWin) return '';
+    return `<div class="scrim center"><div class="win-box" role="dialog" aria-label="Game over"><div class="win">${esc(s.players[s.winner.player].name)} wins</div>
+      <p>${esc(s.winReason)}. Turn ${s.turn}.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn gold" data-ui="setup">New game</button><button class="btn" data-ui="undo">Undo last move</button><button class="btn ghost" data-ui="hidewin">See the board</button></div></div></div>`;
   }
   function setupHTML() {
-    const cfg = app.config || G.defaultConfig();
+    const cfg = Object.assign(G.defaultConfig(), app.config || {});
     const groups = {};
     G.CONFIG_FLAGS.forEach(f => { (groups[f.group] = groups[f.group] || []).push(f); });
     const saved = store.get('save');
-    let h = `<div class="overlay"><div class="box"><h1>Greed</h1>
-      <p>Hot-seat playtest build, rules ${G.RULES_VERSION}. Two players, one screen. Decks are random test decks built from the playable cards in the workbook.</p>
-      <p class="note">Data: ${app.db.counts.cards} cards (${app.db.counts.playable} playable), ${app.db.counts.encounters} Encounters.${app.db.warnings.length ? ' Warnings: ' + esc(app.db.warnings.join('; ')) : ''}</p>
+    let h = `<div class="menu"><div class="box"><h1>Greed</h1><div class="tagline">A dungeon-crawl card game · rules ${esc(G.RULES_VERSION)}</div>
+      <div class="card-panel">
       <div class="grid2">
         <label class="field" for="n0">Player 1<input id="n0" type="text" value="${esc((app.startOpts && app.startOpts.names[0]) || 'Jacob')}"></label>
         <label class="field" for="n1">Player 2<input id="n1" type="text" value="${esc((app.startOpts && app.startOpts.names[1]) || 'Mitch')}"></label>
-        <label class="field" for="seed">Seed (same seed, same decks)<input id="seed" type="number" value="${Math.floor(Math.random() * 99999)}"></label>
+        <label class="field" for="seed">Seed (same seed, same decks)<input id="seed" type="number" inputmode="numeric" value="${Math.floor(Math.random() * 99999)}"></label>
         <label class="field" for="first">Who goes first<select id="first"><option value="roll">Roll a d6</option><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
       </div>
       <label class="check" for="solo"><input id="solo" type="checkbox" ${app.solo ? 'checked' : ''}> <span>Solo test mode: show both hands, no pass-the-device screen</span></label>
       <label class="check" for="bot"><input id="bot" type="checkbox" ${app.bot ? 'checked' : ''}> <span>Bot plays Player 2</span></label>
       <label class="field" for="bottype">Bot type<select id="bottype"><option value="test" ${app.botType !== 'random' ? 'selected' : ''}>Test bot (plays to win, uses only automated cards)</option><option value="random" ${app.botType === 'random' ? 'selected' : ''}>Random bot (clicks any legal move)</option></select></label>
-      <div class="acts"><button class="btn primary" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner ? '<button class="btn" data-ui="close">Back to game</button>' : ''}</div>
-      <h2>Rules flags</h2><p>Every default matches the 2.3 doc. Settled rulings stay as switches so you can compare. The sim-test group holds Mitch's balance tests, which are not rules.</p><div>`;
+      <div class="start-acts"><button class="btn gold" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner ? '<button class="btn" data-ui="close">Back to game</button>' : ''}</div>
+      </div>
+      <p class="note">Hot-seat playtest build. Two players, one screen. Decks are random test decks built from the playable cards in the workbook. Data: ${app.db.counts.cards} cards (${app.db.counts.playable} playable), ${app.db.counts.encounters} Encounters.${app.db.warnings.length ? ' Warnings: ' + esc(app.db.warnings.join('; ')) : ''}</p>
+      <h2>Rules flags</h2><p>Every default matches the ${esc(G.RULES_VERSION)} doc. Settled rulings stay as switches so you can compare. The sim-test group holds balance tests, which are not rules.</p><div class="card-panel" style="gap:4px">`;
     Object.entries(groups).forEach(([g, fl]) => {
-      h += `<details ${g !== 'Doc is silent' ? 'open' : ''}><summary class="zone-l">${esc(g)} (${fl.length})</summary>`;
+      h += `<details ${g !== 'Doc is silent' ? 'open' : ''}><summary>${esc(g)} (${fl.length})</summary>`;
       fl.forEach(f => {
         const v = cfg[f.key];
-        const input = typeof f.def === 'boolean' ? `<input type="checkbox" id="f-${f.key}" data-flag="${f.key}" ${v ? 'checked' : ''}>` : typeof f.def === 'string' ? `<input type="text" id="f-${f.key}" data-flag="${f.key}" value="${esc(v || '')}">` : `<input type="number" id="f-${f.key}" data-flag="${f.key}" value="${v}">`;
+        const input = typeof f.def === 'boolean' ? `<input type="checkbox" id="f-${f.key}" data-flag="${f.key}" ${v ? 'checked' : ''}>` : typeof f.def === 'string' ? `<input type="text" id="f-${f.key}" data-flag="${f.key}" value="${esc(v || '')}">` : `<input type="number" id="f-${f.key}" data-flag="${f.key}" value="${esc(v)}">`;
         h += `<label class="flag" for="f-${f.key}"><span>${esc(f.label)}</span>${input}${f.note ? `<small>${esc(f.note)}</small>` : ''}</label>`;
       });
       h += '</details>';
     });
-    h += `</div><button class="btn small" data-ui="resetflags">Reset flags to 2.3 defaults</button>
+    h += `</div><div><button class="btn small" data-ui="resetflags">Reset flags to ${esc(G.RULES_VERSION)} defaults</button></div>
       <h2>Card data</h2><p>To test fresh edits from the Greed workbook, download the Cards, Encounters and Monsters tabs as CSV (File, Download, CSV) and pick all three here. Files are matched by name.</p>
       <input id="csvfiles" type="file" accept=".csv,text/csv" multiple>
       </div></div>`;
     return h;
   }
   function curtainHTML(p) {
-    return `<div class="overlay curtain"><div class="box"><p>Hand the device to</p><div class="who">${esc(S().players[p].name)}</div><p>${esc(G.PHASE_NAMES[S().phase])}${S().pending ? ': ' + esc(S().pending.prompt) : ''}</p><button class="btn primary" data-ui="reveal">I'm ${esc(S().players[p].name)}, show my cards</button></div></div>`;
+    const s = S();
+    return `<div class="curtain"><div class="box"><span class="card-back"></span><p>Hand the device to</p><div class="who">${esc(s.players[p].name)}</div>
+      <p>${esc(G.PHASE_NAMES[s.phase])}${s.pending ? ': ' + esc(s.pending.prompt) : s.phase === 'reaction' ? ': you are being attacked' : ''}</p>
+      <button class="btn gold" data-ui="reveal">I'm ${esc(s.players[p].name)}, show my cards</button></div></div>`;
   }
 
+  // ---------- render ----------
+  function saveScroll() {
+    const h = $('.hand'), b = $('.board');
+    if (h) app.scroll.hand = { p: h.dataset.handp, x: h.scrollLeft };
+    if (b) app.scroll.board = b.scrollTop;
+  }
   function render() {
     const root = $('#app');
+    clearTimeout(app.botTimer);
     if (app.overlay === 'setup' || !app.state) { root.innerHTML = setupHTML(); return; }
     const s = S(), e = E();
     app.actions_now = e.legalActions(s);
-    app.srcCount = sources();
+    if (app.sel && !isObj(app.sel) && !String(app.sel).startsWith('enc')) app.sel = null;
+    computeInteraction();
     const actor = e.actor(s);
     if (!app.solo && actor !== null && !(app.bot && actor === 1) && app.shownActor !== actor && !s.winner) {
       root.innerHTML = curtainHTML(actor); return;
     }
-    const first = s.first;
-    const topP = app.solo ? 1 : (actor === null ? 1 : 1 - actor), botP = 1 - topP;
-    root.innerHTML = `<div class="wrap">
-      <header class="top"><span class="brand">Greed</span>
-        <span class="phase"><b>Turn ${s.turn}</b><span class="pill now">${esc(s.players[s.active].name)}</span>${['start', 'draw', 'dungeon', 'precombat', 'combat', 'reaction', 'end'].map(ph => `<span class="pill${ph === s.phase ? ' now' : ''}">${G.PHASE_NAMES[ph]}</span>`).join('')}</span>
-        <span class="tools"><button class="btn small" data-ui="undo" ${app.history.length ? '' : 'disabled'}>Undo</button><button class="btn small" data-ui="copylog">Copy log</button><button class="btn small" data-ui="copyreplay">Copy replay</button><button class="btn small" data-ui="setup">Menu</button></span>
+    if (!s.winner) app.hideWin = false;
+    saveScroll();
+    const botP = bottomPlayer(), topP = 1 - botP;
+    root.innerHTML = `<div class="table">
+      <header class="topbar">
+        <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
+        <span class="logo">Greed</span><span class="sp"></span>
+        <button class="btn small" data-ui="undo" ${app.history.length ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+        <button class="btn small" data-ui="drawer" data-d="fixes" aria-label="Manual fixes">${ic('wrench')}<span class="lbl">Fixes</span></button>
+        <button class="btn small" data-ui="drawer" data-d="log" aria-label="Game log">${ic('scroll')}<span class="lbl">Log</span></button>
       </header>
-      <div id="flash" class="pill" hidden></div>
-      <div class="layout"><div class="board">${sideHTML(topP)}${sideHTML(botP)}
-        <section><div class="zone-l">Game log (newest first) · seed ${s.seed} · ${esc(s.players[first].name)} went first</div><div class="log">${logHTML()}</div></section></div>
-        <aside class="dock" aria-label="Actions">${dockHTML()}</aside></div></div>`;
+      <main class="board">
+        <section class="half top" aria-label="${esc(s.players[topP].name)}">
+          ${plateHTML(topP, true)}
+          ${roomHTML(topP)}${partyHTML(topP)}
+        </section>
+        ${midbarHTML()}
+        <section class="half bot" aria-label="${esc(s.players[botP].name)}">
+          ${partyHTML(botP)}${roomHTML(botP)}${plateHTML(botP, false)}
+        </section>
+      </main>
+      ${trayHTML()}
+      ${canSeeHand(handOwner()) ? handHTML(handOwner()) : ''}
+    </div>
+    <svg id="arrows" aria-hidden="true"></svg><div class="preview" hidden></div>
+    ${drawerHTML()}${inspectHTML()}${winHTML()}`;
+    postRender();
     scheduleBot();
   }
+  function postRender() {
+    const b = $('.board');
+    if (b && app.scroll.board) b.scrollTop = app.scroll.board;
+    const h = $('.hand');
+    if (h) {
+      const fits = h.querySelector('.hand-track').scrollWidth <= h.clientWidth + 2;
+      h.classList.toggle('carousel', !fits);
+      if (app.scroll.hand && app.scroll.hand.p === h.dataset.handp) h.scrollLeft = app.scroll.hand.x;
+      h.style.scrollBehavior = 'auto';
+      if (app.centerSel) { const c = h.querySelector('.hcard.sel'); if (c) h.scrollLeft = c.offsetLeft + c.offsetWidth / 2 - h.clientWidth / 2; app.centerSel = false; }
+      h.style.scrollBehavior = '';
+      fanHand();
+    }
+    drawArrows();
+  }
+  // Fan the hand: cards near the centre of the view sit up straight, cards
+  // towards the edges tilt and drop, like holding a hand of cards.
+  function fanHand() {
+    const h = $('.hand');
+    if (!h) return;
+    const cards = [...h.querySelectorAll('.hcard')];
+    const mid = h.scrollLeft + h.clientWidth / 2;
+    const w = cards.length ? cards[0].offsetWidth : 1;
+    const carousel = h.classList.contains('carousel');
+    cards.forEach((c, i) => {
+      const center = c.offsetLeft + c.offsetWidth / 2;
+      const d = carousel ? (center - mid) / (w * 0.75) : i - (cards.length - 1) / 2;
+      const dd = Math.max(-4, Math.min(4, d));
+      c.style.setProperty('--rot', (dd * (carousel ? 5 : 4)).toFixed(2) + 'deg');
+      c.style.setProperty('--dy', (Math.pow(Math.abs(dd), 1.5) * (carousel ? 7 : 5)).toFixed(1) + 'px');
+      c.style.setProperty('--sc', carousel ? (1 - Math.min(0.12, Math.abs(dd) * 0.04)).toFixed(3) : '1');
+      c.style.zIndex = carousel ? String(30 - Math.round(Math.abs(d) * 2)) : String(i + 1);
+    });
+  }
+  // Attack arrows: attacker to target for declared attacks (blood) and Counterattacks (gold).
+  function drawArrows() {
+    const svg = $('#arrows');
+    if (!svg || !S()) return;
+    const s = S();
+    const list = (s.attacks || []).map(x => [x, x.forced ? 'a f' : 'a']).concat((s.counters || []).map(x => [x, 'c']));
+    if (!list.length) { svg.innerHTML = ''; return; }
+    const pt = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r }; };
+    let out = '<defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e0675c"/></marker><marker id="ahc" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1d28a"/></marker></defs>';
+    list.forEach(([x, cls]) => {
+      const a = document.querySelector(`[data-unit="${x.uid}"]`);
+      const t = x.target === 'stash' ? document.querySelector(`[data-stashp="${1 - s.objs[x.uid].owner}"]`) : document.querySelector(`[data-unit="${x.target}"]`);
+      if (!a || !t) return;
+      const p1 = pt(a), p2 = pt(t);
+      const dx = p2.x - p1.x, dy = p2.y - p1.y, len = Math.hypot(dx, dy) || 1;
+      const sx = p1.x + dx / len * Math.min(p1.r.height / 3, len / 3), sy = p1.y + dy / len * Math.min(p1.r.height / 3, len / 3);
+      const ex = p2.x - dx / len * Math.min(p2.r.height / 3, len / 3), ey = p2.y - dy / len * Math.min(p2.r.height / 3, len / 3);
+      const cx = (sx + ex) / 2 - dy * 0.15, cy = (sy + ey) / 2 + dx * 0.15;
+      out += `<path class="${cls}" d="M${sx.toFixed(1)} ${sy.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" marker-end="url(#${cls === 'c' ? 'ahc' : 'ah'})"/>`;
+    });
+    svg.innerHTML = out;
+  }
+  let rafPending = false;
+  function onScrollish() {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => { rafPending = false; fanHand(); drawArrows(); });
+  }
+  // Hover preview (mouse only): a big readable copy of the card next to it.
+  function onHover(ev) {
+    const pv = $('.preview');
+    if (!pv || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const t = ev.target.closest('[data-sel]');
+    if (!t || t.closest('.drawer, .scrim') || t.dataset.hand) { pv.hidden = true; return; }
+    const id = t.dataset.sel, s = S();
+    let html = '';
+    if (id.startsWith('enc')) { const P = s.players[+id.slice(3)]; if (P.encounter) html = encFace(app.db.encounters[P.encounter.id]); }
+    else if (isObj(id) && s.objs[id].kind === 'card') {
+      const o = s.objs[id], d = E().def(s, id);
+      if (o.owner !== bottomPlayer() && E().zoneOf(s, id) === 'hand' && !canSeeHand(o.owner)) html = '';
+      else html = cardFace(o.heroic ? E().def(s, o.heroic) : d, { uid: o.heroic ? null : id });
+    }
+    if (!html) { pv.hidden = true; return; }
+    pv.innerHTML = html; pv.hidden = false;
+    const r = t.getBoundingClientRect(), W = 250, H = 350;
+    let x = r.right + 12; if (x + W > innerWidth - 8) x = r.left - W - 12; if (x < 8) x = 8;
+    let y = r.top + r.height / 2 - H / 2; y = Math.max(8, Math.min(innerHeight - H - 8, y));
+    pv.style.left = x + 'px'; pv.style.top = y + 'px';
+  }
+
   function scheduleBot() {
     clearTimeout(app.botTimer);
     const s = S();
@@ -347,11 +693,11 @@
     app.botTimer = setTimeout(() => {
       const a = app.botType === 'random' || !G.makeSmartBot ? G.randomBot(E(), S()) : (app.smartBot = app.smartBot && app.smartBot.engine === E() ? app.smartBot : Object.assign(G.makeSmartBot(E(), {}), { engine: E() }))(S());
       if (a) act(a);
-    }, 450);
+    }, 550);
   }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); flash('Copied.'); }
-    catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); flash('Select all and copy the text box.'); setTimeout(() => ta.remove(), 15000); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;inset:20%;z-index:99'; document.body.appendChild(ta); ta.select(); flash('Select all and copy the text box.'); setTimeout(() => ta.remove(), 15000); }
   }
   function readFlags() {
     const cfg = Object.assign(G.defaultConfig(), app.config || {});
@@ -360,12 +706,28 @@
   }
 
   // ---------- events ----------
+  function selectCard(id, fromPile) {
+    const s = S();
+    // aiming: tapping a red-ringed target fires the move
+    if (app.tgt[id]) {
+      const list = app.tgt[id];
+      if (list.length === 1) { act(app.actions_now[list[0]]); return; }
+      app.tgtFilter = id; render(); return;
+    }
+    if (fromPile || !app.srcCount[id] || s.pending) { app.inspect = id; app.drawer = fromPile ? null : app.drawer; render(); return; }
+    if (app.sel === id) { app.inspect = id; render(); return; }
+    app.sel = id; app.tgtFilter = null; app.centerSel = true; render();
+  }
   function onClick(ev) {
     const t = ev.target.closest('[data-act],[data-sel],[data-ui],[data-man]');
     if (!t) return;
+    if (t.dataset.ui === 'closeinspect' && ev.target.closest('[data-stop]') && !ev.target.closest('.x-close')) return; // clicks inside the dialog
     if (t.dataset.act !== undefined) { act(app.actions_now[+t.dataset.act]); return; }
     if (t.dataset.man) { const a = JSON.parse(t.dataset.man); a.by = E().actor(S()); act(a); return; }
-    if (t.dataset.sel) { app.sel = app.sel === t.dataset.sel ? null : t.dataset.sel; render(); return; }
+    if (t.dataset.sel) {
+      if (t.closest('.scrim')) { app.inspect = t.dataset.sel; render(); return; } // attached card inside the inspector
+      selectCard(t.dataset.sel, !!t.dataset.pile); return;
+    }
     const u = t.dataset.ui;
     if (u === 'start') {
       app.config = readFlags(); app.solo = $('#solo').checked; app.bot = $('#bot').checked; app.botType = $('#bottype').value;
@@ -378,8 +740,25 @@
     if (u === 'resetflags') { app.config = G.defaultConfig(); render(); }
     if (u === 'undo') undo();
     if (u === 'reveal') { app.shownActor = E().actor(S()); render(); }
+    if (u === 'deselect') { clearSel(); render(); }
+    if (u === 'inspect') { app.inspect = app.sel; render(); }
+    if (u === 'closeinspect') { app.inspect = null; render(); }
+    if (u === 'drawer') { app.drawer = app.drawer === t.dataset.d ? null : t.dataset.d; render(); }
+    if (u === 'closedrawer') { app.drawer = null; render(); }
+    if (u === 'hidewin') { app.hideWin = true; render(); }
+    if (u === 'pile') {
+      const p = +t.dataset.p;
+      if (t.dataset.zone === 'stash' && app.tgt.stash && p !== S().active) { selectCard('stash'); return; }
+      const d = `pile:${t.dataset.zone}:${p}`;
+      app.drawer = app.drawer === d ? null : d; render();
+    }
     if (u === 'copylog') copy(S().log.map(l => (l.text.startsWith('---') ? '\n' : '') + l.text).join('\n'));
     if (u === 'copyreplay') copy(JSON.stringify({ greedReplay: 1, rules: G.RULES_VERSION, startOpts: app.startOpts, config: app.config, actions: app.actions }));
+  }
+  function onKey(ev) {
+    if (ev.key !== 'Escape' || !app.state || app.overlay) return;
+    if (app.inspect) app.inspect = null; else if (app.drawer) app.drawer = null; else if (app.sel) clearSel(); else return;
+    render();
   }
   async function onChange(ev) {
     if (ev.target.id !== 'csvfiles') return;
@@ -395,13 +774,18 @@
   G.startUI = async function () {
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('scroll', onScrollish, true);
+    document.addEventListener('mouseover', onHover);
+    window.addEventListener('resize', () => { if (app.state && !app.overlay) render(); });
     try { useTexts(await loadTexts()); }
-    catch (e) { $('#app').innerHTML = `<div class="overlay"><div class="box"><h1>Greed</h1><p>Could not load card data (${esc(e.message)}). Open the built greed.html, or serve this folder with a local web server.</p></div></div>`; return; }
+    catch (e) { $('#app').innerHTML = `<div class="menu"><div class="box"><h1>Greed</h1><p>Could not load card data (${esc(e.message)}). Open the built dist/index.html, or serve this folder with a local web server.</p></div></div>`; return; }
     app.config = G.defaultConfig();
     const hot = globalThis.claude && globalThis.claude.hot;
-    if (hot && hot.snapshot) hot.snapshot(() => ({ save: app.state ? { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot } : null }));
+    if (hot && hot.snapshot) hot.snapshot(() => ({ save: app.state ? { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType } : null }));
     const boot = data => { if (data && data.save && data.save.actions) replay(data.save); else render(); };
     if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
   };
   G._app = app;
+  G._ui = { render, act }; // for tests
 })(globalThis.Greed = globalThis.Greed || {});

@@ -1,6 +1,6 @@
 # Greed (browser build)
 
-Hot-seat playtest build of Greed, rules 2.3.
+Hot-seat playtest build of Greed, rules 2.3. Dark card-table UI: real card frames, a fanned hand carousel, tap to aim, attack arrows.
 
 ## Play
 
