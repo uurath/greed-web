@@ -21,7 +21,22 @@
     return e && e.monsters.every(m => s.objs[m] && s.objs[m].dead && s.objs[m].diedTurn === s.turn);
   }
   function killerOf(s, dead) { return s.objs[dead[dead.length - 1]].rewardTo; }
-  function cardOpts(s, a, uids) { return uids.map(u => ({ id: u, label: a.nameOf(s, u) })); }
+  // Option buttons. Same-name options (your Mattress Goblin and theirs, two Lizardmen) get the
+  // owner and Health added so the buttons can be told apart.
+  function cardOpts(s, a, uids) {
+    const names = uids.map(u => a.nameOf(s, u));
+    return uids.map((u, i) => {
+      let label = names[i];
+      const same = uids.filter((x, j) => names[j] === label);
+      if (same.length > 1) {
+        const o = s.objs[u], bits = [];
+        if (new Set(same.map(x => s.objs[x].owner)).size > 1 && (o.owner === 0 || o.owner === 1)) bits.push(a.pname(s, o.owner) + "'s");
+        if (o.kind === 'monster' || a.zoneOf(s, u) === 'party') bits.push(Math.max(0, a.health(s, u)) + ' Health');
+        if (bits.length) label += ' (' + bits.join(', ') + ')';
+      }
+      return { id: u, label };
+    });
+  }
   function isUndead(s, a, uid) {
     const o = s.objs[uid], d = a.def(s, uid);
     if (!o || o.kind === 'monster') return /Zombie|Skeleton/.test(o ? o.name : '');
@@ -351,26 +366,31 @@
         a.log(s, 'Heal: none of your Heroes are hurt.', p);
     },
   };
-  function spellTargets(s, a, sides) {
+  // monstersOnly: the first player's first turn, when attacks can only target monsters.
+  function spellTargets(s, a, sides, monstersOnly) {
     const out = [];
     sides.forEach(q => {
-      a.partyCreatures(s, q).filter(u => a.alive(s, u) && !(H.untargetable && H.untargetable(s, a, u))).forEach(u => out.push(u));
+      if (!monstersOnly) a.partyCreatures(s, q).filter(u => a.alive(s, u) && !(H.untargetable && H.untargetable(s, a, u))).forEach(u => out.push(u));
       a.aliveMonsters(s, q).forEach(m => out.push(m));
     });
     return out;
   }
+  // An attack Spell starts the Combat Phase. Its damage waits for the Reaction Phase and lands
+  // with all other combat damage (doc: Combat order), so the defender can react to it.
   H.choices.spellDamage = (s, a, ctx, id, p) => {
     const t = s.objs[id];
     if (t.kind === 'monster' && t.owner !== p) s.flags.attackedOpp = true; // counts as attacking their monsters
-    a.damage(s, id, ctx.n, 'magic', p, ctx.why);
+    a.enterCombat(s);
+    s.spellHits = (s.spellHits || []).concat([{ target: id, dmg: ctx.n, side: p, name: ctx.why, kind: 'magic', src: ctx.caster || null }]);
+    a.log(s, `${ctx.why} targets ${a.nameOf(s, id)}: ${ctx.n} magic damage when combat damage lands.`, p);
   };
   H.cards['fireball'] = {
-    onUse(s, a, p) {
+    onUse(s, a, p, uid, caster) {
       const d = a.db.cards['fireball'];
       const phoenix = (d.tags || []).includes('Fire') && liveHeroes(s, a, p).some(u => a.def(s, u).id === 'phoenix');
       const n = 3 + (phoenix ? 1 : 0);
       a.ask(s, p, `Fireball: deal ${n} magic damage to a creature${phoenix ? ' (+1 from Phoenix)' : ''}.`,
-        cardOpts(s, a, spellTargets(s, a, [a.opp(p), p])), 'spellDamage', { n, why: 'Fireball' });
+        cardOpts(s, a, spellTargets(s, a, [a.opp(p), p], s.turn === 1)), 'spellDamage', { n, why: 'Fireball', caster });
     },
   };
   H.choices.poisonIt = (s, a, ctx, id) => a.addCond(s, id, 'Poisoned', ctx.until);

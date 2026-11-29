@@ -281,6 +281,14 @@
     // function in G.handlers.choices so state stays plain JSON.
     function ask(s, player, prompt, options, handler, ctx) {
       if (!options.length) return false;
+      // Only one way to answer (a lone "No", or a single target): answer it for the player
+      // instead of stopping on a one-button prompt. Setup picks always ask.
+      const fn = H().choices && H().choices[handler];
+      if (options.length === 1 && handler !== 'pickStarter' && fn) {
+        log(s, `${prompt} Only one choice: ${options[0].label}.`, player);
+        fn(s, api, ctx || {}, options[0].id, player);
+        return true;
+      }
       s.pending = { player, prompt, options, handler, ctx: ctx || {} };
       return true;
     }
@@ -402,7 +410,7 @@
     // ---------- phase machine ----------
     function startTurnFlags(s) {
       s.flags = { played: {}, attackedOpp: false, trapsPlaced: 0, springs: 0 };
-      s.attacks = []; s.counters = [];
+      s.attacks = []; s.counters = []; s.spellHits = [];
     }
     function run(s) { // advance through automatic steps until someone must choose
       let guard = 0;
@@ -621,7 +629,7 @@
             A.push({ type: 'play', uid: u, source: u, asTrap: true, label: 'Set face down as a Trap (pay when sprung)' });
           if (!typeLimitOk(s, p, d)) return;
           const c = cost(s, u, p);
-          if (c > P.loot) return;
+          if (c > P.loot && d.type !== 'Trap') return; // Traps are set for free and paid when sprung
           const cl = ` (${c} loot)`;
           if (d.type === 'Hero') {
             if (heroes(s, p).length < cfg.maxHeroes) A.push({ type: 'play', uid: u, source: u, label: 'Play Hero' + cl });
@@ -735,7 +743,7 @@
       }
     }
     function toReaction(s) {
-      if (!s.attacks.length && !cfg.gap_reactionWithoutAttacks) { s.phase = 'end'; s.step = 0; return; }
+      if (!s.attacks.length && !(s.spellHits || []).length && !cfg.gap_reactionWithoutAttacks) { s.phase = 'end'; s.step = 0; return; }
       s.phase = 'reaction';
       log(s, `Reaction Phase: ${pname(s, opp(s.active))} may react.`, opp(s.active));
     }
@@ -840,6 +848,7 @@
       let c = cost(s, uid, p);
       if (!fromHand && d.isGear && d.stashEquip) c = Math.max(0, c - d.stashEquip.x);
       if (fromHand) markPlayed(s, d);
+      if (d.type === 'Trap') c = 0; // set face down for free; the cost is paid when it springs
       if (c) loseLoot(s, p, c, d.name);
       if (d.type === 'Hero' || d.type === 'Companion') {
         moveTo(s, uid, 'party');
@@ -911,6 +920,7 @@
       const hits = [];
       s.attacks.forEach(a => hits.push({ src: a.uid, target: a.target, dmg: Math.max(0, attackDamage(s, a, false) - (a.reduce || 0)), side: p }));
       s.counters.forEach(c => hits.push({ src: c.uid, target: c.target, dmg: attackDamage(s, c, true), side: q }));
+      (s.spellHits || []).forEach(t => hits.push(Object.assign({ trap: true }, t))); // attack Spells: no Guard (non-spell only)
       (s.trapHits || []).forEach(t => hits.push(Object.assign({ trap: true }, t)));
       if (hits.length) log(s, 'Combat damage resolves.');
       hits.forEach(h => {
@@ -923,9 +933,9 @@
           const r = Math.min(t.dmgPool.n, h.dmg); t.dmgPool.n -= r; h.dmg -= r;
           log(s, `${nameOf(s, h.target)} takes ${r} less (${t.dmgPool.why}).`, t.owner);
         }
-        damage(s, h.target, h.dmg, 'combat', h.side, h.trap ? h.name : nameOf(s, h.src));
+        damage(s, h.target, h.dmg, h.kind || 'combat', h.side, h.trap ? h.name : nameOf(s, h.src));
       });
-      s.attacks = []; s.counters = []; s.trapHits = [];
+      s.attacks = []; s.counters = []; s.trapHits = []; s.spellHits = [];
     }
 
     // ---------- manual sandbox tools (playtest only) ----------
@@ -975,10 +985,10 @@
       const afterCombat = {};
       Object.keys(snap).forEach(u => { afterCombat[u] = s.objs[u] ? health(s, u) : 0; });
       s.phase = 'end'; s.step = 0;
-      let stopped = null;
+      let stopped = null, stoppedBy = null;
       for (const step of ['encOwn', 'encOpp', 'rewards', 'deaths', 'guild']) {
         try { endStep(s, step); } catch (e) { stopped = 'error'; break; }
-        if (s.pending) { stopped = s.pending.prompt; break; }
+        if (s.pending) { stopped = s.pending.prompt; stoppedBy = s.pending.player; break; }
         if (s.winner) break;
       }
       const hits = [];
@@ -994,10 +1004,10 @@
       });
       const loot = s.players.map((P, q) => P.loot - loot0[q]);
       const wins = s.players[p].loot >= cfg.winLoot;
-      return { hits, loot, lootNow: s.players.map(P => P.loot), wins, stopped, lines: s.log.map(l => l.text) };
+      return { hits, loot, lootNow: s.players.map(P => P.loot), wins, stopped, stoppedBy, lines: s.log.map(l => l.text) };
     }
 
-    const api = { db, cfg, rand, randInt, pick, shuffle, log, obj, def, nameOf, pname, newObj, creatureInit, gainLoot, loseLoot,
+    const api = { enterCombat, db, cfg, rand, randInt, pick, shuffle, log, obj, def, nameOf, pname, newObj, creatureInit, gainLoot, loseLoot,
       stealLoot, moveTo, removeFromZones, draw, stashCard, exhaustCard, isHero, partyCreatures, heroes, heroClass, hasCond, addCond,
       untilEndOfThisTurn, untilStartOfNext, untilEndOfNext, stats, health, armorNow, alive, damage, heal, monstersOf,
       aliveMonsters, encDef, flipEncounter, ask, opp, zoneOf, cost, actor };
