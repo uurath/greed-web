@@ -31,10 +31,11 @@ const path = require('path');
     await page.click('[data-ui=start]');
     const st = await page.evaluate(() => ({ bot: Greed._app.bot, type: Greed._app.botType, solo: Greed._app.solo, p2: Greed._app.state.players[1].name }));
     check(st.bot && st.type === level && !st.solo, `${name}: game starts vs ${level} AI (${st.p2})`);
-    let curtains = 0, aiHand = 0, shotMid = false, shotAi = false;
+    let curtains = 0, aiHand = 0, aiHints = 0, shotMid = false, shotAi = false;
     const t0 = Date.now();
     for (let i = 0; i < 400 && Date.now() - t0 < 90000; i++) {
       if (await page.$('.win')) break;
+      if (await page.$('[data-ui=revealdone]')) { await page.click('[data-ui=revealdone]'); continue; }
       if (await page.$('.curtain')) curtains++;
       const info = await page.evaluate(() => {
         const a = Greed._app, s = a.state;
@@ -43,6 +44,7 @@ const path = require('path');
       });
       if (info.aiHandShown) aiHand++;
       if (info.ai) {
+        if (await page.$('.hint, .hinted, .t-sugg:not([hidden])')) aiHints++;
         if (!shotAi && info.turn >= 3 && info.phase !== 'setup') { shotAi = true; await page.screenshot({ path: `${out}/ai-${name}-thinking.png` }); }
         await page.waitForTimeout(120); continue;
       }
@@ -59,6 +61,7 @@ const path = require('path');
       const a = Greed._app;
       return { turn: a.state.turn, winner: a.state.winner, aiMoves: a.actions.filter((x, i) => a.engine.actor(a.history[i]) === 1).length };
     });
+    check(aiHints === 0, `${name}: no move hints on the AI's turn`);
     check(curtains === 0, `${name}: no pass-the-device screen vs AI`);
     check(aiHand === 0, `${name}: the AI's hand is never shown`);
     check(end.aiMoves > 5, `${name}: the AI made ${end.aiMoves} moves, game reached turn ${end.turn}${end.winner ? ', winner Player ' + (end.winner.player + 1) : ''}`);

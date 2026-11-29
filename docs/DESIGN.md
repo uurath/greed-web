@@ -42,6 +42,8 @@ Layout and habits borrowed from digital card games, with Greed's own look (dark 
 ## Systems, in build order
 
 - **Setup** (Proposed 2.4, flag `startingHeroes`, default 1): each player picks 1 Hero from their 40-card Main deck, face down. Then shuffle, draw 7, flip, Chapter 1, roll for first. Its On Play does not trigger and it does not draw a card. More Heroes come from hand, 1 per turn (the normal 1 Hero per turn limit), up to 4. Setting the flag to 4 gives the 2.3 setup (the deck's 4 starting creatures, no pick) and plays old replays back exactly; saves from before this change load with 4.
+- **First rooms** (UI only): after the Hero picks, before anyone sees a hand, a full-screen reveal shows each player's first Encounter. The engine order is unchanged: hands are drawn and mulligans settled, then the rooms flip and their New Encounter effects (look at the top 3) run.
+- **Mulligan** (Proposed 2.4, flags `mulligan` (default on), `mulliganBonus` (default 1), `mulliganByChoice` (default off)): Pokemon style. An opening hand with no Hero is revealed, shuffled back and redrawn, again until it has a Hero (or the deck has none left; capped at 30). Then each player draws `mulliganBonus` extra cards per mulligan the other player took beyond their own (both mulligan: only the difference counts). The extra draw is automatic (Pokemon makes it optional, but drawing fewer is never better in a 40-card game). `mulliganByChoice` lets a hand with a Hero take 1 mulligan by choice (not in Pokemon). Saves from before this load with the mulligan off, and with it on a game that needs no mulligan plays out exactly as before.
 - **Phase loop**: Start, Armor Up, Draw, Dungeon Update, Pre-Combat, Combat, Reaction, End. Automatic steps run on their own and the game stops when someone has to choose.
 - **Loot and costs**: start 20, +1 per Start Phase, loot never below 0, 0 at your Start Phase loses, 50 at your End Phase wins. Draw Phase stash or exhaust for half cost.
 - **Playing cards**: 1 of each type from hand per turn, max 4 Heroes, draw on Hero play, new Heroes can't take their Main Action on the turn they enter. Heroic Class (with revert), Subclass, Gear slots (Weapon, Armor, Shield by tag), Equip (X) from Stash, Undead from Stash with a Priest or Wizard, Beast Companion limit, Traps set face down.
@@ -118,6 +120,8 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 - `node tests/ui-undo.js`: hot-seat check that Undo can't cross a hand-off, plus the end-turn confirm.
 - GitHub Actions (`.github/workflows/tests.yml`) runs sim.js, cards.js and checks dist/ is rebuilt on every push and pull request.
 - `node tests/ai.js 40`: Play vs AI checks. Fair play first (Hard must pick the same move when the hidden cards are swapped around), then Easy, Hard and Random against Normal with seats swapped every game. Prints win rate, game length and ms per move. Exits non-zero on a stuck game or a fair-play miss. `node tests/ai.js 200 hard normal` runs one pairing.
+- `node tests/balance.js 1000 mulligan`: mulligan on and off with random test decks, a Hero-light 4-Hero deck (`lean4`) and the warrior deck. Prints opening hands with no Hero, mulligans per game, how often the player who mulliganed more wins, and players with a 0-Hero turn.
+- `node tests/ui-setup.js`: headless check of the first-rooms reveal, the mulligan screen, the halos and the hint star and toggle, desktop and phone, with screenshots.
 - `node tests/ui-ai.js`: headless Play vs AI check at desktop and phone size (mode picker, no hand-off screen, the AI's hand stays hidden, Hot-seat still starts), with screenshots.
 - `node tests/ui-smoke.js`: opens the built page in a headless browser at desktop and phone size, clicks random moves, takes screenshots.
 
@@ -130,6 +134,12 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 - **Hard**: look-ahead. For each legal move it plays the rest of the round out (its turn, then yours) with the test bot on both sides, 4 times, and keeps the move with the best average position. Position = loot difference plus Heroes on the field (Health, Attack, Armor, Gear, death swing), cards in hand, Traps, Rewards still in your room and closeness to the win.
 - Fair play: before each look-ahead Hard reshuffles everything it can't see: your hand and deck (and which cards your face-down Traps are), its own deck order, both Encounter decks' order and the dice. The shuffle starts from a sorted list, so its guess is the same whatever your real cards are; `tests/ai.js` checks this.
 - Speed: about 50 ms a move on a laptop. In the browser Hard stops after 600 ms of thinking (at least 2 look-aheads per move), so slow phones stay responsive.
+
+## Move hints (`src/hints.js`) and halos
+
+- Every button that makes a move has a soft gold halo (red for Flee). Reduced-motion settings get a still glow.
+- Hints: the Hints button in the top bar (on by default, remembered on the device) stars the best move by the math. It runs the Hard AI's look-ahead (`G.makeLookahead` in `src/ai.js`, shared with the AI whatever the difficulty menu offers) on every legal move, up to 40 moves, 400 ms. It marks the move's button, the card that makes it, and its target, and the tray says how much better it scored than the next best move, in loot.
+- Fair: the look-ahead reshuffles what you can't see, so a hint never leaks the other player's hand. Hints only show for the player whose turn it is, never for the AI, and not when there is only one move. The same position always gives the same hint (seeded from the state).
 
 ## Next milestones
 

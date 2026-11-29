@@ -238,5 +238,56 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
   }
   check(`End Phase preview: loot matches the real End Phase (${agree}/${total})`, total > 50 && agree === total, { agree, total });
 }
+// ---------- mulligan (Proposed 2.4, Pokemon style) ----------
+{
+  // 1 Hero to pick + 1 more Hero buried in 38 filler: most opening hands have no Hero
+  const mk = (cfg) => G.createEngine(db, Object.assign({ startingHeroes: 1 }, cfg));
+  const deck = () => ({ start: ['gutsmack', 'fili-fireforge', 'helmet', 'helmet'], main: Array(36).fill('helmet'), ch1: 'enc-stockade', mids: MIDS, boss: 'enc-zayvrot-the-red-death' });
+  const isHero = (en, s, u) => en.def(s, u).type === 'Hero';
+  const setup = (en, seed, pick) => { // each player picks Gutsmack, then answer mulligans with `pick`
+    let s = en.newGame({ seed, decks: [deck(), deck()], first: 0 });
+    let guard = 0;
+    while (s.phase === 'setup' && guard++ < 200) {
+      const A = en.legalActions(s);
+      const a = s.pending.handler === 'pickStarter' ? A.find(x => en.def(s, x.id).id === 'gutsmack') : pick(A);
+      s = en.apply(s, a);
+    }
+    return s;
+  };
+  const on = mk({}), off = mk({ mulligan: false });
+  let forced = 0, games = 0, bonusOk = true, heroOk = true, logOk = true;
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = setup(on, seed, A => A.find(a => a.id === 'mulligan') || A[0]);
+    games++;
+    const m = s.setup.mull;
+    if (m[0] + m[1]) forced++;
+    s.players.forEach((P, p) => { if (!P.hand.concat(P.deck).some(u => isHero(on, s, u))) return; if (!P.hand.some(u => isHero(on, s, u)) && P.deck.some(u => isHero(on, s, u))) heroOk = false; });
+    // first player skips the turn-1 draw, so hand = 7 + extra for both at turn 1
+    const extra = [Math.max(0, m[1] - m[0]), Math.max(0, m[0] - m[1])];
+    if (s.players.some((P, p) => P.hand.length !== 7 + extra[p])) bonusOk = false;
+    if ((m[0] || m[1]) && !s.log.some(l => /mulligans and reveals/.test(l.text))) logOk = false;
+  }
+  check(`Mulligan: some opening hands mulligan (${forced} of ${games} games)`, forced > 5, forced);
+  check('Mulligan: nobody starts turn 1 without a Hero in hand while their deck still has one', heroOk);
+  check('Mulligan: the opponent draws 1 extra per mulligan, only the difference when both mulligan', bonusOk);
+  check('Mulligan: the log shows the revealed hand', logOk);
+  // off = the old setup, card for card
+  const a = setup(off, 5, A => A[0]), b = mk({ mulligan: false, mulliganByChoice: true });
+  check('Mulligan off: no mulligan prompts and 7 cards each', a.players.every(P => P.hand.length === 7) && !a.log.some(l => /mulligan/i.test(l.text)));
+  let sd = 1, noM = null;
+  for (; sd <= 40; sd++) { noM = setup(on, sd, A => A[0]); if (!noM.setup.mull[0] && !noM.setup.mull[1]) break; }
+  const same = setup(off, sd, A => A[0]);
+  if (sd <= 40) check('Mulligan on, no mulligan needed: same game as with it off', JSON.stringify(noM.players.map(P => P.hand)) === JSON.stringify(same.players.map(P => P.hand)) && noM.rng === same.rng);
+  // by choice: a hand with a Hero may still mulligan once
+  const ch = mk({ mulliganByChoice: true });
+  let s = ch.newGame({ seed: 11, decks: [deck(), deck()], first: 0 });
+  let sawChoice = false, guard = 0;
+  while (s.phase === 'setup' && guard++ < 200) {
+    const A = ch.legalActions(s);
+    if (s.pending.handler === 'mulligan' && !s.pending.ctx.forced) { sawChoice = true; check('Mulligan by choice: Keep and Mulligan offered', A.length === 2 && A[0].id === 'keep'); }
+    s = ch.apply(s, s.pending.handler === 'pickStarter' ? A.find(x => ch.def(s, x.id).id === 'gutsmack') : (A.find(x => x.id === 'keep') || A[0]));
+  }
+  check('Mulligan by choice: offered when a hand has a Hero', sawChoice);
+}
 console.log(`\n${passes} passed, ${fails} failed.`);
 process.exit(fails ? 1 : 0);

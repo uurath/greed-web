@@ -17,6 +17,7 @@
     texts: null, db: null, engine: null, state: null, history: [], actions: [], startOpts: null,
     config: null, solo: true, bot: false, botType: 'normal', sel: null, inspect: null, drawer: null, tgtFilter: null,
     shownActor: null, overlay: 'setup', botTimer: null, scroll: {},
+    reveal: null, hints: true, hint: null, hintTimer: null,
   };
 
   // ---------- icons (simple original glyphs) ----------
@@ -39,6 +40,7 @@
     paw: '<circle cx="5.8" cy="10" r="2.2"/><circle cx="9.8" cy="5.8" r="2.2"/><circle cx="14.4" cy="5.8" r="2.2"/><circle cx="18.4" cy="10" r="2.2"/><path d="M12 11c3 0 6 4 6 7 0 2-2 3-3.5 2.4-1.5-.6-3.5-.6-5 0C8 21 6 20 6 18c0-3 3-7 6-7z"/>',
     pouch: '<path d="M9 2.5h6l-1.5 3h-3z"/><path d="M8.5 6.5h7C19 9 21 12.8 21 16.3 21 19.4 18.8 22 16 22H8c-2.8 0-5-2.6-5-5.7C3 12.8 5 9 8.5 6.5z"/>',
     star: '<path d="M12 2l2.2 7.2L22 12l-7.8 2.8L12 22l-2.2-7.2L2 12l7.8-2.8z"/>',
+    bulb: '<path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/><path d="M9 18.5h6V20H9zM10 21h4v1.5h-4z"/>',
     scroll: '<path d="M5 4h14v2H5zM5 9h14v2H5zM5 14h14v2H5zM5 19h9v2H5z"/>',
     menu: '<path d="M3 5h18v2.2H3zM3 10.9h18v2.2H3zM3 16.8h18V19H3z"/>',
     undo: '<path d="M9.5 4.5L3 10l6.5 5.5V12c4.6 0 8 1.4 10.5 5.5C19.4 11.6 16.3 8 9.5 8z"/>',
@@ -67,7 +69,7 @@
     app.startOpts = opts;
     app.state = app.engine.newGame(opts);
     app.history = []; app.actions = []; clearSel(); app.shownActor = null; app.drawer = null;
-    app.overlay = null;
+    app.overlay = null; app.reveal = 'pending'; app.hint = null;
     save(); render();
   }
   function clearSel() { app.sel = null; app.inspect = null; app.tgtFilter = null; }
@@ -134,6 +136,7 @@
   function replay(saved) {
     app.config = Object.assign(G.defaultConfig(), saved.config || {});
     if (saved.config && saved.config.startingHeroes === undefined) app.config.startingHeroes = 4; // saved before 2.4 setup
+    if (saved.config && saved.config.mulligan === undefined) app.config.mulligan = false; // saved before the mulligan
     app.solo = saved.solo !== false; app.bot = !!saved.bot; app.botType = aiLevel(saved.botType);
     app.engine = G.createEngine(app.db, app.config);
     app.startOpts = saved.startOpts;
@@ -144,6 +147,7 @@
       try { app.history.push(s); s = app.engine.apply(s, a); done.push(a); } catch (e) { app.history.pop(); break; }
     }
     app.state = s; app.actions = done; app.overlay = null; app.shownActor = app.engine.actor(s);
+    app.reveal = 'done'; app.hint = null;
     render();
   }
   let flashTimer = null;
@@ -441,7 +445,7 @@
     }
     const hint = HINTS[s.phase] || '';
     const any = Object.keys(app.srcCount).length;
-    return `<div class="tray idle"><div class="t-head" style="max-width:none"><span class="t-hint">${esc(hint)}${any ? ' Glowing cards have moves.' : ''}</span></div></div>`;
+    return `<div class="tray idle"><div class="t-head" style="max-width:none"><span class="t-hint">${esc(hint)}${any ? ' Glowing cards have moves.' : ''}</span><span class="t-sugg" hidden></span></div></div>`;
   }
 
   // ---------- overlays ----------
@@ -646,11 +650,56 @@
     return `<div class="picker"><header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>
-        <button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+        ${hintBtn()}<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
       </header>
       <div class="pk-body"><h2>${esc(pd.prompt)}</h2>
         <p class="pk-hint">${botPick ? esc(P.name) + ' is picking its starting Hero.' : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). The rest of your deck is shuffled and you draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
         <p class="pk-hint zoom-hint">${botPick ? '' : '<span class="hov">Hover a card to read it.</span><span class="tch">Hold a card to read it, tap to pick it.</span>'}</p>
+        <p class="pk-hint pk-sugg t-sugg" hidden></p>
+        <div class="pk-grid">${cards}</div></div></div>`;
+  }
+  function hintBtn() { return `<button class="btn small hint-toggle${app.hints ? ' on' : ''}" data-ui="hints" aria-pressed="${app.hints}" aria-label="Move hints ${app.hints ? 'on' : 'off'}" title="Move hints: star the best move by the math">${ic('bulb')}<span class="lbl">Hints ${app.hints ? 'on' : 'off'}</span></button>`; }
+  function topbarSimple() {
+    return `<header class="topbar"><button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
+      <span class="logo">Greed</span><span class="sp"></span></header>`;
+  }
+  // After the Hero picks, before anyone sees their opening hand: show each player's first
+  // Encounter. The rooms flip (and their New Encounter effects run) once the hands are drawn.
+  function firstRoom(p) {
+    const P = S().players[p];
+    return P.encounter ? P.encounter.id : P.encDeck[0];
+  }
+  function revealHTML() {
+    const s = S();
+    const rooms = [0, 1].map(p => {
+      const d = app.db.encounters[firstRoom(p)];
+      if (!d) return '';
+      return `<div class="rv" style="--i:${p}"><div class="rv-who">${esc(s.players[p].name)}'s first room</div>
+        <div class="rv-card" data-zoom="encid:${esc(d.id)}" aria-label="${esc(s.players[p].name)}'s first Encounter: ${esc(d.name)}">${encFace(d)}</div></div>`;
+    }).join('');
+    return `<div class="picker reveal">${topbarSimple()}
+      <div class="pk-body"><h2>The dungeon opens</h2>
+        <p class="pk-hint">Each player's first Encounter. Your room flips face up once both opening hands are drawn, so its New Encounter effect happens after the draw.</p>
+        <p class="pk-hint zoom-hint"><span class="hov">Hover a room to read it.</span><span class="tch">Hold a room to read it.</span></p>
+        <div class="rv-grid">${rooms}</div>
+        <div class="pk-acts"><button class="btn gold" data-ui="revealdone">Draw opening hands</button></div></div></div>`;
+  }
+  // Mulligan (Proposed 2.4): full screen, like the Hero picker. A forced mulligan reveals the hand,
+  // so it is shown even when it's the AI's; a mulligan by choice only shows your own hand.
+  function mulliganHTML() {
+    const s = S(), e = E(), pd = s.pending, P = s.players[pd.player];
+    const botTurn = app.bot && pd.player === 1;
+    const showHand = !botTurn || pd.ctx.forced;
+    const cards = showHand ? P.hand.map(u => `<div class="pick static" data-zoom="${u}">${cardFace(e.def(s, u), { uid: u })}</div>`).join('') : '';
+    const btns = botTurn ? '' : app.actions_now.map((a, i) => `<button class="btn${a.id === 'mulligan' && !pd.ctx.forced ? '' : ' gold'}" data-act="${i}">${esc(a.label)}</button>`).join('');
+    const bonus = e.cfg.mulliganBonus;
+    const why = pd.ctx.forced
+      ? `Like Pokemon: a hand with no Heroes is shown to ${esc(s.players[1 - pd.player].name)}, shuffled back into your deck, and you draw ${e.cfg.startHand} new cards. Repeat until you have a Hero.${bonus ? ` ${esc(s.players[1 - pd.player].name)} draws ${bonus} extra card${bonus > 1 ? 's' : ''} for each one (if you both mulligan, only the difference counts).` : ''}`
+      : 'Your hand has a Hero. You can keep it, or take 1 mulligan by choice (testing flag).';
+    return `<div class="picker mull">${topbarSimple()}
+      <div class="pk-body"><h2>${botTurn ? esc(P.name) + ': opening hand' : 'Your opening hand'}</h2>
+        <p class="pk-hint"><b>${esc(pd.prompt)}</b></p><p class="pk-hint">${why}</p>
+        ${btns ? `<div class="pk-acts">${btns}</div>` : `<p class="pk-hint">${esc(P.name)} is deciding...</p>`}
         <div class="pk-grid">${cards}</div></div></div>`;
   }
   function curtainHTML(p) {
@@ -675,11 +724,19 @@
     if (app.sel && !isObj(app.sel) && !String(app.sel).startsWith('enc')) app.sel = null;
     computeInteraction();
     const actor = e.actor(s);
+    const picking = s.phase === 'setup' && s.pending && s.pending.handler === 'pickStarter';
+    if (app.reveal === 'pending' && !picking && !s.winner) { // public: no hand-off needed
+      root.innerHTML = revealHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>'; return;
+    }
     if (!app.solo && !app.bot && actor !== null && app.shownActor !== actor && !s.winner) { // vs AI there is only one human: no hand-off
       root.innerHTML = curtainHTML(actor); return;
     }
     if (s.phase === 'setup' && s.pending && s.pending.handler === 'pickStarter') {
       root.innerHTML = pickerHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>';
+      scheduleBot(); scheduleHint(); return;
+    }
+    if (s.phase === 'setup' && s.pending && s.pending.handler === 'mulligan') {
+      root.innerHTML = mulliganHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>';
       scheduleBot(); return;
     }
     if (!s.winner) app.hideWin = false;
@@ -689,7 +746,7 @@
       <header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>
-        <button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+        ${hintBtn()}<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
         <button class="btn small" data-ui="drawer" data-d="fixes" aria-label="Manual fixes">${ic('wrench')}<span class="lbl">Fixes</span></button>
         <button class="btn small" data-ui="drawer" data-d="log" aria-label="Game log">${ic('scroll')}<span class="lbl">Log</span></button>
       </header>
@@ -725,6 +782,60 @@
       fanHand();
     }
     drawArrows();
+    scheduleHint();
+  }
+  // ---------- move hints ----------
+  // Worked out a moment after the screen draws (it plays each move out a few times), then the
+  // best move gets a star: its button, the card that makes it, and its target.
+  function hintWanted() {
+    const s = S();
+    if (!app.hints || !s || s.winner || app.overlay) return false;
+    const a = E().actor(s);
+    if (a === null || a === undefined) return false;
+    if (app.bot && a === 1) return false; // never for the AI
+    if (s.pending && s.pending.handler === 'mulligan') return false;
+    return true;
+  }
+  function scheduleHint() {
+    clearTimeout(app.hintTimer);
+    if (!hintWanted()) return;
+    if (app.hint && app.hint.state === S()) { applyHint(); return; }
+    const want = S();
+    app.hintTimer = setTimeout(() => {
+      if (S() !== want || !hintWanted()) return;
+      let h = null;
+      try { h = G.makeHinter(E(), { timeMs: 400 })(want); } catch (e) { console.error(e); }
+      if (S() !== want) return;
+      app.hint = { state: want, h };
+      applyHint();
+    }, 90);
+  }
+  function hintText(h) {
+    const s = S(), e = E(), a = h.action;
+    const who = a.source && isObj(a.source) ? e.nameOf(s, a.source) + ': ' : '';
+    const m = h.margin;
+    const why = m === null ? '' : m >= 0.5 ? ` About ${m.toFixed(1)} loot better than the next best move.` : ' A close call with the next best move.';
+    return `Suggested: ${who}${a.label}.${why}`;
+  }
+  function applyHint() {
+    const hh = app.hint && app.hint.state === S() ? app.hint.h : null;
+    document.querySelectorAll('.hint, .hinted, .hinted-tgt').forEach(el => el.classList.remove('hint', 'hinted', 'hinted-tgt'));
+    const sg = $('.t-sugg');
+    if (!hh || !app.hints) { if (sg) sg.hidden = true; return; }
+    const i = app.actions_now.findIndex(a => G.moveKey(a) === G.moveKey(hh.action));
+    if (i < 0) return;
+    const a = app.actions_now[i];
+    document.querySelectorAll(`[data-act="${i}"]`).forEach(el => el.classList.add('hint'));
+    const mark = (id, cls) => {
+      if (!id) return;
+      const sel = id === 'stash' ? `[data-stashp="${1 - S().active}"]` : `[data-sel="${id}"]`;
+      document.querySelectorAll(sel).forEach(el => el.classList.add(cls));
+    };
+    if (a.source && app.sel !== a.source) mark(a.source, 'hinted');
+    if (a.target && (app.sel === a.source || !a.source)) mark(a.target, 'hinted-tgt');
+    if (a.type === 'choose' && isObj(a.id)) mark(a.id, 'hinted');
+    if (sg) { sg.textContent = hintText(hh); sg.hidden = false; }
+    const pb = $('.pk-sugg'); if (pb) { pb.textContent = hintText(hh); pb.hidden = false; }
   }
   // Fan the hand: cards near the centre of the view sit up straight, cards
   // towards the edges tilt and drop, like holding a hand of cards.
@@ -780,6 +891,7 @@
   function zoomHTML(id) {
     const s = S();
     if (!id || !s) return '';
+    if (id.startsWith('encid:')) { const d = app.db.encounters[id.slice(6)]; return d ? encFace(d, 'big') : ''; }
     if (id.startsWith('enc')) { const P = s.players[+id.slice(3)]; return P && P.encounter ? encFace(app.db.encounters[P.encounter.id], 'big') : ''; }
     if (!isObj(id) || s.objs[id].kind !== 'card') return '';
     const o = s.objs[id], d = E().def(s, id), zone = E().zoneOf(s, id);
@@ -907,6 +1019,8 @@
     if (u === 'confirmyes') { const a = app.confirm && app.confirm.action; app.confirm = null; act(a); }
     if (u === 'confirmno') { app.confirm = null; render(); }
     if (u === 'reveal') { app.shownActor = E().actor(S()); render(); }
+    if (u === 'revealdone') { app.reveal = 'done'; render(); }
+    if (u === 'hints') { app.hints = !app.hints; store.set('hints', app.hints); if (!app.hints) app.hint = null; render(); }
     if (u === 'deselect') { clearSel(); render(); }
     if (u === 'inspect') { app.inspect = app.sel; render(); }
     if (u === 'closeinspect') { app.inspect = null; render(); }
@@ -954,6 +1068,7 @@
     try { useTexts(await loadTexts()); }
     catch (e) { $('#app').innerHTML = `<div class="menu"><div class="box"><h1>Greed</h1><p>Could not load card data (${esc(e.message)}). Open the built dist/index.html, or serve this folder with a local web server.</p></div></div>`; return; }
     app.config = G.defaultConfig();
+    app.hints = store.get('hints') !== false;
     const m = store.get('mode'); if (m) { app.bot = !!m.bot; app.botType = aiLevel(m.botType); }
     const hot = globalThis.claude && globalThis.claude.hot;
     if (hot && hot.snapshot) hot.snapshot(() => ({ save: app.state ? { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType } : null }));

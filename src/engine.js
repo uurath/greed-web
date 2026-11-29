@@ -282,9 +282,9 @@
     function ask(s, player, prompt, options, handler, ctx) {
       if (!options.length) return false;
       // Only one way to answer (a lone "No", or a single target): answer it for the player
-      // instead of stopping on a one-button prompt. Setup picks always ask.
+      // instead of stopping on a one-button prompt. Setup picks and mulligans always ask.
       const fn = H().choices && H().choices[handler];
-      if (options.length === 1 && handler !== 'pickStarter' && fn) {
+      if (options.length === 1 && handler !== 'pickStarter' && handler !== 'mulligan' && fn) {
         log(s, `${prompt} Only one choice: ${options[0].label}.`, player);
         fn(s, api, ctx || {}, options[0].id, player);
         return true;
@@ -393,6 +393,55 @@
         draw(s, p, cfg.startHand);
         log(s, `${pname(s, p)}'s party: ${s.players[p].party.map(u => nameOf(s, u)).join(', ') || 'none'}.`, p);
       }
+      s.setup.mull = [0, 0]; s.setup.kept = [false, false];
+      mulliganStep(s);
+    }
+
+    // ---------- mulligan (Proposed 2.4, Pokemon style) ----------
+    // An opening hand with no Hero must be revealed, shuffled back into the deck and redrawn,
+    // again and again until it has a Hero (or the deck has none left). The opponent then draws
+    // mulliganBonus extra cards per mulligan; when both players mulligan, only the difference counts.
+    // With mulliganByChoice on, a player who has a Hero may still take 1 mulligan by choice.
+    const MULL_CAP = 30;
+    function handHasHero(s, p) { return s.players[p].hand.some(u => isHero(s, u)); }
+    function needsMulligan(s, p) {
+      const P = s.players[p];
+      return !handHasHero(s, p) && P.deck.some(u => isHero(s, u)) && s.setup.mull[p] < MULL_CAP;
+    }
+    function mulliganStep(s) {
+      if (cfg.mulligan) {
+        for (let p = 0; p < 2; p++) {
+          const P = s.players[p], n = s.setup.mull[p];
+          if (needsMulligan(s, p)) {
+            return ask(s, p, `${P.name}: no Heroes in your opening hand${n ? ' again' : ''}. Mulligan: reveal it, shuffle it back and draw ${cfg.startHand}.`,
+              [{ id: 'mulligan', label: `Mulligan${n ? ' again' : ''} (${pname(s, opp(p))} draws ${cfg.mulliganBonus} extra)` }], 'mulligan', { forced: true });
+          }
+          if (cfg.mulliganByChoice && !s.setup.kept[p] && !n && handHasHero(s, p)) {
+            return ask(s, p, `${P.name}: keep this hand, or mulligan by choice?`,
+              [{ id: 'keep', label: 'Keep this hand' }, { id: 'mulligan', label: `Mulligan (${pname(s, opp(p))} draws ${cfg.mulliganBonus} extra)` }], 'mulligan', { forced: false });
+          }
+        }
+        for (let p = 0; p < 2; p++) {
+          const extra = Math.max(0, s.setup.mull[opp(p)] - s.setup.mull[p]) * Math.max(0, Math.floor(Number(cfg.mulliganBonus) || 0));
+          if (extra) { draw(s, p, extra); log(s, `${pname(s, p)} draws ${extra} extra card${extra > 1 ? 's' : ''} for ${pname(s, opp(p))}'s mulligan${extra > 1 ? 's' : ''}.`, p); }
+        }
+      }
+      startFirstTurn(s);
+    }
+    function doMulligan(s, p, id) {
+      const P = s.players[p];
+      s.setup.kept[p] = true;
+      if (id === 'mulligan') {
+        log(s, `${P.name} mulligans and reveals: ${P.hand.map(u => nameOf(s, u)).join(', ') || 'nothing'}.`, p);
+        P.hand.forEach(u => P.deck.push(u)); P.hand = [];
+        shuffle(s, P.deck);
+        draw(s, p, cfg.startHand);
+        s.setup.mull[p]++;
+        if (!handHasHero(s, p) && !P.deck.some(u => isHero(s, u))) log(s, `${P.name} has no Heroes left in their deck, so they keep this hand.`, p);
+      } else if (id !== 'keep') throw new Error('Unknown mulligan choice');
+      mulliganStep(s);
+    }
+    function startFirstTurn(s) {
       for (let p = 0; p < 2; p++) flipEncounter(s, p);
       const rolls = [0, 0], first = s.setup.first;
       if (first === 0 || first === 1) s.active = first;
@@ -754,6 +803,7 @@
           const pd = s.pending;
           s.pending = null;
           if (pd.handler === 'pickStarter') { pickStarter(s, pd.player, a.id); return; }
+          if (pd.handler === 'mulligan') { doMulligan(s, pd.player, a.id); return; }
           const fn = G.handlers.choices[pd.handler];
           if (!fn) throw new Error('No choice handler ' + pd.handler);
           fn(s, api, pd.ctx, a.id, pd.player);

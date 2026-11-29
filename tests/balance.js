@@ -36,6 +36,9 @@ const ARCH = {
     main: [...rep(['luva-lightfist', 'fili-fireforge', 'bonnie-big-back', 'zed-the-ripper', 'morwen'], 2), ...rep(['one-handed-sword', 'sickle', 'bow', 'helmet', 'ring-armor', 'spear', 'battle-axe', 'berserker'], 3), 'gladiator', 'barbarian'] },
   warrior: { start: ['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back'],
     main: [...rep(['berserker', 'battle-axe', 'full-plate', 'tower-shield', 'one-handed-sword', 'ring-armor', 'spear', 'helmet', 'crossbow', 'sickle'], 3), 'gladiator', 'barbarian', 'wizard-slayer', 'gutsmack', 'rix-the-ready', 'bonnie-big-back'] },
+  // Hero-light deck: only the 4 listed Heroes (with the 2.4 setup, 1 starts in play and 3 are left in 39 cards)
+  lean4: { start: ['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back'],
+    main: [...rep(['berserker', 'battle-axe', 'full-plate', 'tower-shield', 'one-handed-sword', 'ring-armor', 'spear', 'helmet', 'crossbow', 'sickle', 'knife'], 3), 'gladiator', 'barbarian', 'wizard-slayer'] },
   casters: { start: ['banshee-of-lady-rose', 'phoenix', 'morwen', 'old-tombtongue'],
     main: [...rep(['lizardman', 'luva-lightfist', 'ashe-nightshade', 'werebat'], 2), ...rep(['one-handed-sword', 'sickle', 'bow', 'helmet', 'ring-armor', 'spear', 'knife', 'crossbow', 'javelin'], 3), 'backpack'] },
 };
@@ -63,14 +66,21 @@ function runSet(name, cfg, botOpts, N, seed0, decks, variant) {
   const bots = [G.makeSmartBot(engine, botOpts[0]), G.makeSmartBot(engine, botOpts[1])];
   const res = { name, N, wins: [0, 0], firstWins: 0, reasons: {}, rounds: [], caps: 0, crashes: 0,
     flow: {}, heroDeaths: 0, bossKills: 0, heroesReward: 0, roomsCleared: 0, flees: 0, endLoot: [],
-    dmgEnc: 0, dmgCombat: 0, reached: {}, lootAt: {} , stashHits: 0, idleTurns: 0, turnsTotal: 0, decisions: 0 };
+    dmgEnc: 0, dmgCombat: 0, reached: {}, lootAt: {} , stashHits: 0, idleTurns: 0, turnsTotal: 0, decisions: 0,
+    hands: 0, handsNoHero: 0, mulls: 0, mullGames: 0, moreMullWins: 0, moreMullGames: 0, zeroHeroPlayers: 0, zeroHeroWins: 0, players: 0 };
   for (let g = 0; g < N; g++) {
     let s;
     try {
       s = engine.newGame({ seed: seed0 + g, decks: decks ? decks.map((d, i) => d ? archDeck(d, seed0 + g * 7 + i) : null) : undefined });
       if (variant.mids !== undefined) s.players.forEach(P => { P.encDeck = P.encDeck.slice(0, variant.mids).concat(P.encDeck.slice(-1)); });
-      let n = 0;
+      let n = 0, opened = false;
+      const zero = [false, false];
       while (!s.winner && n++ < 6000 && s.turn < 200) {
+        if (!opened && s.setup && s.setup.mull) { // first look at the opening hands, before any mulligan
+          opened = true;
+          s.players.forEach(P => { res.hands++; if (!P.hand.some(u => engine.def(s, u).type === 'Hero')) res.handsNoHero++; });
+        }
+        if (s.phase === 'precombat' && !s.pending && !engine.api.heroes(s, s.active).some(u => engine.alive(s, u))) zero[s.active] = true;
         const p = engine.actor(s);
         const a = bots[p](s);
         if (!a) throw new Error('no action');
@@ -78,6 +88,10 @@ function runSet(name, cfg, botOpts, N, seed0, decks, variant) {
         s = engine.apply(s, a);
       }
       if (!s.winner) { res.caps++; continue; }
+      const mull = s.setup && s.setup.mull ? s.setup.mull : [0, 0];
+      res.mulls += mull[0] + mull[1]; if (mull[0] + mull[1]) res.mullGames++;
+      if (mull[0] !== mull[1]) { res.moreMullGames++; if (s.winner.player === (mull[0] > mull[1] ? 0 : 1)) res.moreMullWins++; }
+      [0, 1].forEach(q => { res.players++; if (zero[q]) { res.zeroHeroPlayers++; if (s.winner.player === q) res.zeroHeroWins++; } });
       res.wins[s.winner.player]++;
       if (s.winner.player === s.first) res.firstWins++;
       res.archWins = res.archWins || [0, 0]; res.archWins[s.winner.player]++;
@@ -125,6 +139,8 @@ function report(r) {
   out.push(`  Per game: Hero deaths ${(r.heroDeaths / done).toFixed(1)}, Flees ${(r.flees / done).toFixed(1)}, Boss kills ${(r.bossKills / done).toFixed(2)}, Heroes' Reward ${(r.heroesReward / done).toFixed(2)}, Stash hits ${(r.stashHits / done).toFixed(1)}`);
   out.push(`  Damage to Heroes and Companions: from Encounters ${(r.dmgEnc / done).toFixed(0)}, from player attacks ${(r.dmgCombat / done).toFixed(0)} per game`);
   out.push(`  Rooms flipped per game: ${Object.entries(r.reached).map(([k, v]) => `${k} ${(v / done).toFixed(1)}`).join(', ')}`);
+  if (r.hands) out.push(`  Opening hands with no Hero: ${pct(r.handsNoHero, r.hands)}. Mulligans per game ${(r.mulls / done).toFixed(2)} (games with any: ${pct(r.mullGames, done)}). Player who mulliganed more wins ${pct(r.moreMullWins, r.moreMullGames)} of ${r.moreMullGames}`);
+  out.push(`  Players with a 0-Hero turn: ${pct(r.zeroHeroPlayers, r.players)}, and they win ${pct(r.zeroHeroWins, r.zeroHeroPlayers)}`);
   out.push(`  Loot flow per game (both players): ` + Object.entries(r.flow).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / done).toFixed(1)}`).join(', '));
   return out.join('\n');
 }
@@ -174,12 +190,21 @@ if (require.main === module) {
     start1_mirror: [S, [B, B]], start4_mirror: [S4, [B, B]],
     start1_aggroVsPve: [S, [{ style: 'aggro' }, { style: 'pve' }]], start4_aggroVsPve: [S4, [{ style: 'aggro' }, { style: 'pve' }]],
   };
-  Object.assign(sets, mitch, setup);
-  const groups = { current: mitch, setup };
+  // Mulligan (Proposed 2.4, Pokemon style) on and off. Random test decks, and a Hero-light deck with only 4 Heroes.
+  // Run: node tests/balance.js 1000 mulligan
+  const M0 = Object.assign({}, S, { mulligan: false });
+  const mulligan = {
+    mull_off_random: [M0, [B, B]], mull_on_random: [S, [B, B]],
+    mull_off_lean4: [M0, [B, B], { decks: ['lean4', 'lean4'] }], mull_on_lean4: [S, [B, B], { decks: ['lean4', 'lean4'] }],
+    mull_off_warrior: [M0, [B, B], { decks: ['warrior', 'warrior'] }], mull_on_warrior: [S, [B, B], { decks: ['warrior', 'warrior'] }],
+    mull_bonus0_lean4: [Object.assign({}, S, { mulliganBonus: 0 }), [B, B], { decks: ['lean4', 'lean4'] }],
+  };
+  Object.assign(sets, mitch, setup, mulligan);
+  const groups = { current: mitch, setup, mulligan };
   Object.entries(sets).forEach(([k, [cfg, bo, variant]]) => {
     if (groups[sc] ? !(k in groups[sc]) : (sc !== 'all' && sc !== k)) return;
-    if (sc === 'all' && (k in mitch || k in setup)) return;
-    console.log(report(runSet(k, cfg, bo, N, 77000, null, variant)));
+    if (sc === 'all' && (k in mitch || k in setup || k in mulligan)) return;
+    console.log(report(runSet(k, cfg, bo, N, 77000, variant && variant.decks, variant)));
   });
 }
 
