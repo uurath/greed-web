@@ -332,6 +332,118 @@
     a.log(s, `${d.name} is equipped to ${a.nameOf(s, ctx.host)}.`, p);
   };
 
+  // ---------- Placeholder cards (Nov 29 2026, for Mitch to rewrite) ----------
+  // Simple on purpose so they can be automated. Each one turns on Hero lines that
+  // had nothing to work with (Companions, Spells and Traps).
+  H.choices.healN = (s, a, ctx, id) => { if (id !== 'skip') a.heal(s, id, ctx.n); };
+  const hurtHeroes = (s, a, p) => liveHeroes(s, a, p).filter(u => s.objs[u].damage > 0);
+  H.cards['lynx-medic'] = {
+    onPlay(s, a, p) {
+      const l = hurtHeroes(s, a, p);
+      if (!a.ask(s, p, 'Lynx Medic: heal 3 damage from one of your Heroes.', cardOpts(s, a, l), 'healN', { n: 3 }))
+        a.log(s, 'Lynx Medic: none of your Heroes are hurt.', p);
+    },
+  };
+  H.cards['heal'] = {
+    onUse(s, a, p) {
+      const l = hurtHeroes(s, a, p);
+      if (!a.ask(s, p, 'Heal: remove 4 damage from one of your Heroes.', cardOpts(s, a, l), 'healN', { n: 4 }))
+        a.log(s, 'Heal: none of your Heroes are hurt.', p);
+    },
+  };
+  function spellTargets(s, a, sides) {
+    const out = [];
+    sides.forEach(q => {
+      a.partyCreatures(s, q).filter(u => a.alive(s, u) && !(H.untargetable && H.untargetable(s, a, u))).forEach(u => out.push(u));
+      a.aliveMonsters(s, q).forEach(m => out.push(m));
+    });
+    return out;
+  }
+  H.choices.spellDamage = (s, a, ctx, id, p) => {
+    const t = s.objs[id];
+    if (t.kind === 'monster' && t.owner !== p) s.flags.attackedOpp = true; // counts as attacking their monsters
+    a.damage(s, id, ctx.n, 'magic', p, ctx.why);
+  };
+  H.cards['fireball'] = {
+    onUse(s, a, p) {
+      const d = a.db.cards['fireball'];
+      const phoenix = (d.tags || []).includes('Fire') && liveHeroes(s, a, p).some(u => a.def(s, u).id === 'phoenix');
+      const n = 3 + (phoenix ? 1 : 0);
+      a.ask(s, p, `Fireball: deal ${n} magic damage to a creature${phoenix ? ' (+1 from Phoenix)' : ''}.`,
+        cardOpts(s, a, spellTargets(s, a, [a.opp(p), p])), 'spellDamage', { n, why: 'Fireball' });
+    },
+  };
+  H.choices.poisonIt = (s, a, ctx, id) => a.addCond(s, id, 'Poisoned', ctx.until);
+  H.cards['poison-strikes'] = {
+    onUse(s, a, p) {
+      const q = a.opp(p);
+      const l = a.partyCreatures(s, q).filter(u => a.alive(s, u) && !(H.untargetable && H.untargetable(s, a, u)));
+      if (!a.ask(s, p, 'Poison Strikes: Poison an enemy Hero or Companion until the end of their next turn.', cardOpts(s, a, l), 'poisonIt', { until: a.untilEndOfNext(s, q) }))
+        a.log(s, 'Poison Strikes: no enemy to Poison.', p);
+    },
+  };
+  H.choices.trapHit = (s, a, ctx, id) => {
+    s.trapHits = (s.trapHits || []).concat([{ target: id, dmg: ctx.n, side: ctx.side, name: ctx.name, src: null }]);
+    a.log(s, `${ctx.name} catches ${a.nameOf(s, id)}: ${ctx.n} damage when combat damage lands.`, ctx.side);
+  };
+  H.cards['rusty-bear-trap'] = {
+    onSpring(s, a, q) {
+      const l = [...new Set(s.attacks.map(x => x.uid))].filter(u => s.objs[u] && a.alive(s, u));
+      if (!a.ask(s, q, 'Rusty Bear Trap: pick an attacking creature to take 3 damage.', cardOpts(s, a, l), 'trapHit', { n: 3, side: q, name: 'Rusty Bear Trap' }))
+        a.log(s, 'Rusty Bear Trap snaps shut on nothing.', q);
+    },
+  };
+
+  // ---------- Reactions on cards: Guard, Hide, Gutsmack, Werebat ----------
+  // Guard (Buckler, Tower Shield): "When one of your creatures is targeted by a non-spell attack,
+  // change the target to this Hero." Melee attacks are the only non-spell attacks so far.
+  const GUARD = { 'buckler': 'Buckler', 'tower-shield': 'Tower Shield' };
+  H.reactionActions = (s, a, q) => {
+    const A = [];
+    const nm = u => a.nameOf(s, u);
+    const untgt = u => !!(H.untargetable && H.untargetable(s, a, u));
+    const live = s.attacks.filter(x => x.target !== 'stash' && s.objs[x.target] && s.objs[x.uid] && s.objs[x.target].owner === q);
+    const mine = a.partyCreatures(s, q).filter(u => a.alive(s, u));
+    mine.filter(r => !s.objs[r].used.reaction && !a.hasCond(s.objs[r], 'Feared')).forEach(r => {
+      const d = a.def(s, r);
+      const gids = a.hasCond(s.objs[r], 'Disarmed') ? [] : (s.objs[r].gear || []).map(g => a.def(s, g).id);
+      Object.keys(GUARD).filter(g => gids.includes(g)).forEach(g => {
+        if (untgt(r)) return;
+        live.filter(x => x.target !== r).forEach(x => A.push({ type: 'cardReaction', mode: g, uid: r, source: r, target: x.uid, id: r,
+          label: `Guard (${GUARD[g]}): ${nm(r)} takes ${nm(x.uid)}'s hit on ${nm(x.target)}` }));
+      });
+      if (gids.includes('hide')) live.filter(x => x.target === r && !x.hid).forEach(x => A.push({ type: 'cardReaction', mode: 'hide', uid: r, source: r, target: x.uid, id: r,
+        label: `Hide: ${nm(x.uid)}'s hit on ${nm(r)} deals 2 less` }));
+      if (d.id === 'gutsmack') {
+        const undead = mine.filter(u => isUndead(s, a, u) && !untgt(u));
+        live.forEach(x => undead.filter(u => u !== x.target).forEach(u => A.push({ type: 'cardReaction', mode: 'gutsmack', uid: r, source: r, target: x.uid, id: u,
+          label: `Gutsmack: ${nm(x.uid)} hits ${nm(u)} instead of ${nm(x.target)}` })));
+      }
+      if (d.id === 'werebat') {
+        const comps = mine.filter(u => a.def(s, u).type === 'Companion');
+        live.filter(x => x.target === r).forEach(x => comps.forEach(c => A.push({ type: 'cardReaction', mode: 'werebat', uid: r, source: r, target: x.uid, id: c,
+          label: `Werebat: send ${nm(x.uid)}'s hit to ${nm(c)}` })));
+      }
+    });
+    return A;
+  };
+  H.doReaction = (s, a, act, q) => {
+    const x = act.mode === 'hide' ? s.attacks.find(y => y.uid === act.target && y.target === act.uid) : s.attacks.find(y => y.uid === act.target);
+    if (!x) return;
+    if (act.mode === 'hide') {
+      x.reduce = (x.reduce || 0) + 2; x.hid = true;
+      a.log(s, `${a.nameOf(s, act.uid)} uses Hide: ${a.nameOf(s, x.uid)}'s hit deals 2 less.`, q);
+      return;
+    }
+    const was = x.target;
+    x.target = act.id;
+    const why = act.mode === 'gutsmack' ? 'Gutsmack' : act.mode === 'werebat' ? 'Werebat' : `Guard, ${GUARD[act.mode]}`;
+    a.log(s, `${why}: ${a.nameOf(s, x.uid)} now hits ${a.nameOf(s, act.id)} instead of ${a.nameOf(s, was)}.`, q);
+    if (act.mode === 'tower-shield') {
+      s.objs[act.uid].dmgPool = { turn: s.turn, n: 2, why: 'Tower Shield' };
+    }
+  };
+
   // ---------- passives and hooks ----------
   const hasAlive = (s, a, p, id) => a.partyCreatures(s, p).some(u => a.def(s, u).id === id && a.alive(s, u));
   H.modifyStats = (s, a, uid, st, base) => {
@@ -371,10 +483,9 @@
   };
   H.untargetable = (s, a, u) => a.def(s, u).id === 'banshee-of-lady-rose';
   H.armorStopsMagic = (s, a, u) => { const d = a.def(s, u); return d && d.id === 'banshee-of-lady-rose'; };
-  H.reactionBlocked = (s, a, attacker) => {
-    if (a.def(s, attacker).id !== 'werebat') return false;
-    return s.attacks.some(x => x.uid === attacker && x.target !== 'stash' && s.objs[x.target] && a.isHero(s, x.target) && (s.objs[x.target].gear || []).length <= 1);
-  };
+  // Werebat (simplified draft, Nov 29 2026): "Counterattacks can't target this Hero."
+  // Old text: Reactions cannot target this Hero when it attacks a Hero with 1 or fewer Items equipped.
+  H.reactionBlocked = (s, a, attacker) => a.def(s, attacker).id === 'werebat';
   H.onStash = (s, a, owner) => {
     if (s.active !== owner) return;
     a.partyCreatures(s, owner).filter(u => a.def(s, u).id === 'bonnie-big-back' && a.alive(s, u)).forEach(u => {

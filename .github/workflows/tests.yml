@@ -1,0 +1,28 @@
+name: Tests
+
+# Runs on every push and pull request: bot games (no crashes, no lost cards), the card
+# rules checks, and a check that dist/ was rebuilt from the current source.
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Bot games
+        run: node tests/sim.js 300
+      - name: Card rules checks
+        run: node tests/cards.js
+      - name: dist/ matches the source
+        run: |
+          python3 build.py
+          git diff --exit-code --stat -- dist/ || (echo "dist/ is out of date. Run python3 build.py and commit it." && exit 1)

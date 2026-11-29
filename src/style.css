@@ -335,6 +335,13 @@ button.pile:hover { border-color: var(--line); color: var(--ink); }
 .mid-msg b { color: var(--ink); }
 .mid-msg .warn { color: var(--blood-hi); font-weight: 700; }
 .mid-acts { display: flex; gap: 6px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.midbar { flex-wrap: wrap; }
+.mid-pv { order: 4; flex-basis: 100%; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-dim); line-height: 1.3; padding: 2px 2px 0; }
+.mid-pv svg { width: 15px; height: 15px; flex: none; fill: var(--blood-hi); opacity: .85; }
+.mid-pv b { color: var(--blood-hi); font-weight: 700; }
+.confirm-box h2 { margin: 0; font-family: var(--f-title); color: var(--gold, #e6b85c); font-size: 22px; }
+.confirm-box .pv-line { color: var(--ink); font-size: 14px; }
+.confirm-box .pv-line b { color: var(--blood-hi); }
 @media (max-width: 1099px) { .ph:not(.now) { font-size: 0; width: 7px; height: 7px; padding: 0; border-radius: 50%; background: var(--line); } .ph.done { background: var(--ink-faint); } }
 @media (max-width: 700px) {
   .midbar { gap: 6px; padding: 5px 6px; min-height: 48px; flex-wrap: wrap; }

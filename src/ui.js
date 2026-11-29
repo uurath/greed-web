@@ -87,13 +87,44 @@
     }
     save(); render();
   }
+  // Ending the turn while creatures can still attack asks first (one tap is easy to hit by mistake).
+  function idleAttackers() {
+    const s = S(), e = E();
+    if (!['precombat', 'combat'].includes(s.phase) || s.pending) return [];
+    return [...new Set(app.actions_now.filter(a => a.type === 'attack').map(a => a.uid))].map(u => e.nameOf(s, u));
+  }
+  function tryAct(a) {
+    if (a && (a.type === 'endTurn' || a.type === 'doneAttacking') && !(app.bot && E().actor(S()) === 1)) {
+      const idle = idleAttackers();
+      if (idle.length) { app.confirm = { action: a, idle }; render(); return; }
+    }
+    act(a);
+  }
   function keepSel() { // keep the selected card only if it still has something to do
     if (!app.sel) return null;
     return app.engine.legalActions(app.state).some(x => x.source === app.sel) ? app.sel : null;
   }
+  // Undo never crosses a hand-off: in hot-seat you can only take back your own moves since the
+  // device was passed to you, so you never see (or rewind) the other player's hidden cards and moves.
+  // Against the bot it steps back past the bot's moves to your last one. Solo test mode and a
+  // finished game can undo anything.
+  function undoSteps() {
+    const h = app.history, s = S();
+    if (!h.length) return 0;
+    if (app.solo || (s && s.winner)) return 1;
+    const actorOf = st => app.engine.actor(st);
+    if (app.bot) {
+      for (let i = h.length - 1; i >= 0; i--) if (actorOf(h[i]) === 0) return h.length - i;
+      return 0;
+    }
+    const me = actorOf(s);
+    return actorOf(h[h.length - 1]) === me ? 1 : 0;
+  }
   function undo() {
-    if (!app.history.length) return;
-    app.state = app.history.pop(); app.actions.pop(); clearSel(); app.shownActor = app.engine.actor(app.state);
+    const n = undoSteps();
+    if (!n) { flash('Nothing of yours to undo since the hand-off.'); return; }
+    for (let i = 0; i < n; i++) { app.state = app.history.pop(); app.actions.pop(); }
+    clearSel(); app.confirm = null; app.shownActor = app.engine.actor(app.state);
     save(); render();
   }
   function save() {
@@ -372,10 +403,13 @@
       const last = [...s.log].reverse().find(l => !l.text.startsWith('---'));
       msg = `<b>${esc(s.players[actor].name)}</b> to act. ${last ? esc(last.text) : ''}`;
     }
+    const pv = (!botTurn && !s.winner) ? previewNow() : null;
+    const pvLine = pv ? `<div class="mid-pv" title="What the rest of this turn does if nobody reacts">${ic('skull')}<span><b>End Phase:</b> ${esc(previewText(pv, true))}</span></div>` : '';
     return `<div class="midbar${alarm ? ' alarm' : ''}">
       <span class="turn-no">Turn ${s.turn}</span>
       <div class="phases" aria-label="Phase: ${esc(G.PHASE_NAMES[s.phase])}">${phases}</div>
       <div class="mid-msg" aria-live="polite">${msg}</div>
+      ${pvLine}
       <div class="mid-acts">${acts}</div>
     </div>`;
   }
@@ -507,6 +541,44 @@
     }
     return `<aside class="drawer" role="dialog" aria-label="${esc(title)}"><div class="d-head"><h2>${esc(title)}</h2><button class="btn icon" data-ui="closedrawer" aria-label="Close">${ic('x')}</button></div><div class="d-body">${body}</div></aside>`;
   }
+  // ---------- End Phase preview ----------
+  function previewText(pv, short) {
+    if (!pv) return '';
+    const s = S(), me = s.active;
+    const parts = [];
+    pv.hits.forEach(h => {
+      const who = h.owner === me ? '' : s.players[h.owner].name + "'s ";
+      if (h.dies) parts.push(`${who}${h.name} dies`);
+      else if (h.took > 0) parts.push(`${who}${h.name} −${h.took} (${h.left} left)${h.conds.length ? ', ' + h.conds.join(' and ') : ''}`);
+      else if (h.conds.length) parts.push(`${who}${h.name} ${h.conds.join(' and ')}`);
+    });
+    pv.loot.forEach((d, q) => { if (d) parts.push(`${q === me ? 'you' : s.players[q].name} ${d > 0 ? '+' : '−'}${Math.abs(d)} loot`); });
+    if (pv.wins) parts.push('you win');
+    if (pv.stopped) parts.push('then a choice');
+    if (!parts.length) return short ? 'nothing happens' : 'Nothing happens to you at the end of this turn';
+    return parts.join(', ');
+  }
+  function previewNow() {
+    const s = S();
+    if (!s || s.winner || s.pending || !['precombat', 'combat'].includes(s.phase)) return null;
+    if (app.bot && s.active === 1) return null;
+    if (app._pvFor === s) return app._pv;
+    let pv = null;
+    try { pv = E().previewEnd(s); } catch (e) { pv = null; }
+    app._pvFor = s; app._pv = pv;
+    return pv;
+  }
+  function confirmHTML() {
+    const c = app.confirm;
+    if (!c) return '';
+    const n = c.idle.length;
+    const pv = previewNow();
+    return `<div class="scrim center"><div class="win-box confirm-box" role="dialog" aria-label="End turn?">
+      <h2>End turn?</h2>
+      <p>${n} creature${n === 1 ? '' : 's'} can still attack: ${esc(c.idle.join(', '))}.</p>
+      ${pv ? `<p class="pv-line"><b>End Phase, if nobody reacts:</b> ${esc(previewText(pv))}.</p>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn" data-ui="confirmno">Keep playing</button><button class="btn gold" data-ui="confirmyes">End turn</button></div></div></div>`;
+  }
   function winHTML() {
     const s = S();
     if (!s.winner || app.hideWin) return '';
@@ -562,7 +634,7 @@
     return `<div class="picker"><header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>
-        <button class="btn small" data-ui="undo" ${app.history.length ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+        <button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
       </header>
       <div class="pk-body"><h2>${esc(pd.prompt)}</h2>
         <p class="pk-hint">${botPick ? 'The bot is picking its starting Hero.' : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). The rest of your deck is shuffled and you draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
@@ -605,7 +677,7 @@
       <header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>
-        <button class="btn small" data-ui="undo" ${app.history.length ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+        <button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
         <button class="btn small" data-ui="drawer" data-d="fixes" aria-label="Manual fixes">${ic('wrench')}<span class="lbl">Fixes</span></button>
         <button class="btn small" data-ui="drawer" data-d="log" aria-label="Game log">${ic('scroll')}<span class="lbl">Log</span></button>
       </header>
@@ -623,7 +695,7 @@
       ${canSeeHand(handOwner()) ? handHTML(handOwner()) : ''}
     </div>
     <svg id="arrows" aria-hidden="true"></svg><div class="preview" hidden></div><div class="peek" hidden></div>
-    ${drawerHTML()}${inspectHTML()}${winHTML()}`;
+    ${drawerHTML()}${inspectHTML()}${winHTML()}${confirmHTML()}`;
     postRender();
     scheduleBot();
   }
@@ -794,7 +866,7 @@
     const t = ev.target.closest('[data-act],[data-sel],[data-ui],[data-man]');
     if (!t) return;
     if (t.dataset.ui === 'closeinspect' && ev.target.closest('[data-stop]') && !ev.target.closest('.x-close')) return; // clicks inside the dialog
-    if (t.dataset.act !== undefined) { act(app.actions_now[+t.dataset.act]); return; }
+    if (t.dataset.act !== undefined) { tryAct(app.actions_now[+t.dataset.act]); return; }
     if (t.dataset.man) { const a = JSON.parse(t.dataset.man); a.by = E().actor(S()); act(a); return; }
     if (t.dataset.sel) {
       if (t.closest('.scrim')) { app.inspect = t.dataset.sel; render(); return; } // attached card inside the inspector
@@ -811,6 +883,8 @@
     if (u === 'setup') { app.overlay = 'setup'; render(); }
     if (u === 'resetflags') { app.config = G.defaultConfig(); render(); }
     if (u === 'undo') undo();
+    if (u === 'confirmyes') { const a = app.confirm && app.confirm.action; app.confirm = null; act(a); }
+    if (u === 'confirmno') { app.confirm = null; render(); }
     if (u === 'reveal') { app.shownActor = E().actor(S()); render(); }
     if (u === 'deselect') { clearSel(); render(); }
     if (u === 'inspect') { app.inspect = app.sel; render(); }
@@ -829,6 +903,7 @@
   }
   function onKey(ev) {
     if (ev.key !== 'Escape' || !app.state || app.overlay) return;
+    if (app.confirm) { app.confirm = null; render(); return; }
     if (app.inspect) app.inspect = null; else if (app.drawer) app.drawer = null; else if (app.sel) clearSel(); else return;
     render();
   }

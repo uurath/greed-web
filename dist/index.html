@@ -346,6 +346,13 @@ button.pile:hover { border-color: var(--line); color: var(--ink); }
 .mid-msg b { color: var(--ink); }
 .mid-msg .warn { color: var(--blood-hi); font-weight: 700; }
 .mid-acts { display: flex; gap: 6px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.midbar { flex-wrap: wrap; }
+.mid-pv { order: 4; flex-basis: 100%; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-dim); line-height: 1.3; padding: 2px 2px 0; }
+.mid-pv svg { width: 15px; height: 15px; flex: none; fill: var(--blood-hi); opacity: .85; }
+.mid-pv b { color: var(--blood-hi); font-weight: 700; }
+.confirm-box h2 { margin: 0; font-family: var(--f-title); color: var(--gold, #e6b85c); font-size: 22px; }
+.confirm-box .pv-line { color: var(--ink); font-size: 14px; }
+.confirm-box .pv-line b { color: var(--blood-hi); }
 @media (max-width: 1099px) { .ph:not(.now) { font-size: 0; width: 7px; height: 7px; padding: 0; border-radius: 50%; background: var(--line); } .ph.done { background: var(--ink-faint); } }
 @media (max-width: 700px) {
   .midbar { gap: 6px; padding: 5px 6px; min-height: 48px; flex-wrap: wrap; }
@@ -498,17 +505,17 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 Name,Cost,Type,Subtype,Play As,Class,Tribe,Health,Attack,Armor,Tags,Passive,Free Action,Quick Action,Main Action,Reaction,On Play,On Death,When Attacking,Other Effects,Status,Source,Notes,ID
 Gutsmack,,Hero,,,Warrior,Undead,10,3,5,,"After you stash one of your undead Companions, recover 3 Health to this Hero.",,Pay 1 loot to Rally (3) an undead. That Companion is exhausted at the end of your opponent's turn.,,"When one of your creatures is targeted by a non-spell attack, change the target to an undead creature you control.",,,,,Final,Warrior Handbook,,gutsmack
 Beastman,,Hero,,,Warrior,Beast,10,1,4,,"This Hero gains +2 Attack for each Weapon equipped to it, and has no limit on Weapons.","If this Hero was played this turn, you may Rally (3) a Beast.",,,,,"You may stash one Gear that was equipped to it. If you do, gain 2 loot.",,,Final,Warrior Handbook,Passive reworded in 2.0.,beastman
-Fili Fireforge,,Hero,,,Warrior,Guild: Dwarf,10,3,5,,Gear costs 1 less to play.,,,,Equip a friendly creature as a Free Action.,,,"Gain 1 damage this turn for each Gear equipped to this Hero. If it deals damage this turn, you may stash 1 Gear card from your hand.",,Draft,Warrior Handbook,"Equip target: follow-up D (Gear is Heroes only, creature includes Companions).",fili-fireforge
+Fili Fireforge,,Hero,,,Warrior,Guild: Dwarf,10,3,5,,Gear costs 1 less to play.,,,,Equip a friendly creature as a Free Action.,,,"+1 damage for each Gear equipped to this Hero. If it deals damage, you may stash 1 Gear card from your hand.",,Draft,Warrior Handbook,"Equip target: follow-up D (Gear is Heroes only, creature includes Companions). Simplified draft (Nov 29 2026), When Attacking was: ""Gain 1 damage this turn for each Gear equipped to this Hero. If it deals damage this turn, you may stash 1 Gear card from your hand."" Same effect, shorter.",fili-fireforge
 Rix the Ready,,Hero,,,Warrior,Beast,10,3,5,,,,,,,Equip (2) to this Hero.,Equip (2) another Hero with a Gear card that was attached to this Hero.,,,Final,Warrior Handbook,Tribe set in 2.1.,rix-the-ready
 Bonnie Big Back,,Hero,,,Warrior,Guild: Halfling,10,5,3,,"Each time a card is stashed during your turn, gain 1 Attack until the end of your opponent's turn.",,,Equip (1) to this Hero.,,,,,,Final,Warrior Handbook,Tribe set in 2.1.,bonnie-big-back
-Ashe Nightshade,,Hero,,,Rogue,Undead,10,3,3,,"At the end of Pre-Combat, you may spend 2 loot to play a Companion from your Stash for its cost.",,,,,,"Stash a card from your hand or from Ashe Nightshade. Then, play 2 Undead Companions with the Passive: next time you stash a card, take 2 loot from your opponent, then exhaust this card.",,Action (Quick or Main TBD): Stash a card from your hand. Both players lose 2 loot.,Draft,Core rules,Action type open. On Death confirmed in 2.1. Health raised to 10 in 2.3.,ashe-nightshade
-Werebat,,Hero,,,Rogue,Beast,6,1,2,,"Cannot damage another Hero. Instead, take 1 loot from your opponent for each point of damage it would deal. Reactions cannot target this Hero when it attacks a Hero with 1 or fewer Items equipped.",,,,"When targeted by one or more attacks, you may redirect one of them to a Companion you control.",,,,,Final,Core rules,Attack 5 to 1 in 2.0.,werebat
-Zed the Ripper,,Hero,,,Rogue,Guild: Human,10,5,5,,,,,,"Lose 2 Health to evade one attack, spell or effect aimed at this Hero this turn.","Gain 1 loot, then 1 more loot for each other Human Rogue you have, then all of your Human Rogues other than Zed the Ripper take 1 damage.",,,"Action (Quick or Main TBD): Play a Trap from your hand or Stash, spring it immediately, paying its cost, then take 1 damage. This Trap doesn't count as your 1 Trap for the turn.",Draft,Core rules,Action type open (R11). On Play confirmed in 2.3. Reaction confirmed in 2.1. Trap cost settled in 2.2 (R29). Health 6 to 10 in 2.3.,zed-the-ripper
+Ashe Nightshade,,Hero,,,Rogue,Undead,10,3,3,,"At the end of Pre-Combat, you may spend 2 loot to play a Companion from your Stash for its cost.",,,,,,Stash up to 2 cards from your hand. Take 2 loot from your opponent for each one.,,Action (Quick or Main TBD): Stash a card from your hand. Both players lose 2 loot.,Draft,Core rules,"Action type open. On Death confirmed in 2.1. Health raised to 10 in 2.3. Simplified draft (Nov 29 2026), On Death was: ""Stash a card from your hand or from Ashe Nightshade. Then, play 2 Undead Companions with the Passive: next time you stash a card, take 2 loot from your opponent, then exhaust this card."" Changed: no more temporary Undead Companions with their own Passive. Same top value (4 loot).",ashe-nightshade
+Werebat,,Hero,,,Rogue,Beast,6,1,2,,"Cannot damage another Hero. Instead, take 1 loot from your opponent for each point of damage it would deal. Counterattacks can't target this Hero.",,,,"When targeted by one or more attacks, you may redirect one of them to a Companion you control.",,,,,Final,Core rules,"Attack 5 to 1 in 2.0. Simplified draft (Nov 29 2026), Passive was: ""Cannot damage another Hero. Instead, take 1 loot from your opponent for each point of damage it would deal. Reactions cannot target this Hero when it attacks a Hero with 1 or fewer Items equipped."" Changed: no longer depends on how many Items the target has.",werebat
+Zed the Ripper,,Hero,,,Rogue,Guild: Human,10,5,5,,,,,,"Lose 2 Health to evade one attack, spell or effect aimed at this Hero this turn.","Gain 1 loot, plus 1 for each other Human Rogue you control. Each of those Rogues takes 1 damage.",,,"Action (Quick or Main TBD): Play a Trap from your hand or Stash, spring it immediately, paying its cost, then take 1 damage. This Trap doesn't count as your 1 Trap for the turn.",Draft,Core rules,"Action type open (R11). On Play confirmed in 2.3. Reaction confirmed in 2.1. Trap cost settled in 2.2 (R29). Health 6 to 10 in 2.3. Simplified draft (Nov 29 2026), On Play was: ""Gain 1 loot, then 1 more loot for each other Human Rogue you have, then all of your Human Rogues other than Zed the Ripper take 1 damage."" Same effect, shorter.",zed-the-ripper
 Worm the Avarice,,Hero,,,Rogue,Beast: Worm,10,3,5,Worm,You may play this card like it's a Trap card. You cannot play it from face-down if you have 4 Heroes in your Party Zone.,,,,,1 Hero has -5 Armor until the end of your turn.,"Become a 2/3 Worm Companion with 5 Health, with the tags: Beast, Worm.",,Attack Action (check): Deal 1 damage to all enemy Heroes. Deals +2 damage if you hit Armor.,Draft,"Mitch, Discord Nov 28 2026",New in 2.3. Questions in R35. Played face down like a Trap counts as your 1 Trap (R35 check).,worm-the-avarice
 Old Tombtongue,,Hero,,,Priest,Undead,10,1,1,,"On your opponent's turn, all your undead gain the Reaction: deal 1 magic damage to a Hero you choose.",,,,,,,,"Action (Quick or Main TBD): Play 2 undead Companions from your Stash for half their combined cost, rounded up.",Draft,Core rules,Action type open. Health raised to 10 in 2.3.,old-tombtongue
 Lizardman,,Hero,,,Priest,Beast,10,4,4,,Potions and Scrolls cost 1 less for each other Beast you control.,,,,Spend up to 3 loot. One Beast gains Health equal to the amount spent.,,,,Action (Quick or Main TBD): Play a Potion or Scroll from your Stash.,Draft,Core rules,Action type open. Health raised to 10 in 2.3.,lizardman
 Luva Lightfist,,Hero,,,Priest,Guild: Dwarf,10,0,4,,Start of turn: all your other Dwarves gain 1 Attack and 1 Armor until the start of your next turn.,,,,Remove all negative effects from a Dwarf Hero or Companion.,,,,"Action (Quick or Main TBD): Spell Attack, Hold Person (3 loot): the target Hero cannot use Reactions until the end of your turn.",Draft,Core rules,Action type open. Health raised to 10 in 2.3.,luva-lightfist
-Banshee of Lady Rose,,Hero,,,Wizard,Undead,10,3,3,,Attack actions cannot target this Hero. Its Armor also works against magic attacks.,,,,,,Stash all Companions bonded to this Hero.,,"Action (Quick or Main TBD): Stash the top 2 cards of your deck, then play a Spell from your hand or Stash. Then Charm any Hero of your choice until the start of your next turn.",Draft,Core rules,Action type open (R11). Bond keyword added in 2.1. Charm fixed by Mitch in 2.3. Health 4 to 10 in 2.3.,banshee-of-lady-rose
+Banshee of Lady Rose,,Hero,,,Wizard,Undead,10,3,3,,Attack actions cannot target this Hero. Its Armor also works against magic attacks.,,,,,,Stash all Companions bonded to this Hero.,,"Action (Quick or Main TBD): Stash the top 2 cards of your deck. Then play a Spell from your hand or Stash, and Charm any Hero until the start of your next turn.",Draft,Core rules,"Action type open (R11). Bond keyword added in 2.1. Charm fixed by Mitch in 2.3. Health 4 to 10 in 2.3. Simplified draft (Nov 29 2026), Other Effects was: ""Action (Quick or Main TBD): Stash the top 2 cards of your deck, then play a Spell from your hand or Stash. Then Charm any Hero of your choice until the start of your next turn."" Same effect, shorter.",banshee-of-lady-rose
 Phoenix,,Hero,,,Wizard,Beast,10,3,3,,Your fire Spells deal 1 more damage.,,,,,,You may play this card for free.,,"Action (Quick or Main TBD): Spell Attack, In Flames: exhaust a Companion and deal damage equal to its play cost.",Draft,Core rules,Action type open. Health raised to 10 in 2.3.,phoenix
 Morwen,,Hero,,,Wizard,Guild: Elf,10,3,2,,"Spells cost 1 less for every other Elf you control. If a monster is defeated on your opponent's turn, draw 1 card, then exhaust 1.",,,,,,,,Action (Quick or Main TBD): Spell: spend 2 loot and exhaust 2 Spells from your hand. Take another Dungeon Update phase. You do not lose loot if you Flee.,Draft,Core rules,Action type open. Health raised to 10 in 2.3.,morwen
 Gladiator,4,Heroic Class,,Free Action,Warrior,,15,4,4,,,,,,,"Put 1 Warrior Gear from your hand and 1 from your Stash on any of your Warrior Heroes, free, as this Hero's Quick Action.",,You may play a Gear card from your hand or Stash for its cost and equip it to this card.,,Final,Warrior Handbook,,gladiator
@@ -525,8 +532,8 @@ Stalker,3,Subclass,,Free Action,Warrior,,,,,,,After the Reaction Phase: Equip (1
 Beast Master,3,Subclass,,Free Action,Warrior,,,,,,,,,,,,,Play a Beast costing 1 or less from your Stash for free. It attacks this Hero's target.,,Final,Warrior Handbook,,beast-master
 Battle Axe,2,Item,Gear,Quick Action,Warrior,,,2,,Weapon,,,,,,,,,Stash Action: Equip (1) as a Quick Action.,Final,Warrior Handbook,,battle-axe
 Full-plate,3,Item,Gear,Quick Action,Warrior,,,,3,Armor,,,,,,,,,Stash Action: Equip (1) as a Quick Action.,Final,Warrior Handbook,,full-plate
-Tower Shield,2,Item,Gear,Quick Action,Warrior,,,,1,Shield,,,,,"When one of your creatures is targeted by a non-spell attack, change the target to this Hero and reduce total damage it takes this turn by 2.",,,,,Final,Warrior Handbook,,tower-shield
-Buckler,0,Item,Gear,Quick Action,Neutral,,,,,Armor,,,,,"When one of your creatures is targeted by a non-spell attack, change the target to this Hero.",,,,,Final,Neutral Cards,Shield tag not decided yet.,buckler
+Tower Shield,2,Item,Gear,Quick Action,Warrior,,,,1,Shield,,,,,Guard. This Hero takes 2 less damage this turn.,,,,,Final,Warrior Handbook,"Simplified draft (Nov 29 2026), Reaction was: ""When one of your creatures is targeted by a non-spell attack, change the target to this Hero and reduce total damage it takes this turn by 2."" Same effect, now uses the Guard keyword.",tower-shield
+Buckler,0,Item,Gear,Quick Action,Neutral,,,,,Armor,,,,,"Guard: when one of your other creatures is targeted by a non-spell attack, change the target to this Hero.",,,,,Final,Neutral Cards,"Shield tag not decided yet. Simplified draft (Nov 29 2026), Reaction was: ""When one of your creatures is targeted by a non-spell attack, change the target to this Hero."" Same effect, now a keyword.",buckler
 Hide,0,Item,Gear,Quick Action,Neutral,,,,,Armor,,,,,Reduce the damage of an attack against this Hero by 2.,,,,,Final,Neutral Cards,,hide
 Helmet,1,Item,Gear,Quick Action,Neutral,,,,1,Armor,,,,,,,,,,Final,Neutral Cards,,helmet
 Ring Armor,2,Item,Gear,Quick Action,Neutral,,,,2,Armor,,,,,,,,,,Final,Neutral Cards,,ring-armor
@@ -536,8 +543,8 @@ Crossbow,2,Item,Gear,Quick Action,Neutral,,,1,,Weapon,Ranged.,,,,,,,,,Final,Neut
 Knife,2,Item,Gear,Free Action,Neutral,,,1,,Weapon,,,,,,,,,Stash Action: Equip (2).,Final,Neutral Cards,,knife
 Sickle,1,Item,Gear,Quick Action,Neutral,,,1,,Weapon,,,,,,,,,,Final,Neutral Cards,,sickle
 One-Handed Sword,2,Item,Gear,Quick Action,Neutral,,,2,,Weapon,,,,,,,,,,Final,Neutral Cards,,one-handed-sword
-Whip,0,Item,Gear,Free Action,Neutral,,,,,Weapon,+1 damage when using a Reaction.,,,,,,,,,Final,Neutral Cards,,whip
-Spear,2,Item,Gear,Quick Action,Neutral,,,1,,Weapon,+2 more damage when using a Reaction.,,,,,,,,,Final,Neutral Cards,,spear
+Whip,0,Item,Gear,Free Action,Neutral,,,,,Weapon,Counterattacks deal +1 damage.,,,,,,,,,Final,Neutral Cards,"Simplified draft (Nov 29 2026), Passive was: ""+1 damage when using a Reaction."" Same effect (Counterattack is the only Reaction that deals damage).",whip
+Spear,2,Item,Gear,Quick Action,Neutral,,,1,,Weapon,Counterattacks deal +2 more damage.,,,,,,,,,Final,Neutral Cards,"Simplified draft (Nov 29 2026), Passive was: ""+2 more damage when using a Reaction."" Same effect.",spear
 Flint and Steel,1,Item,Tool,Free Action,Neutral,,,,,,,"Exhaust an Item from your Stash, draw a card, then stash 1 card from your hand.",,,,,,,,Final,Neutral Cards,,flint-and-steel
 Sewing Needle,3,Item,Tool,Free Action,Neutral,,,,,,,"Exhaust 2 Companions from your Party Zone and/or Stash, then put an exhausted Companion into your Party Zone for free.",,,,,,,,Final,Neutral Cards,,sewing-needle
 Smithing Hammer,2,Item,Tool,Reaction,Neutral,,,,,,,,,,Restore all Armor on a chosen Hero before combat damage.,,,,,Final,Neutral Cards,,smithing-hammer
@@ -565,17 +572,17 @@ Haunted Boulder,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,hau
 Zombie Cat,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,zombie-cat
 Hollow Sisters,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,hollow-sisters
 Tiny Abomination,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,tiny-abomination
-Zombie,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,zombie
-Lynx Medic,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,lynx-medic
+Zombie,1,Companion,,,,Undead,3,1,0,,,,,,,,,,,Placeholder,Claude placeholder (Nov 29 2026),"Placeholder for Mitch to rewrite. Plain Undead body so Gutsmack, Ashe, Old Tombtongue and Undead Hunter have something to work with. 1 loot = 1 Attack (Health isn't priced in the guide). Undead: can be played from your Stash with a Priest or Wizard.",zombie
+Lynx Medic,2,Companion,,,,Beast,3,1,0,,,,,,,Heal 3 damage from one of your Heroes.,,,,Placeholder,Claude placeholder (Nov 29 2026),"Placeholder for Mitch to rewrite. Beast for Beastman's Rally, Cavalier and Beast Master. 1 Attack = 1 loot, the heal is the second loot.",lynx-medic
 Chameleon,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,chameleon
 The Mole Twins,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,the-mole-twins
-Giant Spider,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,giant-spider
+Giant Spider,3,Companion,,,,Beast,5,2,1,,,,,,,,,,,Placeholder,Claude placeholder (Nov 29 2026),Placeholder for Mitch to rewrite. Bigger Beast body for Cavalier (it gains the Beast's Attack and Armor). 2 Attack + 1 Armor = 3 loot.,giant-spider
 Drill Worm,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,drill-worm
 Toad Knight,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,toad-knight
 Jester,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,jester
 Light Bearer,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,light-bearer
 Thumper,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,thumper
-Footmen,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,footmen
+Footmen,2,Companion,,,,Guild: Human,4,1,1,,,,,,,,,,,Placeholder,Claude placeholder (Nov 29 2026),"Placeholder for Mitch to rewrite. Guild: Human, so it counts for Guild loot and Zed. 1 Attack + 1 Armor = 2 loot.",footmen
 Squire,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,squire
 Brewmaster,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,brewmaster
 Stone Troll Witch,,Companion,,,,Neutral,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,stone-troll-witch
@@ -598,22 +605,23 @@ Ring,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,ring
 Fancy Bowtie,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fancy-bowtie
 Shadow Step,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,shadow-step
 Dismantle,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,dismantle
-Poison Strikes,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,poison-strikes
+Poison Strikes,1,Spell,,Quick Action,Rogue,,,,,,,,Poison an enemy Hero or Companion until the end of their next turn.,,,,,,,Placeholder,Claude placeholder (Nov 29 2026),Placeholder for Mitch to rewrite. Cast by a Rogue. Poisoned: 1 magic damage every time it takes an action.,poison-strikes
 Fan of Knives,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fan-of-knives
 Smash,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,smash
 Spell Deflect,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,spell-deflect
 Thorn Armor,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,thorn-armor
 Troll's Blood,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,troll-s-blood
-Heal,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,heal
+Heal,2,Spell,,Quick Action,Priest,,,,,,,,Remove 4 damage from one of your Heroes.,,,,,,,Placeholder,Claude placeholder (Nov 29 2026),Placeholder for Mitch to rewrite. Cast by a Priest.,heal
 Resurrection,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,resurrection
 Bless,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,bless
 Soul Bond,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,soul-bond
 Cone of Cold,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,cone-of-cold
-Fireball,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fireball
+Fireball,3,Spell,,Quick Action,Wizard,,,,,Fire,,,Deal 3 magic damage to a creature.,,,,,,,Placeholder,Claude placeholder (Nov 29 2026),"Placeholder for Mitch to rewrite. Cast by a Wizard (or a Runecaster). Fire tag, so Phoenix adds 1. 3 damage = 3 loot.",fireball
 Shocking Grasp,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,shocking-grasp
 Haste,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,haste
 Disengage,,Spell,,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,disengage
 Rest,,Spell,,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,rest
+Rusty Bear Trap,2,Trap,,,Neutral,,,,,,,,,,,Deal 3 damage to one attacking creature.,,,,Placeholder,Claude placeholder (Nov 29 2026),"Placeholder for Mitch to rewrite. New name, Mitch has no Traps yet. Set face down for free, pay 2 when you spring it in your opponent's Reaction Phase. The damage lands with combat damage.",rusty-bear-trap
 </script>
 <script type="text/csv" id="csv-encounters">
 Name,Chapter,Slot,New Encounter,Monsters,Monster Count,End Phase,Reward,Status,Notes,ID
@@ -777,7 +785,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
 
 </script>
 <script>
-// Greed rules config. Numbers from the rules doc (2.2), the 2.2 rulings as
+// Greed rules config. Numbers from the rules doc (2.3), the 2.2 rulings as
 // switches, and sim-test knobs. Defaults always match the doc. Flip one from the
 // Rules flags screen to test the other answer.
 (function (G) {
@@ -785,7 +793,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
 
   // [key, default, label, group, note]
   const FLAGS = [
-    // Settled numbers (doc 2.1)
+    // Settled numbers (doc 2.3)
     ['startingLoot', 20, 'Starting loot', 'Rules 2.3', 'Setting up'],
     ['winLoot', 50, 'Win at end of turn with this much loot', 'Rules 2.3', 'How to win'],
     ['startingHeroes', 1, 'Starting Heroes picked from your deck at setup (4 = the 2.3 setup)', 'Proposed 2.4', 'Jacob and Mitch, Nov 28 2026: start with 1 Hero, build up to 4 by playing them from hand. The doc still says 4 basic creatures'],
@@ -810,7 +818,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     ['R31_meleeIsMain', true, 'Melee is a Main Action, off = Quick (R31)', 'Rulings (2.2 and 2.3)', 'Settled 2.2: "Main Action, Melee"'],
     ['R31_companionsAttack', true, 'Companions can attack (R31)', 'Rulings (2.2 and 2.3)', 'Settled 2.2: 1 Main Action each, using their Attack'],
     ['R31_entryBlocksMainOnly', true, 'New Heroes only lose their Main Action on entry, off = all actions (R31)', 'Rulings (2.2 and 2.3)', 'Settled 2.2. Heroic Class and Subclass are not new Heroes'],
-    ['R31_startersActTurn1', true, 'Starting Heroes can act on turn 1 (R34, open)', 'Rulings (2.2 and 2.3)', 'They come into play during setup, not on turn 1'],
+    ['R31_startersActTurn1', true, 'Starting Heroes can act on turn 1 (R34, open; the switch keeps its old R31 name for replays)', 'Rulings (2.2 and 2.3)', 'They come into play during setup, not on turn 1'],
     ['R32_revertCarriesDamage', true, 'Heroic Class revert: damage carries over, set to 1 Health if lethal (R32)', 'Rulings (2.2 and 2.3)', 'Settled 2.2: 15 Health with 14 damage reverts to 10 Health with 9 damage'],
     // Sim tests Mitch asked for (Nov 28 2026). Not rules: defaults match the doc.
     ['monsterLootPer5Health', 0, 'Sim test: monster Reward = this much loot per 5 Health (0 = use the card)', 'Sim tests (not rules)', '2.3 made 2 per 5 Health the card Rewards, so leave at 0. Bonus loot text is unchanged'],
@@ -1408,6 +1416,13 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       if (!k || !m.reward) return m.reward;
       return Math.max(1, Math.round(m.health * k / 5));
     }
+    function canCast(s, h, d) {
+      const need = d.cls;
+      if (!need || need === 'Neutral') return true;
+      if (heroClass(s, h) === need) return true;
+      const o = s.objs[h];
+      return need === 'Wizard' && !!o.subclass && def(s, o.subclass).id === 'runecaster';
+    }
     function canAttack(s, uid) {
       const o = s.objs[uid];
       if (!alive(s, uid)) return false;
@@ -1466,7 +1481,10 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
               .forEach(h => A.push({ type: 'play', uid: u, target: h, source: u, label: `Use with ${nameOf(s, h)}` + cl }));
             else if (heroes(s, p).some(h => alive(s, h))) A.push({ type: 'play', uid: u, source: u, label: 'Use' + cl });
           } else if (d.type === 'Spell') {
-            A.push({ type: 'play', uid: u, source: u, label: 'Cast' + cl });
+            if (d.playAs === 'Reaction') return;
+            // Spells are cast by Heroes. A class Spell needs a Hero of that class (Runecaster counts as a Wizard).
+            const casters = heroes(s, p).filter(h => alive(s, h) && canCast(s, h, d) && (d.playAs !== 'Quick Action' || canQuick(s, h)));
+            casters.forEach(h => A.push({ type: 'play', uid: u, target: h, source: u, label: `Cast with ${nameOf(s, h)}` + cl }));
           } else if (d.type === 'Trap') {
             const cap = cfg.R29_trapsAtOnce;
             if (s.flags.trapsPlaced < 1 && (!cap || P.traps.length < cap)) A.push({ type: 'play', uid: u, source: u, label: 'Set face down (free, pay when sprung)' });
@@ -1524,6 +1542,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
           if (def(s, u).type === 'Hero' && heroes(s, q).length >= cfg.maxHeroes) return; // can't spring with 4 Heroes
           if (c <= Q.loot) A.push({ type: 'spring', uid: u, source: u, label: `Spring Trap (${c} loot)` });
         });
+        if (H().reactionActions) H().reactionActions(s, api, q).forEach(x => A.push(x));
         A.push({ type: 'doneReacting', label: 'Done reacting' });
         return A;
       }
@@ -1628,8 +1647,17 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
             if (d.effects['On Play']) runOnPlay(s, a.uid);
             return;
           }
-          log(s, `${pname(s, q)} springs ${d.name}. ${d.effects['On Play'] || ''} (resolve by hand)`, q);
+          const th = H().cards[d.id];
           exhaustCard(s, a.uid, 'Trap sprung');
+          if (th && th.onSpring) { log(s, `${pname(s, q)} springs ${d.name}.`, q); th.onSpring(s, api, q, a.uid); }
+          else log(s, `${pname(s, q)} springs ${d.name}. ${d.effects['On Play'] || ''} (resolve by hand)`, q);
+          return;
+        }
+        case 'cardReaction': {
+          const q = opp(p);
+          s.objs[a.uid].used.reaction = true;
+          H().doReaction(s, api, a, q);
+          tookAction(s, a.uid, 'reaction');
           return;
         }
         case 'doneReacting': {
@@ -1697,8 +1725,9 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         return;
       }
       // Items (non-Gear) and Spells
-      if (target) { s.objs[target].used.quick = true; tookAction(s, target, 'quick'); }
-      log(s, `${P.name} uses ${d.name}${target ? ' with ' + nameOf(s, target) : ''}.`, p);
+      if (target && d.playAs === 'Quick Action') { s.objs[target].used.quick = true; tookAction(s, target, 'quick'); }
+      else if (target) tookAction(s, target, 'free');
+      log(s, `${P.name} ${d.type === 'Spell' ? 'casts' : 'uses'} ${d.name}${target ? ' with ' + nameOf(s, target) : ''}.`, p);
       removeFromZones(s, uid);
       s.players[p][cfg.gap_usedItemsExhaust ? 'exhausted' : 'stash'].push(uid);
       const h = H().cards[d.id];
@@ -1720,17 +1749,23 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       const p = s.active, q = opp(p);
       // all damage is dealt at once: compute every hit first, then apply
       const hits = [];
-      s.attacks.forEach(a => hits.push({ src: a.uid, target: a.target, dmg: attackDamage(s, a, false), side: p }));
+      s.attacks.forEach(a => hits.push({ src: a.uid, target: a.target, dmg: Math.max(0, attackDamage(s, a, false) - (a.reduce || 0)), side: p }));
       s.counters.forEach(c => hits.push({ src: c.uid, target: c.target, dmg: attackDamage(s, c, true), side: q }));
+      (s.trapHits || []).forEach(t => hits.push(Object.assign({ trap: true }, t)));
       if (hits.length) log(s, 'Combat damage resolves.');
       hits.forEach(h => {
-        if (!s.objs[h.src]) return;
+        if (!h.trap && !s.objs[h.src]) return;
         if (h.target === 'stash') { loseLoot(s, opp(h.side), cfg.stashHitLoss, `${nameOf(s, h.src)} hits the Stash`); return; }
         if (!s.objs[h.target]) return;
-        if (H().beforeHit && H().beforeHit(s, api, h)) return; // handler replaced the hit
-        damage(s, h.target, h.dmg, 'combat', h.side, nameOf(s, h.src));
+        if (!h.trap && H().beforeHit && H().beforeHit(s, api, h)) return; // handler replaced the hit
+        const t = s.objs[h.target];
+        if (t.dmgPool && t.dmgPool.turn === s.turn && t.dmgPool.n > 0 && h.dmg > 0) { // Tower Shield: 2 less total this turn
+          const r = Math.min(t.dmgPool.n, h.dmg); t.dmgPool.n -= r; h.dmg -= r;
+          log(s, `${nameOf(s, h.target)} takes ${r} less (${t.dmgPool.why}).`, t.owner);
+        }
+        damage(s, h.target, h.dmg, 'combat', h.side, h.trap ? h.name : nameOf(s, h.src));
       });
-      s.attacks = []; s.counters = [];
+      s.attacks = []; s.counters = []; s.trapHits = [];
     }
 
     // ---------- manual sandbox tools (playtest only) ----------
@@ -1765,12 +1800,49 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       if (a.op === 'killMonster') { const o = s.objs[a.uid]; if (o) damage(s, a.uid, 999, 'lose', a.player, '[manual]'); }
     }
 
+    // ---------- End Phase preview ----------
+    // Runs the rest of the turn on a copy, as if nobody reacts, and reports what changes.
+    // Same seed, so with no Reactions the real End Phase plays out exactly like this.
+    function previewEnd(state) {
+      if (!state || state.winner || state.pending || !['precombat', 'combat'].includes(state.phase)) return null;
+      const s = clone(state); s.log = [];
+      const p = s.active;
+      enterCombat(s);
+      const snap = {}, conds0 = {};
+      [0, 1].forEach(q => partyCreatures(s, q).forEach(u => { snap[u] = health(s, u); conds0[u] = (s.objs[u].conds || []).map(c => JSON.stringify(c)); }));
+      const loot0 = s.players.map(P => P.loot);
+      resolveCombat(s);
+      const afterCombat = {};
+      Object.keys(snap).forEach(u => { afterCombat[u] = s.objs[u] ? health(s, u) : 0; });
+      s.phase = 'end'; s.step = 0;
+      let stopped = null;
+      for (const step of ['encOwn', 'encOpp', 'rewards', 'deaths', 'guild']) {
+        try { endStep(s, step); } catch (e) { stopped = 'error'; break; }
+        if (s.pending) { stopped = s.pending.prompt; break; }
+        if (s.winner) break;
+      }
+      const hits = [];
+      Object.keys(snap).forEach(u => {
+        const o = state.objs[u];
+        const inParty = s.objs[u] && s.players[o.owner].party.includes(u);
+        const hpNow = inParty ? health(s, u) : 0;
+        const encTook = afterCombat[u] - hpNow; // damage after combat (Encounters and other End Phase effects)
+        const combatTook = snap[u] - afterCombat[u];
+        const newConds = inParty ? (s.objs[u].conds || []).filter(c => !conds0[u].includes(JSON.stringify(c))).map(c => c.name) : []; // new or renewed
+        if (!inParty || encTook > 0 || hpNow <= 0 || newConds.length) hits.push({ uid: u, owner: o.owner, name: nameOf(state, u),
+          took: encTook, combat: combatTook, left: Math.max(0, hpNow), dies: !inParty || hpNow <= 0, conds: newConds });
+      });
+      const loot = s.players.map((P, q) => P.loot - loot0[q]);
+      const wins = s.players[p].loot >= cfg.winLoot;
+      return { hits, loot, lootNow: s.players.map(P => P.loot), wins, stopped, lines: s.log.map(l => l.text) };
+    }
+
     const api = { db, cfg, rand, randInt, pick, shuffle, log, obj, def, nameOf, pname, newObj, creatureInit, gainLoot, loseLoot,
       stealLoot, moveTo, removeFromZones, draw, stashCard, exhaustCard, isHero, partyCreatures, heroes, heroClass, hasCond, addCond,
       untilEndOfThisTurn, untilStartOfNext, untilEndOfNext, stats, health, armorNow, alive, damage, heal, monstersOf,
       aliveMonsters, encDef, flipEncounter, ask, opp, zoneOf, cost, actor };
 
-    return { cfg, db, newGame, legalActions, apply, actor, api, stats: (s, u) => stats(s, u),
+    return { cfg, db, newGame, legalActions, apply, actor, api, previewEnd, stats: (s, u) => stats(s, u),
       health: (s, u) => health(s, u), armorNow: (s, u) => armorNow(s, u), alive: (s, u) => alive(s, u),
       def: (s, u) => def(s, u), nameOf: (s, u) => nameOf(s, u), zoneOf: (s, u) => zoneOf(s, u),
       canFlee: (s, p) => canFlee(s, p), aliveMonsters: (s, p) => aliveMonsters(s, p), encDef: (s, p) => encDef(s, p) };
@@ -2113,6 +2185,118 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     a.log(s, `${d.name} is equipped to ${a.nameOf(s, ctx.host)}.`, p);
   };
 
+  // ---------- Placeholder cards (Nov 29 2026, for Mitch to rewrite) ----------
+  // Simple on purpose so they can be automated. Each one turns on Hero lines that
+  // had nothing to work with (Companions, Spells and Traps).
+  H.choices.healN = (s, a, ctx, id) => { if (id !== 'skip') a.heal(s, id, ctx.n); };
+  const hurtHeroes = (s, a, p) => liveHeroes(s, a, p).filter(u => s.objs[u].damage > 0);
+  H.cards['lynx-medic'] = {
+    onPlay(s, a, p) {
+      const l = hurtHeroes(s, a, p);
+      if (!a.ask(s, p, 'Lynx Medic: heal 3 damage from one of your Heroes.', cardOpts(s, a, l), 'healN', { n: 3 }))
+        a.log(s, 'Lynx Medic: none of your Heroes are hurt.', p);
+    },
+  };
+  H.cards['heal'] = {
+    onUse(s, a, p) {
+      const l = hurtHeroes(s, a, p);
+      if (!a.ask(s, p, 'Heal: remove 4 damage from one of your Heroes.', cardOpts(s, a, l), 'healN', { n: 4 }))
+        a.log(s, 'Heal: none of your Heroes are hurt.', p);
+    },
+  };
+  function spellTargets(s, a, sides) {
+    const out = [];
+    sides.forEach(q => {
+      a.partyCreatures(s, q).filter(u => a.alive(s, u) && !(H.untargetable && H.untargetable(s, a, u))).forEach(u => out.push(u));
+      a.aliveMonsters(s, q).forEach(m => out.push(m));
+    });
+    return out;
+  }
+  H.choices.spellDamage = (s, a, ctx, id, p) => {
+    const t = s.objs[id];
+    if (t.kind === 'monster' && t.owner !== p) s.flags.attackedOpp = true; // counts as attacking their monsters
+    a.damage(s, id, ctx.n, 'magic', p, ctx.why);
+  };
+  H.cards['fireball'] = {
+    onUse(s, a, p) {
+      const d = a.db.cards['fireball'];
+      const phoenix = (d.tags || []).includes('Fire') && liveHeroes(s, a, p).some(u => a.def(s, u).id === 'phoenix');
+      const n = 3 + (phoenix ? 1 : 0);
+      a.ask(s, p, `Fireball: deal ${n} magic damage to a creature${phoenix ? ' (+1 from Phoenix)' : ''}.`,
+        cardOpts(s, a, spellTargets(s, a, [a.opp(p), p])), 'spellDamage', { n, why: 'Fireball' });
+    },
+  };
+  H.choices.poisonIt = (s, a, ctx, id) => a.addCond(s, id, 'Poisoned', ctx.until);
+  H.cards['poison-strikes'] = {
+    onUse(s, a, p) {
+      const q = a.opp(p);
+      const l = a.partyCreatures(s, q).filter(u => a.alive(s, u) && !(H.untargetable && H.untargetable(s, a, u)));
+      if (!a.ask(s, p, 'Poison Strikes: Poison an enemy Hero or Companion until the end of their next turn.', cardOpts(s, a, l), 'poisonIt', { until: a.untilEndOfNext(s, q) }))
+        a.log(s, 'Poison Strikes: no enemy to Poison.', p);
+    },
+  };
+  H.choices.trapHit = (s, a, ctx, id) => {
+    s.trapHits = (s.trapHits || []).concat([{ target: id, dmg: ctx.n, side: ctx.side, name: ctx.name, src: null }]);
+    a.log(s, `${ctx.name} catches ${a.nameOf(s, id)}: ${ctx.n} damage when combat damage lands.`, ctx.side);
+  };
+  H.cards['rusty-bear-trap'] = {
+    onSpring(s, a, q) {
+      const l = [...new Set(s.attacks.map(x => x.uid))].filter(u => s.objs[u] && a.alive(s, u));
+      if (!a.ask(s, q, 'Rusty Bear Trap: pick an attacking creature to take 3 damage.', cardOpts(s, a, l), 'trapHit', { n: 3, side: q, name: 'Rusty Bear Trap' }))
+        a.log(s, 'Rusty Bear Trap snaps shut on nothing.', q);
+    },
+  };
+
+  // ---------- Reactions on cards: Guard, Hide, Gutsmack, Werebat ----------
+  // Guard (Buckler, Tower Shield): "When one of your creatures is targeted by a non-spell attack,
+  // change the target to this Hero." Melee attacks are the only non-spell attacks so far.
+  const GUARD = { 'buckler': 'Buckler', 'tower-shield': 'Tower Shield' };
+  H.reactionActions = (s, a, q) => {
+    const A = [];
+    const nm = u => a.nameOf(s, u);
+    const untgt = u => !!(H.untargetable && H.untargetable(s, a, u));
+    const live = s.attacks.filter(x => x.target !== 'stash' && s.objs[x.target] && s.objs[x.uid] && s.objs[x.target].owner === q);
+    const mine = a.partyCreatures(s, q).filter(u => a.alive(s, u));
+    mine.filter(r => !s.objs[r].used.reaction && !a.hasCond(s.objs[r], 'Feared')).forEach(r => {
+      const d = a.def(s, r);
+      const gids = a.hasCond(s.objs[r], 'Disarmed') ? [] : (s.objs[r].gear || []).map(g => a.def(s, g).id);
+      Object.keys(GUARD).filter(g => gids.includes(g)).forEach(g => {
+        if (untgt(r)) return;
+        live.filter(x => x.target !== r).forEach(x => A.push({ type: 'cardReaction', mode: g, uid: r, source: r, target: x.uid, id: r,
+          label: `Guard (${GUARD[g]}): ${nm(r)} takes ${nm(x.uid)}'s hit on ${nm(x.target)}` }));
+      });
+      if (gids.includes('hide')) live.filter(x => x.target === r && !x.hid).forEach(x => A.push({ type: 'cardReaction', mode: 'hide', uid: r, source: r, target: x.uid, id: r,
+        label: `Hide: ${nm(x.uid)}'s hit on ${nm(r)} deals 2 less` }));
+      if (d.id === 'gutsmack') {
+        const undead = mine.filter(u => isUndead(s, a, u) && !untgt(u));
+        live.forEach(x => undead.filter(u => u !== x.target).forEach(u => A.push({ type: 'cardReaction', mode: 'gutsmack', uid: r, source: r, target: x.uid, id: u,
+          label: `Gutsmack: ${nm(x.uid)} hits ${nm(u)} instead of ${nm(x.target)}` })));
+      }
+      if (d.id === 'werebat') {
+        const comps = mine.filter(u => a.def(s, u).type === 'Companion');
+        live.filter(x => x.target === r).forEach(x => comps.forEach(c => A.push({ type: 'cardReaction', mode: 'werebat', uid: r, source: r, target: x.uid, id: c,
+          label: `Werebat: send ${nm(x.uid)}'s hit to ${nm(c)}` })));
+      }
+    });
+    return A;
+  };
+  H.doReaction = (s, a, act, q) => {
+    const x = act.mode === 'hide' ? s.attacks.find(y => y.uid === act.target && y.target === act.uid) : s.attacks.find(y => y.uid === act.target);
+    if (!x) return;
+    if (act.mode === 'hide') {
+      x.reduce = (x.reduce || 0) + 2; x.hid = true;
+      a.log(s, `${a.nameOf(s, act.uid)} uses Hide: ${a.nameOf(s, x.uid)}'s hit deals 2 less.`, q);
+      return;
+    }
+    const was = x.target;
+    x.target = act.id;
+    const why = act.mode === 'gutsmack' ? 'Gutsmack' : act.mode === 'werebat' ? 'Werebat' : `Guard, ${GUARD[act.mode]}`;
+    a.log(s, `${why}: ${a.nameOf(s, x.uid)} now hits ${a.nameOf(s, act.id)} instead of ${a.nameOf(s, was)}.`, q);
+    if (act.mode === 'tower-shield') {
+      s.objs[act.uid].dmgPool = { turn: s.turn, n: 2, why: 'Tower Shield' };
+    }
+  };
+
   // ---------- passives and hooks ----------
   const hasAlive = (s, a, p, id) => a.partyCreatures(s, p).some(u => a.def(s, u).id === id && a.alive(s, u));
   H.modifyStats = (s, a, uid, st, base) => {
@@ -2152,10 +2336,9 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
   };
   H.untargetable = (s, a, u) => a.def(s, u).id === 'banshee-of-lady-rose';
   H.armorStopsMagic = (s, a, u) => { const d = a.def(s, u); return d && d.id === 'banshee-of-lady-rose'; };
-  H.reactionBlocked = (s, a, attacker) => {
-    if (a.def(s, attacker).id !== 'werebat') return false;
-    return s.attacks.some(x => x.uid === attacker && x.target !== 'stash' && s.objs[x.target] && a.isHero(s, x.target) && (s.objs[x.target].gear || []).length <= 1);
-  };
+  // Werebat (simplified draft, Nov 29 2026): "Counterattacks can't target this Hero."
+  // Old text: Reactions cannot target this Hero when it attacks a Hero with 1 or fewer Items equipped.
+  H.reactionBlocked = (s, a, attacker) => a.def(s, attacker).id === 'werebat';
   H.onStash = (s, a, owner) => {
     if (s.active !== owner) return;
     a.partyCreatures(s, owner).filter(u => a.def(s, u).id === 'bonnie-big-back' && a.alive(s, u)).forEach(u => {
@@ -2498,13 +2681,44 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     }
     save(); render();
   }
+  // Ending the turn while creatures can still attack asks first (one tap is easy to hit by mistake).
+  function idleAttackers() {
+    const s = S(), e = E();
+    if (!['precombat', 'combat'].includes(s.phase) || s.pending) return [];
+    return [...new Set(app.actions_now.filter(a => a.type === 'attack').map(a => a.uid))].map(u => e.nameOf(s, u));
+  }
+  function tryAct(a) {
+    if (a && (a.type === 'endTurn' || a.type === 'doneAttacking') && !(app.bot && E().actor(S()) === 1)) {
+      const idle = idleAttackers();
+      if (idle.length) { app.confirm = { action: a, idle }; render(); return; }
+    }
+    act(a);
+  }
   function keepSel() { // keep the selected card only if it still has something to do
     if (!app.sel) return null;
     return app.engine.legalActions(app.state).some(x => x.source === app.sel) ? app.sel : null;
   }
+  // Undo never crosses a hand-off: in hot-seat you can only take back your own moves since the
+  // device was passed to you, so you never see (or rewind) the other player's hidden cards and moves.
+  // Against the bot it steps back past the bot's moves to your last one. Solo test mode and a
+  // finished game can undo anything.
+  function undoSteps() {
+    const h = app.history, s = S();
+    if (!h.length) return 0;
+    if (app.solo || (s && s.winner)) return 1;
+    const actorOf = st => app.engine.actor(st);
+    if (app.bot) {
+      for (let i = h.length - 1; i >= 0; i--) if (actorOf(h[i]) === 0) return h.length - i;
+      return 0;
+    }
+    const me = actorOf(s);
+    return actorOf(h[h.length - 1]) === me ? 1 : 0;
+  }
   function undo() {
-    if (!app.history.length) return;
-    app.state = app.history.pop(); app.actions.pop(); clearSel(); app.shownActor = app.engine.actor(app.state);
+    const n = undoSteps();
+    if (!n) { flash('Nothing of yours to undo since the hand-off.'); return; }
+    for (let i = 0; i < n; i++) { app.state = app.history.pop(); app.actions.pop(); }
+    clearSel(); app.confirm = null; app.shownActor = app.engine.actor(app.state);
     save(); render();
   }
   function save() {
@@ -2783,10 +2997,13 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       const last = [...s.log].reverse().find(l => !l.text.startsWith('---'));
       msg = `<b>${esc(s.players[actor].name)}</b> to act. ${last ? esc(last.text) : ''}`;
     }
+    const pv = (!botTurn && !s.winner) ? previewNow() : null;
+    const pvLine = pv ? `<div class="mid-pv" title="What the rest of this turn does if nobody reacts">${ic('skull')}<span><b>End Phase:</b> ${esc(previewText(pv, true))}</span></div>` : '';
     return `<div class="midbar${alarm ? ' alarm' : ''}">
       <span class="turn-no">Turn ${s.turn}</span>
       <div class="phases" aria-label="Phase: ${esc(G.PHASE_NAMES[s.phase])}">${phases}</div>
       <div class="mid-msg" aria-live="polite">${msg}</div>
+      ${pvLine}
       <div class="mid-acts">${acts}</div>
     </div>`;
   }
@@ -2918,6 +3135,44 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     }
     return `<aside class="drawer" role="dialog" aria-label="${esc(title)}"><div class="d-head"><h2>${esc(title)}</h2><button class="btn icon" data-ui="closedrawer" aria-label="Close">${ic('x')}</button></div><div class="d-body">${body}</div></aside>`;
   }
+  // ---------- End Phase preview ----------
+  function previewText(pv, short) {
+    if (!pv) return '';
+    const s = S(), me = s.active;
+    const parts = [];
+    pv.hits.forEach(h => {
+      const who = h.owner === me ? '' : s.players[h.owner].name + "'s ";
+      if (h.dies) parts.push(`${who}${h.name} dies`);
+      else if (h.took > 0) parts.push(`${who}${h.name} −${h.took} (${h.left} left)${h.conds.length ? ', ' + h.conds.join(' and ') : ''}`);
+      else if (h.conds.length) parts.push(`${who}${h.name} ${h.conds.join(' and ')}`);
+    });
+    pv.loot.forEach((d, q) => { if (d) parts.push(`${q === me ? 'you' : s.players[q].name} ${d > 0 ? '+' : '−'}${Math.abs(d)} loot`); });
+    if (pv.wins) parts.push('you win');
+    if (pv.stopped) parts.push('then a choice');
+    if (!parts.length) return short ? 'nothing happens' : 'Nothing happens to you at the end of this turn';
+    return parts.join(', ');
+  }
+  function previewNow() {
+    const s = S();
+    if (!s || s.winner || s.pending || !['precombat', 'combat'].includes(s.phase)) return null;
+    if (app.bot && s.active === 1) return null;
+    if (app._pvFor === s) return app._pv;
+    let pv = null;
+    try { pv = E().previewEnd(s); } catch (e) { pv = null; }
+    app._pvFor = s; app._pv = pv;
+    return pv;
+  }
+  function confirmHTML() {
+    const c = app.confirm;
+    if (!c) return '';
+    const n = c.idle.length;
+    const pv = previewNow();
+    return `<div class="scrim center"><div class="win-box confirm-box" role="dialog" aria-label="End turn?">
+      <h2>End turn?</h2>
+      <p>${n} creature${n === 1 ? '' : 's'} can still attack: ${esc(c.idle.join(', '))}.</p>
+      ${pv ? `<p class="pv-line"><b>End Phase, if nobody reacts:</b> ${esc(previewText(pv))}.</p>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn" data-ui="confirmno">Keep playing</button><button class="btn gold" data-ui="confirmyes">End turn</button></div></div></div>`;
+  }
   function winHTML() {
     const s = S();
     if (!s.winner || app.hideWin) return '';
@@ -2973,7 +3228,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     return `<div class="picker"><header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>
-        <button class="btn small" data-ui="undo" ${app.history.length ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+        <button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
       </header>
       <div class="pk-body"><h2>${esc(pd.prompt)}</h2>
         <p class="pk-hint">${botPick ? 'The bot is picking its starting Hero.' : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). The rest of your deck is shuffled and you draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
@@ -3016,7 +3271,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       <header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>
-        <button class="btn small" data-ui="undo" ${app.history.length ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+        <button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
         <button class="btn small" data-ui="drawer" data-d="fixes" aria-label="Manual fixes">${ic('wrench')}<span class="lbl">Fixes</span></button>
         <button class="btn small" data-ui="drawer" data-d="log" aria-label="Game log">${ic('scroll')}<span class="lbl">Log</span></button>
       </header>
@@ -3034,7 +3289,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       ${canSeeHand(handOwner()) ? handHTML(handOwner()) : ''}
     </div>
     <svg id="arrows" aria-hidden="true"></svg><div class="preview" hidden></div><div class="peek" hidden></div>
-    ${drawerHTML()}${inspectHTML()}${winHTML()}`;
+    ${drawerHTML()}${inspectHTML()}${winHTML()}${confirmHTML()}`;
     postRender();
     scheduleBot();
   }
@@ -3205,7 +3460,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     const t = ev.target.closest('[data-act],[data-sel],[data-ui],[data-man]');
     if (!t) return;
     if (t.dataset.ui === 'closeinspect' && ev.target.closest('[data-stop]') && !ev.target.closest('.x-close')) return; // clicks inside the dialog
-    if (t.dataset.act !== undefined) { act(app.actions_now[+t.dataset.act]); return; }
+    if (t.dataset.act !== undefined) { tryAct(app.actions_now[+t.dataset.act]); return; }
     if (t.dataset.man) { const a = JSON.parse(t.dataset.man); a.by = E().actor(S()); act(a); return; }
     if (t.dataset.sel) {
       if (t.closest('.scrim')) { app.inspect = t.dataset.sel; render(); return; } // attached card inside the inspector
@@ -3222,6 +3477,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     if (u === 'setup') { app.overlay = 'setup'; render(); }
     if (u === 'resetflags') { app.config = G.defaultConfig(); render(); }
     if (u === 'undo') undo();
+    if (u === 'confirmyes') { const a = app.confirm && app.confirm.action; app.confirm = null; act(a); }
+    if (u === 'confirmno') { app.confirm = null; render(); }
     if (u === 'reveal') { app.shownActor = E().actor(S()); render(); }
     if (u === 'deselect') { clearSel(); render(); }
     if (u === 'inspect') { app.inspect = app.sel; render(); }
@@ -3240,6 +3497,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
   }
   function onKey(ev) {
     if (ev.key !== 'Escape' || !app.state || app.overlay) return;
+    if (app.confirm) { app.confirm = null; render(); return; }
     if (app.inspect) app.inspect = null; else if (app.drawer) app.drawer = null; else if (app.sel) clearSel(); else return;
     render();
   }

@@ -1,0 +1,208 @@
+// Rules checks for the placeholder cards, card Reactions (Guard, Hide, Gutsmack, Werebat),
+// class Spells, Traps and the End Phase preview. Each test builds a small board by hand.
+// Run: node tests/cards.js
+const fs = require('fs'), path = require('path');
+const root = path.join(__dirname, '..');
+['csv', 'data', 'config', 'engine', 'effects'].forEach(f => require(path.join(root, 'src', f + '.js')));
+const G = globalThis.Greed;
+const rd = f => fs.readFileSync(path.join(root, 'data', f), 'utf8');
+const db = G.loadData({ cards: rd('cards.csv'), encounters: rd('encounters.csv'), monsters: rd('monsters.csv') });
+// startingHeroes 4 puts the listed starters straight into play, so each test controls the board.
+const e = G.createEngine(db, { startingHeroes: 4 });
+const MIDS = ['enc-ambush-at-the-inn', 'enc-local-graveyard', 'enc-watch-house-on-fire', 'enc-the-dark-gates',
+  'enc-castle-courtyard', 'enc-madman-s-pathway', 'enc-oozing-hallway', 'enc-slave-pens'];
+const FILLER = Array(30).fill('helmet');
+
+let fails = 0, passes = 0;
+function check(name, ok, info) {
+  if (ok) { passes++; console.log('ok  ', name); } else { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); }
+}
+function game(start0, start1, extra0, extra1) {
+  const deck = (start, extra) => ({ start, main: (extra || []).concat(FILLER).slice(0, 36), ch1: 'enc-stockade', mids: MIDS, boss: 'enc-zayvrot-the-red-death' });
+  let s = e.newGame({ seed: 7, decks: [deck(start0, extra0), deck(start1, extra1)], first: 0 });
+  // to Player 1's second turn (turn 3), so attacks on Heroes are allowed, then wipe damage
+  let guard = 0;
+  while (!(s.turn === 3 && s.phase === 'precombat' && s.active === 0 && !s.pending) && guard++ < 60) {
+    const A = e.legalActions(s);
+    s = e.apply(s, A.find(a => a.type === 'dungeon' && a.mode === 'stay') || A.find(a => a.type === 'draw' && a.mode === 'none') ||
+      A.find(a => a.type === 'endTurn') || A.find(a => a.type === 'doneReacting') || A[0]);
+  }
+  Object.values(s.objs).forEach(o => { if (o.conds) { o.damage = 0; o.armorDmg = 0; o.conds = []; } });
+  s.players.forEach(P => { P.loot = 20; });
+  return s;
+}
+const uidOf = (s, p, id, zone) => s.players[p][zone || 'party'].find(u => s.objs[u].id === id);
+function toHand(s, p, id) { const P = s.players[p]; const u = P.hand.find(x => s.objs[x].id === id) || P.deck.find(x => s.objs[x].id === id); P.deck = P.deck.filter(x => x !== u); if (!P.hand.includes(u)) P.hand.push(u); return u; }
+function fromAnywhere(s, p, id) { const P = s.players[p]; const u = P.deck.concat(P.hand).find(x => s.objs[x].id === id); P.deck = P.deck.filter(x => x !== u); P.hand = P.hand.filter(x => x !== u); return u; }
+function equip(s, p, heroId, gearId) { const g = fromAnywhere(s, p, gearId); const h = uidOf(s, p, heroId); s.objs[h].gear.push(g); s.objs[g].attachedTo = h; return g; }
+const find = (s, pred) => e.legalActions(s).find(pred);
+const hp = (s, u) => e.health(s, u);
+// combat damage a creature took in the last resolution, read from the log (Armor refreshes at the next Start Phase)
+function tookCombat(s, u) { const n = e.nameOf(s, u); const l = [...s.log].reverse().find(x => x.text.startsWith(n + ' takes ') && x.text.includes('combat damage')); const m = l && l.text.match(/takes (\d+) combat/); return m ? +m[1] : 0; }
+function attack(s, att, tgt) { return e.apply(s, find(s, a => a.type === 'attack' && a.uid === att && a.target === tgt)); }
+function toReaction(s) { return e.apply(s, find(s, a => a.type === 'doneAttacking')); }
+const done = s => e.apply(s, find(s, a => a.type === 'doneReacting'));
+// No monsters in the way: clear both rooms so End Phase only does what the test sets up.
+function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter; if (en) en.monsters.forEach(m => { s.objs[m].dead = true; }); }); return s; }
+
+// ---- Guard (Buckler): a Hero takes the hit meant for another
+{
+  let s = game(['gutsmack', 'rix-the-ready'], ['bonnie-big-back', 'fili-fireforge'], [], ['buckler']);
+  clearRooms(s);
+  equip(s, 1, 'fili-fireforge', 'buckler');
+  const gut = uidOf(s, 0, 'gutsmack'), bon = uidOf(s, 1, 'bonnie-big-back'), fili = uidOf(s, 1, 'fili-fireforge');
+  s = toReaction(attack(s, gut, bon));
+  const g = find(s, a => a.type === 'cardReaction' && a.mode === 'buckler');
+  check('Guard: Buckler offers to take the hit', !!g, e.legalActions(s).map(a => a.label));
+  s = done(e.apply(s, g));
+  check('Guard: the guarded Hero takes no damage', tookCombat(s, bon) === 0);
+  check('Guard: the Guard Hero takes the 3 damage hit', tookCombat(s, fili) === 3, tookCombat(s, fili));
+}
+// ---- Guard is off while Disarmed
+{
+  let s = game(['gutsmack', 'rix-the-ready'], ['bonnie-big-back', 'fili-fireforge'], [], ['buckler']);
+  clearRooms(s);
+  equip(s, 1, 'fili-fireforge', 'buckler');
+  s.objs[uidOf(s, 1, 'fili-fireforge')].conds.push({ name: 'Disarmed', until: null });
+  s = toReaction(attack(s, uidOf(s, 0, 'gutsmack'), uidOf(s, 1, 'bonnie-big-back')));
+  check('Guard: not offered while Disarmed', !find(s, a => a.type === 'cardReaction'));
+}
+// ---- Hide: 2 less from one attack
+{
+  let s = game(['bonnie-big-back', 'rix-the-ready'], ['gutsmack', 'fili-fireforge'], [], ['hide']);
+  clearRooms(s);
+  equip(s, 1, 'gutsmack', 'hide');
+  const bon = uidOf(s, 0, 'bonnie-big-back'), gut = uidOf(s, 1, 'gutsmack');
+  s = toReaction(attack(s, bon, gut));
+  s = done(e.apply(s, find(s, a => a.type === 'cardReaction' && a.mode === 'hide')));
+  const took = tookCombat(s, gut);
+  check('Hide: 5 Attack hit deals 3', took === 3, { took });
+}
+// ---- Tower Shield: Guard, then 2 less total this turn
+{
+  let s = game(['bonnie-big-back', 'rix-the-ready'], ['gutsmack', 'fili-fireforge'], [], ['tower-shield']);
+  clearRooms(s);
+  equip(s, 1, 'gutsmack', 'tower-shield');
+  const bon = uidOf(s, 0, 'bonnie-big-back'), gut = uidOf(s, 1, 'gutsmack'), fili = uidOf(s, 1, 'fili-fireforge');
+  s = toReaction(attack(s, bon, fili));
+  s = done(e.apply(s, find(s, a => a.type === 'cardReaction' && a.mode === 'tower-shield')));
+  const took = tookCombat(s, gut);
+  check('Tower Shield: Gutsmack takes Bonnie\'s 5 as 3', took === 3, { took });
+}
+// ---- Gutsmack: send a hit to an undead creature
+{
+  let s = game(['bonnie-big-back', 'rix-the-ready'], ['gutsmack', 'fili-fireforge'], [], ['zombie']);
+  clearRooms(s);
+  const P = s.players[1]; const z = fromAnywhere(s, 1, 'zombie'); P.party.push(z);
+  e.api.creatureInit(s.objs[z]); s.objs[z].entered = 0;
+  const bon = uidOf(s, 0, 'bonnie-big-back'), fili = uidOf(s, 1, 'fili-fireforge');
+  s = toReaction(attack(s, bon, fili));
+  const r = find(s, a => a.type === 'cardReaction' && a.mode === 'gutsmack' && a.id === z);
+  check('Gutsmack: can send the hit to the Zombie', !!r);
+  const filiHp = hp(s, fili);
+  s = done(e.apply(s, r));
+  check('Gutsmack: Fili untouched, Zombie takes the hit', hp(s, fili) === filiHp && s.objs[z].damage > 0);
+}
+// ---- Werebat: Counterattacks can't target it (simplified text)
+{
+  let s = game(['werebat', 'rix-the-ready'], ['gutsmack', 'fili-fireforge']);
+  clearRooms(s);
+  const wb = uidOf(s, 0, 'werebat');
+  s = toReaction(attack(s, wb, uidOf(s, 1, 'gutsmack')));
+  check('Werebat: no Counterattack can target it', !find(s, a => a.type === 'counter' && a.target === wb));
+}
+// ---- Rusty Bear Trap: 3 damage to an attacker when damage lands
+{
+  let s = game(['bonnie-big-back', 'rix-the-ready'], ['gutsmack', 'fili-fireforge'], [], ['rusty-bear-trap']);
+  clearRooms(s);
+  const P = s.players[1]; const t = fromAnywhere(s, 1, 'rusty-bear-trap'); P.traps.push(t);
+  const bon = uidOf(s, 0, 'bonnie-big-back');
+  s = toReaction(attack(s, bon, uidOf(s, 1, 'gutsmack')));
+  const loot = s.players[1].loot;
+  s = e.apply(s, find(s, a => a.type === 'spring' && a.uid === t));
+  check('Trap: springing costs 2 loot', s.players[1].loot === loot - 2);
+  s = e.apply(s, find(s, a => a.type === 'choose' && a.id === bon));
+  const before = e.armorNow(s, bon) + hp(s, bon);
+  s = done(s);
+  check('Trap: Bonnie takes 3', before - (e.armorNow(s, bon) + hp(s, bon)) === 3);
+}
+// ---- Spells: class Heroes only, Fireball through Armor, Phoenix +1
+{
+  let s = game(['gutsmack', 'rix-the-ready'], ['bonnie-big-back', 'fili-fireforge'], ['fireball']);
+  toHand(s, 0, 'fireball');
+  check('Fireball: Warriors can\'t cast it', !find(s, a => a.type === 'play' && e.def(s, a.uid).id === 'fireball'));
+}
+{
+  let s = game(['phoenix', 'rix-the-ready'], ['bonnie-big-back', 'fili-fireforge'], ['fireball']);
+  clearRooms(s);
+  const fb = toHand(s, 0, 'fireball');
+  const ph = uidOf(s, 0, 'phoenix'), fili = uidOf(s, 1, 'fili-fireforge');
+  const cast = find(s, a => a.type === 'play' && a.uid === fb && a.target === ph);
+  check('Fireball: Phoenix can cast it', !!cast);
+  s = e.apply(s, cast);
+  check('Fireball: uses Phoenix\'s Quick Action', s.objs[ph].used.quick === true);
+  const arm = e.armorNow(s, fili), h0 = hp(s, fili);
+  s = e.apply(s, find(s, a => a.type === 'choose' && a.id === fili));
+  check('Fireball: 4 magic damage with Phoenix, through Armor', h0 - hp(s, fili) === 4 && e.armorNow(s, fili) === arm, { took: h0 - hp(s, fili) });
+}
+{
+  let s = game(['rix-the-ready', 'bonnie-big-back'], ['fili-fireforge', 'gutsmack'], ['heal']);
+  s.players[0].party = s.players[0].party; // Warriors: no Priest
+  const h = toHand(s, 0, 'heal');
+  check('Heal: needs a Priest', !find(s, a => a.type === 'play' && a.uid === h));
+}
+{
+  let s = game(['old-tombtongue', 'rix-the-ready'], ['bonnie-big-back', 'fili-fireforge'], ['heal']);
+  const h = toHand(s, 0, 'heal'); const rix = uidOf(s, 0, 'rix-the-ready');
+  s.objs[rix].damage = 6;
+  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === h));
+  s = e.apply(s, find(s, a => a.type === 'choose' && a.id === rix));
+  check('Heal: removes 4 damage', s.objs[rix].damage === 2);
+}
+{
+  let s = game(['ashe-nightshade', 'rix-the-ready'], ['bonnie-big-back', 'fili-fireforge'], ['poison-strikes']);
+  const ps = toHand(s, 0, 'poison-strikes'); const bon = uidOf(s, 1, 'bonnie-big-back');
+  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === ps));
+  s = e.apply(s, find(s, a => a.type === 'choose' && a.id === bon));
+  check('Poison Strikes: Bonnie is Poisoned', s.objs[bon].conds.some(c => c.name === 'Poisoned'));
+}
+// ---- Companions: Lynx Medic heals on play, Zombie plays from Stash with a Priest
+{
+  let s = game(['old-tombtongue', 'rix-the-ready'], ['bonnie-big-back', 'fili-fireforge'], ['lynx-medic', 'zombie']);
+  const lynx = toHand(s, 0, 'lynx-medic'); const rix = uidOf(s, 0, 'rix-the-ready');
+  s.objs[rix].damage = 5;
+  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === lynx));
+  s = e.apply(s, find(s, a => a.type === 'choose' && a.id === rix));
+  check('Lynx Medic: heals 3 on play', s.objs[rix].damage === 2);
+  const P = s.players[0]; const z = fromAnywhere(s, 0, 'zombie'); P.stash.push(z);
+  check('Zombie: playable from Stash with a Priest', !!find(s, a => a.type === 'stashPlay' && a.uid === z));
+}
+// ---- End Phase preview matches what really happens when nobody reacts
+{
+  let agree = 0, total = 0;
+  const rnd = (() => { let r = 3; return () => { r = (r * 1103515245 + 12345) % 2147483648; return r / 2147483648; }; })();
+  require(path.join(root, 'src', 'bot.js'));
+  const e2 = G.createEngine(db, {});
+  for (let g = 0; g < 40; g++) {
+    let s = e2.newGame({ seed: 900 + g });
+    let n = 0;
+    while (!s.winner && n++ < 3000) {
+      if (s.phase === 'precombat' && !s.pending && total < 400) {
+        const pv = e2.previewEnd(s);
+        const end = e2.legalActions(s).find(a => a.type === 'endTurn');
+        let t = e2.apply(s, end);
+        let guard = 0;
+        while (t.phase === 'reaction' && guard++ < 5) t = e2.apply(t, e2.legalActions(t).find(a => a.type === 'doneReacting'));
+        if (pv && !t.pending && !pv.stopped) {
+          total++;
+          const lootSame = [0, 1].every(q => t.players[q].loot - s.players[q].loot === pv.loot[q] + (t.turn > s.turn && t.active === q && !t.winner ? 1 : 0));
+          if (lootSame) agree++; else if (process.env.DEBUG) console.log('mismatch', g, s.turn, pv.loot, [0,1].map(q => t.players[q].loot - s.players[q].loot), t.log.slice(-25).map(l => l.text));
+        }
+      }
+      s = e2.apply(s, G.randomBot(e2, s, rnd));
+    }
+  }
+  check(`End Phase preview: loot matches the real End Phase (${agree}/${total})`, total > 50 && agree === total, { agree, total });
+}
+console.log(`\n${passes} passed, ${fails} failed.`);
+process.exit(fails ? 1 : 0);

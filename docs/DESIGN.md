@@ -24,6 +24,8 @@ Rules version: 2.3 (Greed v2.3 doc, Nov 28 2026). Build: plain HTML and JavaScri
 
 ## The screen (UI overhaul, Nov 29 2026)
 
+Added later on Nov 29: an End Phase preview line under the centre message (what the rest of your turn does if nobody reacts: damage, deaths, conditions, loot; it runs the turn on a copy with the same seed), a confirm before ending the turn while creatures can still attack, and Undo that never crosses a hand-off in hot-seat (against the bot it steps back to your last move).
+
 Layout and habits borrowed from digital card games, with Greed's own look (dark dungeon, gold coins, blood red, iron and bone).
 
 - **Table**: opponent on top, you at the bottom, mirrored. Each side has a player plate (loot coin with a ring that fills toward the win number, deck, hand, Stash and Exhausted piles, face-down Traps), its Encounter room with monster tokens, and its Party Zone. The centre bar holds the turn, the phase track and the main button (Draw, Stay, Done attacking, End turn and so on). In hot-seat the acting player is always at the bottom.
@@ -47,7 +49,12 @@ Layout and habits borrowed from digital card games, with Greed's own look (dark 
 - **Deaths and rewards**: Hero death loot swing, Companion death, Gear exhausted with its Hero, monster Rewards to the killer, The Heroes' Reward for beating your own Boss, Guild loot.
 - **Conditions**: Slowed, Disarmed, Feared, Charmed, Poisoned, each with a proper end time ("this turn", "until the start of your next turn" and so on).
 - **Encounters**: all 17 Dragon's Lair cards run their New Encounter, End Phase and Reward text, including choices (Ambush, Watch House, Ritual Chamber, Bellowing Pit, Loot Goblin, Oozing Hallway, Lillith). Your own room always hits you; your opponent's room only hits you if you attacked its monsters.
-- **Card effects**: a small set of shared hooks (stat changes, cost changes, attack bonuses, untargetable, on stash) plus named handlers keyed by card ID. Automated now: Beastman, Fili Fireforge, Luva Lightfist, Bonnie Big Back, Werebat, Banshee, Rix the Ready (On Play), Berserker, Undead Hunter, Cavalier, Defender, Runecaster, Whip, Spear, Backpack, Belt Pouch, Flint and Steel.
+- **Card effects**: a small set of shared hooks (stat changes, cost changes, attack bonuses, untargetable, on stash) plus named handlers keyed by card ID. Automated now: Beastman, Fili Fireforge, Luva Lightfist, Bonnie Big Back, Werebat (including its Reaction), Gutsmack's Reaction, Banshee, Rix the Ready (On Play), Berserker, Undead Hunter, Cavalier, Defender, Runecaster, Whip, Spear, Buckler, Tower Shield, Hide, Backpack, Belt Pouch, Flint and Steel, and all 8 placeholder cards.
+- **Card Reactions** (Nov 29 2026): in the Reaction Phase the defender also gets Guard (Buckler, Tower Shield: this Hero takes the hit), Hide (2 less from one attack), Gutsmack (send a hit to one of your Undead) and Werebat (send a hit on it to one of your Companions). Disarmed turns off Gear Reactions, Feared turns off all of them, and each creature still gets 1 Reaction.
+- **Spells**: cast by a Hero of the Spell's class (Runecaster counts as a Wizard), using that Hero's Quick Action when the Spell says Quick Action.
+- **Traps**: a Trap with a handler resolves when sprung. Rusty Bear Trap's 3 damage lands with the rest of combat damage.
+- **Placeholder cards** (Nov 29 2026, Status "Placeholder" in cards.csv, for Mitch to rewrite): Zombie, Lynx Medic, Footmen, Giant Spider (Companions), Fireball, Heal, Poison Strikes (Spells), Rusty Bear Trap. Before these, the build had no Companions, Spells or Traps, so 10 Heroes had lines that never did anything. Notes and old vs new text: greed-2.4-draft-cards.md in the project files.
+- **Simplified card text (draft)**: Buckler and Tower Shield use a Guard keyword; Werebat, Zed, Fili, Whip, Spear, Banshee and Ashe have shorter text. Each card's Notes column keeps the old text. Not in the rules doc until Mitch OKs it.
 - **Everything else** shows its text in the log and on the card, and you resolve it with the Manual fixes panel (loot, damage, Armor, conditions, move a card). This keeps every card playable today while automation catches up. Biggest manual group: the 9 older Heroes' "Action" lines (waiting on R11) and most Reactions other than Counterattack.
 
 ## Card art
@@ -79,7 +86,7 @@ Still open: R34 starting Heroes on turn 1 (with 1 starting Hero this matters les
 ## Sim tests (not rules)
 
 - `monsterLootPer5Health`: 0 uses the card's Reward. 2 pays 2 loot per 5 Health, rounded, for monsters whose card gives a base loot Reward. Bonus Reward text (all die in one turn, last Skeleton, Zayvrot) is unchanged.
-- `heroKillGain` / `heroDeathLoss`: the Hero death swing, 3 in the doc.
+- `heroKillGain` / `heroDeathLoss`: the Hero death swing, 2 in the doc (2.3).
 - `suspendedCards`: card IDs kept out of random test decks, for outliers like `beastman` while cards are still being made. Mitch's call: suspend, don't nerf, until the game works.
 - `node tests/balance.js 1000 current` runs the doc as is (Beastman suspended): a mirror match and hunter vs fighter in both seats. Mitch's 2.2 tests are recorded in greed-2.2-sims.md; 2.3 adopted test 3.
 
@@ -104,6 +111,9 @@ The engine needed an answer for these. Each is a flag or a noted default, and no
 - `node tests/balance.js 400 base`: balance sims with the test bot (`src/smartbot.js`), which plays to win and skips manual-only cards. Other scenarios: `armorOn`, `aggroVsPve`, `r31quick`, `heroCost3`, `rewardsX2`, `shortDungeon` and more (see the `sets` list in the file). `node tests/balance.js 200 arch` runs the archetype decks against each other. Prints game length, win reasons, first-player edge and a loot-flow breakdown.
 - `node tests/balance.js 1000 setup`: Proposed 2.4 setup (1 picked Hero) against the 2.3 setup (4 starters), mirror and aggro vs PvE.
 - `node tests/ui-zoom.js`: headless checks for the starting Hero picker and card zoom (hover on desktop, hold on phone), with screenshots.
+- `node tests/cards.js`: rules checks for the placeholder cards, Guard, Hide, Gutsmack, Werebat, class Spells, Rusty Bear Trap and the End Phase preview (the preview must match the real End Phase in 400 bot turns).
+- `node tests/ui-undo.js`: hot-seat check that Undo can't cross a hand-off, plus the end-turn confirm.
+- GitHub Actions (`.github/workflows/tests.yml`) runs sim.js, cards.js and checks dist/ is rebuilt on every push and pull request.
 - `node tests/ui-smoke.js`: opens the built page in a headless browser at desktop and phone size, clicks random moves, takes screenshots.
 
 ## Next milestones
