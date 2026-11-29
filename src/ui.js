@@ -263,6 +263,7 @@
     const inc = {}, attacking = {};
     (s.attacks || []).forEach(x => { if (!isObj(x.uid)) return; inc[x.target] = (inc[x.target] || 0) + E().stats(s, x.uid).attack; attacking[x.uid] = 'a'; });
     (s.counters || []).forEach(x => { if (!isObj(x.uid)) return; inc[x.target] = (inc[x.target] || 0) + E().stats(s, x.uid).attack; attacking[x.uid] = 'c'; });
+    (s.spellHits || []).forEach(x => { inc[x.target] = (inc[x.target] || 0) + x.dmg; if (isObj(x.src)) attacking[x.src] = 'a'; });
     app.inc = inc; app.attacking = attacking;
   }
   function stateCls(id) {
@@ -396,7 +397,7 @@
         return `<button class="btn ${style}" data-act="${i}">${esc(a.label)}</button>`;
       }).join('');
     }
-    const incoming = (s.attacks || []).length;
+    const incoming = (s.attacks || []).length + (s.spellHits || []).length;
     const alarm = s.phase === 'reaction' && !botTurn;
     let msg;
     if (s.winner) msg = `<b>${esc(s.players[s.winner.player].name)} wins.</b> ${esc(s.winReason)}`;
@@ -557,7 +558,10 @@
     });
     pv.loot.forEach((d, q) => { if (d) parts.push(`${q === me ? 'you' : s.players[q].name} ${d > 0 ? '+' : '−'}${Math.abs(d)} loot`); });
     if (pv.wins) parts.push('you win');
-    if (pv.stopped) parts.push('then a choice');
+    if (pv.stopped) { // a choice comes up mid End Phase, so the rest can't be previewed: say whose and what
+      const who = pv.stoppedBy === me ? 'you pick' : pv.stoppedBy === 0 || pv.stoppedBy === 1 ? s.players[pv.stoppedBy].name + ' picks' : 'a choice';
+      parts.push(`then ${who}: ${String(pv.stopped).replace(/\.$/, '')}`);
+    }
     if (!parts.length) return short ? 'nothing happens' : 'Nothing happens to you at the end of this turn';
     return parts.join(', ');
   }
@@ -746,7 +750,8 @@
     const svg = $('#arrows');
     if (!svg || !S()) return;
     const s = S();
-    const list = (s.attacks || []).map(x => [x, x.forced ? 'a f' : 'a']).concat((s.counters || []).map(x => [x, 'c']));
+    const list = (s.attacks || []).map(x => [x, x.forced ? 'a f' : 'a']).concat((s.counters || []).map(x => [x, 'c']))
+      .concat((s.spellHits || []).filter(x => x.src).map(x => [{ uid: x.src, target: x.target }, 'a']));
     if (!list.length) { svg.innerHTML = ''; return; }
     const pt = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r }; };
     let out = '<defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e0675c"/></marker><marker id="ahc" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1d28a"/></marker></defs>';

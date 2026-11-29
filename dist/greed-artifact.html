@@ -1134,6 +1134,14 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     // function in G.handlers.choices so state stays plain JSON.
     function ask(s, player, prompt, options, handler, ctx) {
       if (!options.length) return false;
+      // Only one way to answer (a lone "No", or a single target): answer it for the player
+      // instead of stopping on a one-button prompt. Setup picks always ask.
+      const fn = H().choices && H().choices[handler];
+      if (options.length === 1 && handler !== 'pickStarter' && fn) {
+        log(s, `${prompt} Only one choice: ${options[0].label}.`, player);
+        fn(s, api, ctx || {}, options[0].id, player);
+        return true;
+      }
       s.pending = { player, prompt, options, handler, ctx: ctx || {} };
       return true;
     }
@@ -1255,7 +1263,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     // ---------- phase machine ----------
     function startTurnFlags(s) {
       s.flags = { played: {}, attackedOpp: false, trapsPlaced: 0, springs: 0 };
-      s.attacks = []; s.counters = [];
+      s.attacks = []; s.counters = []; s.spellHits = [];
     }
     function run(s) { // advance through automatic steps until someone must choose
       let guard = 0;
@@ -1474,7 +1482,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
             A.push({ type: 'play', uid: u, source: u, asTrap: true, label: 'Set face down as a Trap (pay when sprung)' });
           if (!typeLimitOk(s, p, d)) return;
           const c = cost(s, u, p);
-          if (c > P.loot) return;
+          if (c > P.loot && d.type !== 'Trap') return; // Traps are set for free and paid when sprung
           const cl = ` (${c} loot)`;
           if (d.type === 'Hero') {
             if (heroes(s, p).length < cfg.maxHeroes) A.push({ type: 'play', uid: u, source: u, label: 'Play Hero' + cl });
@@ -1588,7 +1596,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       }
     }
     function toReaction(s) {
-      if (!s.attacks.length && !cfg.gap_reactionWithoutAttacks) { s.phase = 'end'; s.step = 0; return; }
+      if (!s.attacks.length && !(s.spellHits || []).length && !cfg.gap_reactionWithoutAttacks) { s.phase = 'end'; s.step = 0; return; }
       s.phase = 'reaction';
       log(s, `Reaction Phase: ${pname(s, opp(s.active))} may react.`, opp(s.active));
     }
@@ -1693,6 +1701,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       let c = cost(s, uid, p);
       if (!fromHand && d.isGear && d.stashEquip) c = Math.max(0, c - d.stashEquip.x);
       if (fromHand) markPlayed(s, d);
+      if (d.type === 'Trap') c = 0; // set face down for free; the cost is paid when it springs
       if (c) loseLoot(s, p, c, d.name);
       if (d.type === 'Hero' || d.type === 'Companion') {
         moveTo(s, uid, 'party');
@@ -1764,6 +1773,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       const hits = [];
       s.attacks.forEach(a => hits.push({ src: a.uid, target: a.target, dmg: Math.max(0, attackDamage(s, a, false) - (a.reduce || 0)), side: p }));
       s.counters.forEach(c => hits.push({ src: c.uid, target: c.target, dmg: attackDamage(s, c, true), side: q }));
+      (s.spellHits || []).forEach(t => hits.push(Object.assign({ trap: true }, t))); // attack Spells: no Guard (non-spell only)
       (s.trapHits || []).forEach(t => hits.push(Object.assign({ trap: true }, t)));
       if (hits.length) log(s, 'Combat damage resolves.');
       hits.forEach(h => {
@@ -1776,9 +1786,9 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
           const r = Math.min(t.dmgPool.n, h.dmg); t.dmgPool.n -= r; h.dmg -= r;
           log(s, `${nameOf(s, h.target)} takes ${r} less (${t.dmgPool.why}).`, t.owner);
         }
-        damage(s, h.target, h.dmg, 'combat', h.side, h.trap ? h.name : nameOf(s, h.src));
+        damage(s, h.target, h.dmg, h.kind || 'combat', h.side, h.trap ? h.name : nameOf(s, h.src));
       });
-      s.attacks = []; s.counters = []; s.trapHits = [];
+      s.attacks = []; s.counters = []; s.trapHits = []; s.spellHits = [];
     }
 
     // ---------- manual sandbox tools (playtest only) ----------
@@ -1828,10 +1838,10 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       const afterCombat = {};
       Object.keys(snap).forEach(u => { afterCombat[u] = s.objs[u] ? health(s, u) : 0; });
       s.phase = 'end'; s.step = 0;
-      let stopped = null;
+      let stopped = null, stoppedBy = null;
       for (const step of ['encOwn', 'encOpp', 'rewards', 'deaths', 'guild']) {
         try { endStep(s, step); } catch (e) { stopped = 'error'; break; }
-        if (s.pending) { stopped = s.pending.prompt; break; }
+        if (s.pending) { stopped = s.pending.prompt; stoppedBy = s.pending.player; break; }
         if (s.winner) break;
       }
       const hits = [];
@@ -1847,10 +1857,10 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       });
       const loot = s.players.map((P, q) => P.loot - loot0[q]);
       const wins = s.players[p].loot >= cfg.winLoot;
-      return { hits, loot, lootNow: s.players.map(P => P.loot), wins, stopped, lines: s.log.map(l => l.text) };
+      return { hits, loot, lootNow: s.players.map(P => P.loot), wins, stopped, stoppedBy, lines: s.log.map(l => l.text) };
     }
 
-    const api = { db, cfg, rand, randInt, pick, shuffle, log, obj, def, nameOf, pname, newObj, creatureInit, gainLoot, loseLoot,
+    const api = { enterCombat, db, cfg, rand, randInt, pick, shuffle, log, obj, def, nameOf, pname, newObj, creatureInit, gainLoot, loseLoot,
       stealLoot, moveTo, removeFromZones, draw, stashCard, exhaustCard, isHero, partyCreatures, heroes, heroClass, hasCond, addCond,
       untilEndOfThisTurn, untilStartOfNext, untilEndOfNext, stats, health, armorNow, alive, damage, heal, monstersOf,
       aliveMonsters, encDef, flipEncounter, ask, opp, zoneOf, cost, actor };
@@ -1887,7 +1897,22 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     return e && e.monsters.every(m => s.objs[m] && s.objs[m].dead && s.objs[m].diedTurn === s.turn);
   }
   function killerOf(s, dead) { return s.objs[dead[dead.length - 1]].rewardTo; }
-  function cardOpts(s, a, uids) { return uids.map(u => ({ id: u, label: a.nameOf(s, u) })); }
+  // Option buttons. Same-name options (your Mattress Goblin and theirs, two Lizardmen) get the
+  // owner and Health added so the buttons can be told apart.
+  function cardOpts(s, a, uids) {
+    const names = uids.map(u => a.nameOf(s, u));
+    return uids.map((u, i) => {
+      let label = names[i];
+      const same = uids.filter((x, j) => names[j] === label);
+      if (same.length > 1) {
+        const o = s.objs[u], bits = [];
+        if (new Set(same.map(x => s.objs[x].owner)).size > 1 && (o.owner === 0 || o.owner === 1)) bits.push(a.pname(s, o.owner) + "'s");
+        if (o.kind === 'monster' || a.zoneOf(s, u) === 'party') bits.push(Math.max(0, a.health(s, u)) + ' Health');
+        if (bits.length) label += ' (' + bits.join(', ') + ')';
+      }
+      return { id: u, label };
+    });
+  }
   function isUndead(s, a, uid) {
     const o = s.objs[uid], d = a.def(s, uid);
     if (!o || o.kind === 'monster') return /Zombie|Skeleton/.test(o ? o.name : '');
@@ -2217,26 +2242,31 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         a.log(s, 'Heal: none of your Heroes are hurt.', p);
     },
   };
-  function spellTargets(s, a, sides) {
+  // monstersOnly: the first player's first turn, when attacks can only target monsters.
+  function spellTargets(s, a, sides, monstersOnly) {
     const out = [];
     sides.forEach(q => {
-      a.partyCreatures(s, q).filter(u => a.alive(s, u) && !(H.untargetable && H.untargetable(s, a, u))).forEach(u => out.push(u));
+      if (!monstersOnly) a.partyCreatures(s, q).filter(u => a.alive(s, u) && !(H.untargetable && H.untargetable(s, a, u))).forEach(u => out.push(u));
       a.aliveMonsters(s, q).forEach(m => out.push(m));
     });
     return out;
   }
+  // An attack Spell starts the Combat Phase. Its damage waits for the Reaction Phase and lands
+  // with all other combat damage (doc: Combat order), so the defender can react to it.
   H.choices.spellDamage = (s, a, ctx, id, p) => {
     const t = s.objs[id];
     if (t.kind === 'monster' && t.owner !== p) s.flags.attackedOpp = true; // counts as attacking their monsters
-    a.damage(s, id, ctx.n, 'magic', p, ctx.why);
+    a.enterCombat(s);
+    s.spellHits = (s.spellHits || []).concat([{ target: id, dmg: ctx.n, side: p, name: ctx.why, kind: 'magic', src: ctx.caster || null }]);
+    a.log(s, `${ctx.why} targets ${a.nameOf(s, id)}: ${ctx.n} magic damage when combat damage lands.`, p);
   };
   H.cards['fireball'] = {
-    onUse(s, a, p) {
+    onUse(s, a, p, uid, caster) {
       const d = a.db.cards['fireball'];
       const phoenix = (d.tags || []).includes('Fire') && liveHeroes(s, a, p).some(u => a.def(s, u).id === 'phoenix');
       const n = 3 + (phoenix ? 1 : 0);
       a.ask(s, p, `Fireball: deal ${n} magic damage to a creature${phoenix ? ' (+1 from Phoenix)' : ''}.`,
-        cardOpts(s, a, spellTargets(s, a, [a.opp(p), p])), 'spellDamage', { n, why: 'Fireball' });
+        cardOpts(s, a, spellTargets(s, a, [a.opp(p), p], s.turn === 1)), 'spellDamage', { n, why: 'Fireball', caster });
     },
   };
   H.choices.poisonIt = (s, a, ctx, id) => a.addCond(s, id, 'Poisoned', ctx.until);
@@ -3055,6 +3085,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     const inc = {}, attacking = {};
     (s.attacks || []).forEach(x => { if (!isObj(x.uid)) return; inc[x.target] = (inc[x.target] || 0) + E().stats(s, x.uid).attack; attacking[x.uid] = 'a'; });
     (s.counters || []).forEach(x => { if (!isObj(x.uid)) return; inc[x.target] = (inc[x.target] || 0) + E().stats(s, x.uid).attack; attacking[x.uid] = 'c'; });
+    (s.spellHits || []).forEach(x => { inc[x.target] = (inc[x.target] || 0) + x.dmg; if (isObj(x.src)) attacking[x.src] = 'a'; });
     app.inc = inc; app.attacking = attacking;
   }
   function stateCls(id) {
@@ -3188,7 +3219,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         return `<button class="btn ${style}" data-act="${i}">${esc(a.label)}</button>`;
       }).join('');
     }
-    const incoming = (s.attacks || []).length;
+    const incoming = (s.attacks || []).length + (s.spellHits || []).length;
     const alarm = s.phase === 'reaction' && !botTurn;
     let msg;
     if (s.winner) msg = `<b>${esc(s.players[s.winner.player].name)} wins.</b> ${esc(s.winReason)}`;
@@ -3349,7 +3380,10 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     });
     pv.loot.forEach((d, q) => { if (d) parts.push(`${q === me ? 'you' : s.players[q].name} ${d > 0 ? '+' : '−'}${Math.abs(d)} loot`); });
     if (pv.wins) parts.push('you win');
-    if (pv.stopped) parts.push('then a choice');
+    if (pv.stopped) { // a choice comes up mid End Phase, so the rest can't be previewed: say whose and what
+      const who = pv.stoppedBy === me ? 'you pick' : pv.stoppedBy === 0 || pv.stoppedBy === 1 ? s.players[pv.stoppedBy].name + ' picks' : 'a choice';
+      parts.push(`then ${who}: ${String(pv.stopped).replace(/\.$/, '')}`);
+    }
     if (!parts.length) return short ? 'nothing happens' : 'Nothing happens to you at the end of this turn';
     return parts.join(', ');
   }
@@ -3538,7 +3572,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     const svg = $('#arrows');
     if (!svg || !S()) return;
     const s = S();
-    const list = (s.attacks || []).map(x => [x, x.forced ? 'a f' : 'a']).concat((s.counters || []).map(x => [x, 'c']));
+    const list = (s.attacks || []).map(x => [x, x.forced ? 'a f' : 'a']).concat((s.counters || []).map(x => [x, 'c']))
+      .concat((s.spellHits || []).filter(x => x.src).map(x => [{ uid: x.src, target: x.target }, 'a']));
     if (!list.length) { svg.innerHTML = ''; return; }
     const pt = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r }; };
     let out = '<defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e0675c"/></marker><marker id="ahc" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1d28a"/></marker></defs>';

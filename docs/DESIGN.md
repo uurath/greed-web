@@ -104,6 +104,9 @@ The engine needed an answer for these. Each is a flag or a noted default, and no
 8. Loot Goblin's New Encounter: every Hero on both sides hits it once, automatically, without using its action.
 9. Bellowing Pit: the opponent picks among the victim's creatures, 2 different creatures per Troll.
 10. Ritual Knife End Phase and Reward: wording is ambiguous, left to resolve by hand.
+11. Attack Spells (Fireball): the doc says Combat starts when you declare an attack spell and all damage lands after Reactions, so a Fireball target is declared, the Reaction Phase runs, and the damage lands with combat. Open bits: can the caster be Counterattacked (default: no, Counterattack only targets melee attackers), and do Hide or Zed's evade reduce it (default: no, they aren't automated for Spells).
+
+Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a single target) is answered automatically and logged as "Only one choice". Setup Hero picks always ask. Same-name options get the owner and Health added to their buttons.
 
 ## Testing
 
