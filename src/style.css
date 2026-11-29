@@ -470,6 +470,25 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .menu details > summary { cursor: pointer; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-dim); padding: 6px 0; }
 .note { font-size: 13px; color: var(--ink-faint); }
 
+/* mode and AI level pickers (setup) */
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.levels { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.levels legend { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-faint); padding: 0 0 6px; }
+.mode, .level { position: relative; cursor: pointer; display: block; }
+.mode input, .level input { position: absolute; opacity: 0; pointer-events: none; }
+.mode > span, .level > span { display: flex; flex-direction: column; gap: 2px; height: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: #15110e; color: var(--ink); transition: border-color .15s, box-shadow .15s; }
+.mode b { font-family: var(--f-title); font-size: 16px; } .level b { font-family: var(--f-title); font-size: 14.5px; }
+.mode small, .level small { color: var(--ink-faint); font-size: 12.5px; line-height: 1.3; }
+.mode input:checked + span, .level input:checked + span { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold-lo), 0 0 16px rgba(212,166,74,.15);
+  background: linear-gradient(180deg, rgba(212,166,74,.12), rgba(21,17,14,1)); }
+.mode input:checked + span b, .level input:checked + span b { color: var(--gold-hi); }
+.mode input:focus-visible + span, .level input:focus-visible + span { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.level:last-child small { font-style: italic; }
+.menu .ai-only { display: none; }
+.menu:has(input[name=mode][value=ai]:checked) .ai-only { display: grid; }
+.menu:has(input[name=mode][value=ai]:checked) .hotseat-only { display: none; }
+
 .curtain { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; text-align: center; padding: 24px;
   background: radial-gradient(ellipse at 50% 40%, #2a1312, var(--bg0) 70%); }
 .curtain .box { display: flex; flex-direction: column; gap: 14px; align-items: center; max-width: 420px; }

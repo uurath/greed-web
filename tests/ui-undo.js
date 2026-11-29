@@ -12,7 +12,7 @@ const path = require('path');
   await page.waitForSelector('[data-ui=start]');
   await page.fill('#seed', '11');
   if (await page.isChecked('#solo')) await page.uncheck('#solo');
-  if (await page.isChecked('#bot')) await page.uncheck('#bot');
+  await page.click('.mode:has(input[value=hotseat])'); // Hot-seat, not Play vs AI
   await page.click('[data-ui=start]');
   let fails = 0, handoffs = 0, ownUndo = 0, confirms = 0;
   const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };

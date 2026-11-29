@@ -15,7 +15,7 @@
 
   const app = {
     texts: null, db: null, engine: null, state: null, history: [], actions: [], startOpts: null,
-    config: null, solo: true, bot: false, botType: 'test', sel: null, inspect: null, drawer: null, tgtFilter: null,
+    config: null, solo: true, bot: false, botType: 'normal', sel: null, inspect: null, drawer: null, tgtFilter: null,
     shownActor: null, overlay: 'setup', botTimer: null, scroll: {},
   };
 
@@ -134,7 +134,7 @@
   function replay(saved) {
     app.config = Object.assign(G.defaultConfig(), saved.config || {});
     if (saved.config && saved.config.startingHeroes === undefined) app.config.startingHeroes = 4; // saved before 2.4 setup
-    app.solo = saved.solo !== false; app.bot = !!saved.bot; app.botType = saved.botType || 'test';
+    app.solo = saved.solo !== false; app.bot = !!saved.bot; app.botType = aiLevel(saved.botType);
     app.engine = G.createEngine(app.db, app.config);
     app.startOpts = saved.startOpts;
     app.history = []; clearSel(); app.drawer = null;
@@ -173,6 +173,9 @@
   // ---------- helpers ----------
   const E = () => app.engine, S = () => app.state;
   const isObj = id => !!(id && S().objs[id]);
+  // Play vs AI: the AI is always Player 2. 'test' is the old name for Normal (saves from before levels).
+  function aiLevel(t) { return t === 'test' || !t ? 'normal' : t; }
+  function aiName() { const L = (G.AI_LEVELS || []).find(l => l.id === app.botType); return L ? L.name + ' AI' : 'Random bot'; }
   function viewer() { return app.solo ? null : E().actor(S()); }
   function canSeeHand(p) { if (app.solo) return true; if (app.bot) return p === 0; return viewer() === p; }
   function bottomPlayer() {
@@ -397,7 +400,7 @@
     const alarm = s.phase === 'reaction' && !botTurn;
     let msg;
     if (s.winner) msg = `<b>${esc(s.players[s.winner.player].name)} wins.</b> ${esc(s.winReason)}`;
-    else if (botTurn) msg = '<b>Bot</b> is thinking...';
+    else if (botTurn) msg = `<b>${esc(s.players[1].name)}</b> is thinking...`;
     else if (alarm) msg = `<span class="warn">${incoming} attack${incoming === 1 ? '' : 's'} incoming.</span> <b>${esc(s.players[actor].name)}</b>, react or pass.`;
     else {
       const last = [...s.log].reverse().find(l => !l.text.startsWith('---'));
@@ -419,7 +422,7 @@
     const s = S(), e = E(), acts = app.actions_now;
     const actor = e.actor(s);
     if (s.winner) return `<div class="tray idle"><div class="t-head"><span class="t-hint">Game over. Undo, or start a new game from the menu.</span></div></div>`;
-    if (app.bot && actor === 1) return `<div class="tray idle"><div class="t-head"><span class="t-hint">The bot is taking its turn.</span></div></div>`;
+    if (app.bot && actor === 1) return `<div class="tray idle"><div class="t-head"><span class="t-hint">${esc(S().players[1].name)} is taking its turn.</span></div></div>`;
     if (s.pending) {
       const btns = acts.map((a, i) => `<button class="btn${isObj(a.id) ? '' : ' gold'}" data-act="${i}">${esc(a.label)}</button>`).join('');
       return `<div class="tray prompt" role="group" aria-label="Choice"><div class="t-head"><span class="t-title">${esc(s.pending.prompt)}</span>
@@ -593,18 +596,23 @@
     const saved = store.get('save');
     let h = `<div class="menu"><div class="box"><h1>Greed</h1><div class="tagline">A dungeon-crawl card game · rules ${esc(G.RULES_VERSION)}</div>
       <div class="card-panel">
+      <div class="modes" role="radiogroup" aria-label="Mode">
+        <label class="mode"><input type="radio" name="mode" value="hotseat" ${app.bot ? '' : 'checked'}><span><b>Hot-seat</b><small>2 players, 1 screen</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="ai" ${app.bot ? 'checked' : ''}><span><b>Play vs AI</b><small>You against the computer</small></span></label>
+      </div>
+      <fieldset class="ai-only levels"><legend>AI level</legend>
+        ${(G.AI_LEVELS || []).concat([{ id: 'random', name: 'Random', note: 'Testing only: clicks any legal move.' }]).map(L => `<label class="level"><input type="radio" name="level" value="${L.id}" ${app.botType === L.id ? 'checked' : ''}><span><b>${esc(L.name)}</b><small>${esc(L.note)}</small></span></label>`).join('')}
+      </fieldset>
       <div class="grid2">
         <label class="field" for="n0">Player 1<input id="n0" type="text" value="${esc((app.startOpts && app.startOpts.names[0]) || 'Jacob')}"></label>
-        <label class="field" for="n1">Player 2<input id="n1" type="text" value="${esc((app.startOpts && app.startOpts.names[1]) || 'Mitch')}"></label>
+        <label class="field hotseat-only" for="n1">Player 2<input id="n1" type="text" value="${esc((app.startOpts && !app.bot && app.startOpts.names[1]) || 'Mitch')}"></label>
         <label class="field" for="seed">Seed (same seed, same decks)<input id="seed" type="number" inputmode="numeric" value="${Math.floor(Math.random() * 99999)}"></label>
         <label class="field" for="first">Who goes first<select id="first"><option value="roll">Roll a d6</option><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
       </div>
-      <label class="check" for="solo"><input id="solo" type="checkbox" ${app.solo ? 'checked' : ''}> <span>Solo test mode: show both hands, no pass-the-device screen</span></label>
-      <label class="check" for="bot"><input id="bot" type="checkbox" ${app.bot ? 'checked' : ''}> <span>Bot plays Player 2</span></label>
-      <label class="field" for="bottype">Bot type<select id="bottype"><option value="test" ${app.botType !== 'random' ? 'selected' : ''}>Test bot (plays to win, uses only automated cards)</option><option value="random" ${app.botType === 'random' ? 'selected' : ''}>Random bot (clicks any legal move)</option></select></label>
+      <label class="check hotseat-only" for="solo"><input id="solo" type="checkbox" ${app.solo ? 'checked' : ''}> <span>Solo test mode: show both hands, no pass-the-device screen</span></label>
       <div class="start-acts"><button class="btn gold" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner ? '<button class="btn" data-ui="close">Back to game</button>' : ''}</div>
       </div>
-      <p class="note">Hot-seat playtest build. Two players, one screen. Decks are random test decks built from the playable cards in the workbook. Data: ${app.db.counts.cards} cards (${app.db.counts.playable} playable), ${app.db.counts.encounters} Encounters.${app.db.warnings.length ? ' Warnings: ' + esc(app.db.warnings.join('; ')) : ''}</p>
+      <p class="note">Playtest build. Hot-seat is two players on one screen; Play vs AI puts the computer in Player 2's seat, using the same rules and flags. Decks are random test decks built from the playable cards in the workbook. Data: ${app.db.counts.cards} cards (${app.db.counts.playable} playable), ${app.db.counts.encounters} Encounters.${app.db.warnings.length ? ' Warnings: ' + esc(app.db.warnings.join('; ')) : ''}</p>
       <h2>Rules flags</h2><p>Every default matches the ${esc(G.RULES_VERSION)} doc, except the Proposed 2.4 group (agreed by Jacob and Mitch, not in the doc yet). Settled rulings stay as switches so you can compare. The sim-test group holds balance tests, which are not rules.</p><div class="card-panel" style="gap:4px">`;
     Object.entries(groups).forEach(([g, fl]) => {
       h += `<details ${g !== 'Doc is silent' ? 'open' : ''}><summary>${esc(g)} (${fl.length})</summary>`;
@@ -637,7 +645,7 @@
         <button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
       </header>
       <div class="pk-body"><h2>${esc(pd.prompt)}</h2>
-        <p class="pk-hint">${botPick ? 'The bot is picking its starting Hero.' : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). The rest of your deck is shuffled and you draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
+        <p class="pk-hint">${botPick ? esc(P.name) + ' is picking its starting Hero.' : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). The rest of your deck is shuffled and you draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
         <p class="pk-hint zoom-hint">${botPick ? '' : '<span class="hov">Hover a card to read it.</span><span class="tch">Hold a card to read it, tap to pick it.</span>'}</p>
         <div class="pk-grid">${cards}</div></div></div>`;
   }
@@ -663,7 +671,7 @@
     if (app.sel && !isObj(app.sel) && !String(app.sel).startsWith('enc')) app.sel = null;
     computeInteraction();
     const actor = e.actor(s);
-    if (!app.solo && actor !== null && !(app.bot && actor === 1) && app.shownActor !== actor && !s.winner) {
+    if (!app.solo && !app.bot && actor !== null && app.shownActor !== actor && !s.winner) { // vs AI there is only one human: no hand-off
       root.innerHTML = curtainHTML(actor); return;
     }
     if (s.phase === 'setup' && s.pending && s.pending.handler === 'pickStarter') {
@@ -834,9 +842,13 @@
     const s = S();
     if (!app.bot || s.winner || E().actor(s) !== 1) return;
     app.botTimer = setTimeout(() => {
-      const a = app.botType === 'random' || !G.makeSmartBot ? G.randomBot(E(), S()) : (app.smartBot = app.smartBot && app.smartBot.engine === E() ? app.smartBot : Object.assign(G.makeSmartBot(E(), {}), { engine: E() }))(S());
+      if (!app.ai || app.ai.engine !== E() || app.ai.level !== app.botType) {
+        // timeMs caps how long Hard thinks per move, so slow phones stay responsive
+        app.ai = { engine: E(), level: app.botType, fn: G.makeAI(E(), app.botType, { seed: (S().seed ^ 0x5bd1e995) >>> 0, timeMs: 600 }) };
+      }
+      const a = app.ai.fn(S());
       if (a) act(a);
-    }, 550);
+    }, app.botType === 'hard' ? 250 : 550);
   }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); flash('Copied.'); }
@@ -874,9 +886,13 @@
     }
     const u = t.dataset.ui;
     if (u === 'start') {
-      app.config = readFlags(); app.solo = $('#solo').checked; app.bot = $('#bot').checked; app.botType = $('#bottype').value;
+      app.config = readFlags();
+      app.bot = (document.querySelector('input[name=mode]:checked') || {}).value === 'ai';
+      app.botType = aiLevel((document.querySelector('input[name=level]:checked') || {}).value);
+      app.solo = !app.bot && $('#solo').checked; // vs AI never shows the AI's hand
+      store.set('mode', { bot: app.bot, botType: app.botType });
       const f = $('#first').value;
-      newGame({ seed: +$('#seed').value || 1, names: [$('#n0').value || 'Player 1', $('#n1').value || 'Player 2'], first: f === 'roll' ? undefined : +f });
+      newGame({ seed: +$('#seed').value || 1, names: [$('#n0').value || 'Player 1', app.bot ? aiName() : ($('#n1').value || 'Player 2')], first: f === 'roll' ? undefined : +f });
     }
     if (u === 'resume') replay(store.get('save'));
     if (u === 'close') { app.config = readFlags(); app.overlay = null; render(); }
@@ -933,6 +949,7 @@
     try { useTexts(await loadTexts()); }
     catch (e) { $('#app').innerHTML = `<div class="menu"><div class="box"><h1>Greed</h1><p>Could not load card data (${esc(e.message)}). Open the built dist/index.html, or serve this folder with a local web server.</p></div></div>`; return; }
     app.config = G.defaultConfig();
+    const m = store.get('mode'); if (m) { app.bot = !!m.bot; app.botType = aiLevel(m.botType); }
     const hot = globalThis.claude && globalThis.claude.hot;
     if (hot && hot.snapshot) hot.snapshot(() => ({ save: app.state ? { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType } : null }));
     const boot = data => { if (data && data.save && data.save.actions) replay(data.save); else render(); };
