@@ -500,6 +500,9 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     ['R32_revertCarriesDamage', true, 'Heroic Class revert: damage carries over, set to 1 Health if lethal (R32)', 'Rulings (2.2 and 2.3)', 'Settled 2.2: 15 Health with 14 damage reverts to 10 Health with 9 damage'],
     // Sim tests Mitch asked for (Nov 28 2026). Not rules: defaults match the doc.
     ['monsterLootPer5Health', 0, 'Sim test: monster Reward = this much loot per 5 Health (0 = use the card)', 'Sim tests (not rules)', '2.3 made 2 per 5 Health the card Rewards, so leave at 0. Bonus loot text is unchanged'],
+    ['bossKillEnds', 0, 'Sim idea: beating your own Boss. 0 = Heroes\' Reward only, 1 = you win, 2 = game ends, most loot wins', 'Sim tests (not rules)', 'Mitch: control decks rush Boss kills'],
+    ['counterHeroesOnly', false, 'Sim idea: Counterattack can only hit Heroes', 'Sim tests (not rules)', 'Pair with Counterattack cost 0 to test "free, Heroes only"'],
+    ['firstTurnMonstersOnly', true, 'First player\'s first turn: creatures can only attack monsters', 'Rules 2.3', 'Setup and winning. Mitch floated removing it'],
     ['suspendedCards', '', 'Suspended cards: IDs kept out of random test decks, comma separated', 'Sim tests (not rules)', 'For outliers like beastman while cards are still being made'],
     // Gaps: the doc is silent, the engine needs an answer. Candidates for new rulings.
     ['gap_counterOnlyAttackers', true, 'Gap: Counterattack can only target creatures that attacked this turn', 'Doc is silent', ''],
@@ -957,6 +960,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
             const killer = s.objs[dead[0]].rewardTo;
             if (killer === owner && !s.players[owner].heroesReward) {
               s.players[owner].heroesReward = true;
+              s.players[owner].bossKilledTurn = s.turn;
               log(s, `${pname(s, owner)} takes The Heroes' Reward: draw 2 each Draw Phase, Dungeon Update flips back to Chapter 1.`, owner);
             }
           }
@@ -974,7 +978,13 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         return;
       }
       if (step === 'win') {
-        if (s.players[p].loot >= cfg.winLoot) win(s, p, `ended their turn with ${s.players[p].loot} loot`);
+        if (s.players[p].loot >= cfg.winLoot) { win(s, p, `ended their turn with ${s.players[p].loot} loot`); return; }
+        // Sim idea (not a rule): beating your own Boss wins (1), or ends the game and most loot wins (2)
+        const bk = Number(cfg.bossKillEnds) || 0;
+        if (bk && s.players[p].bossKilledTurn === s.turn) {
+          if (bk === 1) win(s, p, 'beat their Boss');
+          else { const o2 = opp(p); win(s, s.players[o2].loot > s.players[p].loot ? o2 : p, 'Boss beaten, most loot'); }
+        }
         return;
       }
       if (step === 'next') {
@@ -1026,7 +1036,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       if (!charmed) aliveMonsters(s, p).forEach(m => out.push(m));
       if (pens) return out;
       if (!charmed) aliveMonsters(s, q).forEach(m => out.push(m));
-      if (s.turn === 1) return out; // first player's first turn: monsters only
+      if (s.turn === 1 && cfg.firstTurnMonstersOnly !== false) return out; // first player's first turn: monsters only
       partyCreatures(s, q).forEach(u => {
         if (!alive(s, u)) return;
         if (H().untargetable && H().untargetable(s, api, u, attacker)) return;
@@ -1142,7 +1152,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
           if (!alive(s, u) || o.used.reaction || hasCond(o, 'Feared')) return;
           if (o.subclass && def(s, o.subclass).id === 'defender') return; // loses Counterattack
           const myRanged = stats(s, u).ranged;
-          const tg = cfg.gap_counterOnlyAttackers ? [...new Set(s.attacks.map(a => a.uid))] : partyCreatures(s, p);
+          let tg = cfg.gap_counterOnlyAttackers ? [...new Set(s.attacks.map(a => a.uid))] : partyCreatures(s, p);
+          if (cfg.counterHeroesOnly) tg = tg.filter(t => isHero(s, t)); // sim idea: Counterattack only hits Heroes
           tg.forEach(t => {
             if (!s.objs[t]) return;
             if (stats(s, t).ranged && !myRanged) return; // Ranged: no melee Counterattack

@@ -34,6 +34,9 @@
     ['R32_revertCarriesDamage', true, 'Heroic Class revert: damage carries over, set to 1 Health if lethal (R32)', 'Rulings (2.2 and 2.3)', 'Settled 2.2: 15 Health with 14 damage reverts to 10 Health with 9 damage'],
     // Sim tests Mitch asked for (Nov 28 2026). Not rules: defaults match the doc.
     ['monsterLootPer5Health', 0, 'Sim test: monster Reward = this much loot per 5 Health (0 = use the card)', 'Sim tests (not rules)', '2.3 made 2 per 5 Health the card Rewards, so leave at 0. Bonus loot text is unchanged'],
+    ['bossKillEnds', 0, 'Sim idea: beating your own Boss. 0 = Heroes\' Reward only, 1 = you win, 2 = game ends, most loot wins', 'Sim tests (not rules)', 'Mitch: control decks rush Boss kills'],
+    ['counterHeroesOnly', false, 'Sim idea: Counterattack can only hit Heroes', 'Sim tests (not rules)', 'Pair with Counterattack cost 0 to test "free, Heroes only"'],
+    ['firstTurnMonstersOnly', true, 'First player\'s first turn: creatures can only attack monsters', 'Rules 2.3', 'Setup and winning. Mitch floated removing it'],
     ['suspendedCards', '', 'Suspended cards: IDs kept out of random test decks, comma separated', 'Sim tests (not rules)', 'For outliers like beastman while cards are still being made'],
     // Gaps: the doc is silent, the engine needs an answer. Candidates for new rulings.
     ['gap_counterOnlyAttackers', true, 'Gap: Counterattack can only target creatures that attacked this turn', 'Doc is silent', ''],

@@ -439,6 +439,7 @@
             const killer = s.objs[dead[0]].rewardTo;
             if (killer === owner && !s.players[owner].heroesReward) {
               s.players[owner].heroesReward = true;
+              s.players[owner].bossKilledTurn = s.turn;
               log(s, `${pname(s, owner)} takes The Heroes' Reward: draw 2 each Draw Phase, Dungeon Update flips back to Chapter 1.`, owner);
             }
           }
@@ -456,7 +457,13 @@
         return;
       }
       if (step === 'win') {
-        if (s.players[p].loot >= cfg.winLoot) win(s, p, `ended their turn with ${s.players[p].loot} loot`);
+        if (s.players[p].loot >= cfg.winLoot) { win(s, p, `ended their turn with ${s.players[p].loot} loot`); return; }
+        // Sim idea (not a rule): beating your own Boss wins (1), or ends the game and most loot wins (2)
+        const bk = Number(cfg.bossKillEnds) || 0;
+        if (bk && s.players[p].bossKilledTurn === s.turn) {
+          if (bk === 1) win(s, p, 'beat their Boss');
+          else { const o2 = opp(p); win(s, s.players[o2].loot > s.players[p].loot ? o2 : p, 'Boss beaten, most loot'); }
+        }
         return;
       }
       if (step === 'next') {
@@ -508,7 +515,7 @@
       if (!charmed) aliveMonsters(s, p).forEach(m => out.push(m));
       if (pens) return out;
       if (!charmed) aliveMonsters(s, q).forEach(m => out.push(m));
-      if (s.turn === 1) return out; // first player's first turn: monsters only
+      if (s.turn === 1 && cfg.firstTurnMonstersOnly !== false) return out; // first player's first turn: monsters only
       partyCreatures(s, q).forEach(u => {
         if (!alive(s, u)) return;
         if (H().untargetable && H().untargetable(s, api, u, attacker)) return;
@@ -624,7 +631,8 @@
           if (!alive(s, u) || o.used.reaction || hasCond(o, 'Feared')) return;
           if (o.subclass && def(s, o.subclass).id === 'defender') return; // loses Counterattack
           const myRanged = stats(s, u).ranged;
-          const tg = cfg.gap_counterOnlyAttackers ? [...new Set(s.attacks.map(a => a.uid))] : partyCreatures(s, p);
+          let tg = cfg.gap_counterOnlyAttackers ? [...new Set(s.attacks.map(a => a.uid))] : partyCreatures(s, p);
+          if (cfg.counterHeroesOnly) tg = tg.filter(t => isHero(s, t)); // sim idea: Counterattack only hits Heroes
           tg.forEach(t => {
             if (!s.objs[t]) return;
             if (stats(s, t).ranged && !myRanged) return; // Ranged: no melee Counterattack

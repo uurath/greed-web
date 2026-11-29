@@ -80,7 +80,7 @@ function runSet(name, cfg, botOpts, N, seed0, decks, variant) {
       res.wins[s.winner.player]++;
       if (s.winner.player === s.first) res.firstWins++;
       res.archWins = res.archWins || [0, 0]; res.archWins[s.winner.player]++;
-      const why = /0 loot/.test(s.winReason) ? 'opponent at 0 loot' : '50 loot';
+      const why = /0 loot/.test(s.winReason) ? 'opponent at 0 loot' : /Boss/.test(s.winReason) ? 'Boss' : 'loot target';
       res.reasons[why] = (res.reasons[why] || 0) + 1;
       res.rounds.push(Math.ceil(s.turn / 2));
       res.turnsTotal += s.turn;
@@ -118,7 +118,7 @@ function report(r) {
   const done = r.N - r.caps - r.crashes;
   const out = [];
   out.push(`== ${r.name}: ${r.N} games, ${r.crashes} crashed, ${r.caps} hit the 150-round cap`);
-  out.push(`  Rounds (each player 1 turn): median ${med(r.rounds)}, 10th pct ${q(r.rounds, 0.1)}, 90th pct ${q(r.rounds, 0.9)}`);
+  out.push(`  Rounds (each player 1 turn): median ${med(r.rounds)}, 10th pct ${q(r.rounds, 0.1)}, 90th pct ${q(r.rounds, 0.9)}, in 8-12: ${pct(r.rounds.filter(x => x >= 8 && x <= 12).length, r.rounds.length)}`);
   out.push(`  Win reasons: ${Object.entries(r.reasons).map(([k, v]) => `${k} ${pct(v, done)}`).join(', ')}`);
   out.push(`  First player wins ${pct(r.firstWins, done)}. P1 vs P2 wins ${r.wins[0]}-${r.wins[1]}`);
   out.push(`  Per game: Hero deaths ${(r.heroDeaths / done).toFixed(1)}, Flees ${(r.flees / done).toFixed(1)}, Boss kills ${(r.bossKills / done).toFixed(2)}, Heroes' Reward ${(r.heroesReward / done).toFixed(2)}, Stash hits ${(r.stashHits / done).toFixed(1)}`);
@@ -166,10 +166,24 @@ if (require.main === module) {
     cur_pveVsAggro: [S, [{ style: 'pve' }, { style: 'aggro' }]],
     cur_aggroVsPve: [S, [{ style: 'aggro' }, { style: 'pve' }]],
   };
+  // Game length ideas (Mitch's goal: 8-12 rounds). Run: node tests/balance.js 400 length
+  const len = {
+    L0_base: [S, [B, B]],
+    L1_win75: [{ ...S, winLoot: 75 }, [B, B]],
+    L2_win100: [{ ...S, winLoot: 100 }, [B, B]],
+    L3_counterFree: [{ ...S, counterattackCost: 0 }, [B, B]],
+    L4_counterFreeHeroes: [{ ...S, counterattackCost: 0, counterHeroesOnly: true }, [B, B]],
+    L5_counterFreeHeroes_win75: [{ ...S, counterattackCost: 0, counterHeroesOnly: true, winLoot: 75 }, [B, B]],
+    L6_bossWins_win100: [{ ...S, bossKillEnds: 1, winLoot: 100 }, [B, B]],
+    L7_bossWins_win100_6rooms: [{ ...S, bossKillEnds: 1, winLoot: 100 }, [B, B], { mids: 4 }],
+    L8_bossMostLoot_win100_6rooms: [{ ...S, bossKillEnds: 2, winLoot: 100 }, [B, B], { mids: 4 }],
+    L9_noTurn1Limit: [{ ...S, firstTurnMonstersOnly: false }, [B, B]],
+  };
+  Object.assign(sets, len);
   Object.assign(sets, mitch);
   Object.entries(sets).forEach(([k, [cfg, bo, variant]]) => {
-    if (sc === 'current' ? !(k in mitch) : (sc !== 'all' && sc !== k)) return;
-    if (sc === 'all' && k in mitch) return;
+    if (sc === 'current' ? !(k in mitch) : sc === 'length' ? !(k in len) : (sc !== 'all' && sc !== k)) return;
+    if (sc === 'all' && (k in mitch || k in len)) return;
     console.log(report(runSet(k, cfg, bo, N, 77000, null, variant)));
   });
 }
