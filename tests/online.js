@@ -114,6 +114,7 @@ function match(seed, opts) {
           lastView = m.view;
           // the guest's copy never holds the host's hand
           if (m.view.players[0].hand.some(u => u && m.view.objs[u]) && !(m.view.pending && m.view.pending.ctx.forced)) res.leaks++;
+          if (m.view.pending && m.view.pending.handler === 'mulligan' && m.view.pending.player === 1 && m.acts.some(a => a.id === 'keep')) res.choice = (res.choice || 0) + 1;
           if (finished || !m.acts.length) return;
           // once, send a move with an old number: the host must ignore it and resend
           if (!res.stale && m.n > 4) { guest.act(m.acts[0], m.n - 1); return; }
@@ -143,6 +144,7 @@ function match(seed, opts) {
     const tag = `match ${i}`;
     check(r.done, `${tag}: game did not finish (${r.timeout ? 'timed out' : 'stopped'}, turn ${r.turns})`);
     check(r.guestMoves > 5 && r.hostMoves > 5, `${tag}: both sides moved (host ${r.hostMoves}, guest ${r.guestMoves})`);
+    check(r.choice >= 1, `${tag}: guest was not offered Keep or Mulligan over the network`);
     check(r.leaks === 0, `${tag}: guest saw the host's hand ${r.leaks} times`);
     check(r.stale >= 1 && r.staleFixed, `${tag}: stale move not ignored and resent`);
     check(r.rejected === 'full', `${tag}: third player not turned away (${r.rejected})`);

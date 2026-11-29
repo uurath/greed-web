@@ -111,6 +111,7 @@ try { ({ PeerServer } = require(process.env.GREED_PEER || 'peer')); } catch (e) 
         if (g.leak || g.shownHost) handLeaks++;
         if (await guest.evaluate(() => !!(Greed._app.hint && Greed._app.hint.state === Greed._app.state && Greed._app.hint.h))) guestHints++;
       }
+      if (who === 'guest' && !shots.mull && await guest.$('.picker.mull [data-act]')) { shots.mull = true; await guest.waitForTimeout(200); await guest.screenshot({ path: `${out}/online-phone-mulligan.png` }); }
       const r = await tapOnce(page, seat);
       if (r === 'move' || r === 'card') { if (who === 'host') hostMoves++; else guestMoves++; }
     }
@@ -152,6 +153,7 @@ try { ({ PeerServer } = require(process.env.GREED_PEER || 'peer')); } catch (e) 
   console.log(`played to turn ${end.turn}${end.winner ? ' (game over)' : ''}: host ${hostMoves} taps, guest ${guestMoves} taps`);
   check(hostMoves > 3 && guestMoves > 3, 'both players made moves');
   check(end.turn >= 5, 'game moved past turn 5');
+  check(!!shots.mull, 'guest got its own Keep or Mulligan screen');
   check(curtains === 0, 'no pass-the-device screen online');
   check(guestHints > 0, `guest got move hints from the host (${guestHints} times)`);
   check(undoShown === 0, 'no Undo button online');
