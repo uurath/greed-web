@@ -42,6 +42,8 @@ function tookCombat(s, u) { const n = e.nameOf(s, u); const l = [...s.log].rever
 function attack(s, att, tgt) { return e.apply(s, find(s, a => a.type === 'attack' && a.uid === att && a.target === tgt)); }
 function toReaction(s) { return e.apply(s, find(s, a => a.type === 'doneAttacking')); }
 const done = s => e.apply(s, find(s, a => a.type === 'doneReacting'));
+// Pick an option. A prompt with only one option is answered automatically, so then there is nothing to pick.
+function choose(s, id) { const a = find(s, x => x.type === 'choose' && x.id === id); return a ? e.apply(s, a) : s; }
 // No monsters in the way: clear both rooms so End Phase only does what the test sets up.
 function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter; if (en) en.monsters.forEach(m => { s.objs[m].dead = true; }); }); return s; }
 
@@ -121,7 +123,7 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
   const loot = s.players[1].loot;
   s = e.apply(s, find(s, a => a.type === 'spring' && a.uid === t));
   check('Trap: springing costs 2 loot', s.players[1].loot === loot - 2);
-  s = e.apply(s, find(s, a => a.type === 'choose' && a.id === bon));
+  s = choose(s, bon);
   const before = e.armorNow(s, bon) + hp(s, bon);
   s = done(s);
   check('Trap: Bonnie takes 3', before - (e.armorNow(s, bon) + hp(s, bon)) === 3);
@@ -142,8 +144,12 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
   s = e.apply(s, cast);
   check('Fireball: uses Phoenix\'s Quick Action', s.objs[ph].used.quick === true);
   const arm = e.armorNow(s, fili), h0 = hp(s, fili);
-  s = e.apply(s, find(s, a => a.type === 'choose' && a.id === fili));
-  check('Fireball: 4 magic damage with Phoenix, through Armor', h0 - hp(s, fili) === 4 && e.armorNow(s, fili) === arm, { took: h0 - hp(s, fili) });
+  s = choose(s, fili);
+  check('Fireball: starts the Combat Phase, no damage yet', s.phase === 'combat' && hp(s, fili) === h0);
+  s = toReaction(s);
+  check('Fireball: the defender gets a Reaction Phase', s.phase === 'reaction');
+  s = done(s);
+  check('Fireball: 4 magic damage with Phoenix, through Armor, after Reactions', h0 - hp(s, fili) === 4 && e.armorNow(s, fili) === arm, { took: h0 - hp(s, fili) });
 }
 {
   let s = game(['rix-the-ready', 'bonnie-big-back'], ['fili-fireforge', 'gutsmack'], ['heal']);
@@ -156,14 +162,14 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
   const h = toHand(s, 0, 'heal'); const rix = uidOf(s, 0, 'rix-the-ready');
   s.objs[rix].damage = 6;
   s = e.apply(s, find(s, a => a.type === 'play' && a.uid === h));
-  s = e.apply(s, find(s, a => a.type === 'choose' && a.id === rix));
+  s = choose(s, rix);
   check('Heal: removes 4 damage', s.objs[rix].damage === 2);
 }
 {
   let s = game(['ashe-nightshade', 'rix-the-ready'], ['bonnie-big-back', 'fili-fireforge'], ['poison-strikes']);
   const ps = toHand(s, 0, 'poison-strikes'); const bon = uidOf(s, 1, 'bonnie-big-back');
   s = e.apply(s, find(s, a => a.type === 'play' && a.uid === ps));
-  s = e.apply(s, find(s, a => a.type === 'choose' && a.id === bon));
+  s = choose(s, bon);
   check('Poison Strikes: Bonnie is Poisoned', s.objs[bon].conds.some(c => c.name === 'Poisoned'));
 }
 // ---- Companions: Lynx Medic heals on play, Zombie plays from Stash with a Priest
@@ -172,10 +178,38 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
   const lynx = toHand(s, 0, 'lynx-medic'); const rix = uidOf(s, 0, 'rix-the-ready');
   s.objs[rix].damage = 5;
   s = e.apply(s, find(s, a => a.type === 'play' && a.uid === lynx));
-  s = e.apply(s, find(s, a => a.type === 'choose' && a.id === rix));
+  s = choose(s, rix);
   check('Lynx Medic: heals 3 on play', s.objs[rix].damage === 2);
   const P = s.players[0]; const z = fromAnywhere(s, 0, 'zombie'); P.stash.push(z);
   check('Zombie: playable from Stash with a Priest', !!find(s, a => a.type === 'stashPlay' && a.uid === z));
+}
+// ---- Playtest fixes (Nov 29 2026)
+{ // Traps: setting one from hand is free, even with less loot than its cost. It's paid when sprung.
+  let s = game(['bonnie-big-back', 'rix-the-ready'], ['gutsmack', 'fili-fireforge'], ['rusty-bear-trap']);
+  const t = toHand(s, 0, 'rusty-bear-trap');
+  s.players[0].loot = 1;
+  const set = find(s, a => a.type === 'play' && a.uid === t);
+  check('Trap: can be set with 1 loot', !!set);
+  s = e.apply(s, set);
+  check('Trap: setting it costs nothing', s.players[0].loot === 1 && s.players[0].traps.includes(t), s.players[0].loot);
+}
+{ // Fireball on the first player's first turn: monsters only. Same-name targets get told apart.
+  const deck = (start, extra) => ({ start, main: (extra || []).concat(FILLER).slice(0, 36), ch1: 'enc-stockade', mids: MIDS, boss: 'enc-zayvrot-the-red-death' });
+  let s = e.newGame({ seed: 7, decks: [deck(['phoenix', 'rix-the-ready'], ['fireball']), deck(['bonnie-big-back', 'fili-fireforge'])], first: 0 });
+  let guard = 0;
+  while (!(s.phase === 'precombat' && !s.pending) && guard++ < 20) { const A = e.legalActions(s); s = e.apply(s, A.find(a => a.type === 'dungeon' && a.mode === 'stay') || A[0]); }
+  const fb = toHand(s, 0, 'fireball'), ph = uidOf(s, 0, 'phoenix');
+  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === fb && a.target === ph));
+  const opts = s.pending ? s.pending.options : [];
+  check('Fireball turn 1: only monsters can be targeted', opts.length > 0 && opts.every(o => s.objs[o.id].kind === 'monster'), opts.map(o => o.label));
+  check('Same-name targets have different labels', new Set(opts.map(o => o.label)).size === opts.length, opts.map(o => o.label));
+}
+{ // A prompt with only a "No" button is answered for you (Rix the Ready with an empty Stash)
+  let s = game(['bonnie-big-back'], ['gutsmack', 'fili-fireforge'], ['rix-the-ready']);
+  s.players[0].stash = [];
+  const r = toHand(s, 0, 'rix-the-ready');
+  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === r));
+  check('One-option prompt: Rix with an empty Stash doesn\'t stop to ask', !s.pending && s.players[0].party.includes(r), s.pending && s.pending.prompt);
 }
 // ---- End Phase preview matches what really happens when nobody reacts
 {
