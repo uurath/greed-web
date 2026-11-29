@@ -28,6 +28,7 @@ function bucket(why) {
 }
 
 // Archetype decks (40 cards: 4 starters + 36). Encounter decks stay random.
+// With the Proposed 2.4 setup (startingHeroes 1) the 4 starters are shuffled into the deck and the bot picks 1 Hero.
 const ARCH = {
   beastman: { start: ['beastman', 'gutsmack', 'rix-the-ready', 'bonnie-big-back'],
     main: ['beastman', 'beastman', ...rep(['whip', 'javelin', 'sickle', 'bow', 'one-handed-sword', 'spear', 'battle-axe', 'knife', 'crossbow', 'helmet'], 3), 'berserker', 'berserker', 'barbarian', 'fili-fireforge'] },
@@ -166,10 +167,18 @@ if (require.main === module) {
     cur_pveVsAggro: [S, [{ style: 'pve' }, { style: 'aggro' }]],
     cur_aggroVsPve: [S, [{ style: 'aggro' }, { style: 'pve' }]],
   };
-  Object.assign(sets, mitch);
+  // Proposed 2.4 setup (1 starting Hero picked from the deck) against the 2.3 setup (4 starters).
+  // Run: node tests/balance.js 1000 setup
+  const S4 = Object.assign({}, S, { startingHeroes: 4 });
+  const setup = {
+    start1_mirror: [S, [B, B]], start4_mirror: [S4, [B, B]],
+    start1_aggroVsPve: [S, [{ style: 'aggro' }, { style: 'pve' }]], start4_aggroVsPve: [S4, [{ style: 'aggro' }, { style: 'pve' }]],
+  };
+  Object.assign(sets, mitch, setup);
+  const groups = { current: mitch, setup };
   Object.entries(sets).forEach(([k, [cfg, bo, variant]]) => {
-    if (sc === 'current' ? !(k in mitch) : (sc !== 'all' && sc !== k)) return;
-    if (sc === 'all' && k in mitch) return;
+    if (groups[sc] ? !(k in groups[sc]) : (sc !== 'all' && sc !== k)) return;
+    if (sc === 'all' && (k in mitch || k in setup)) return;
     console.log(report(runSet(k, cfg, bo, N, 77000, null, variant)));
   });
 }

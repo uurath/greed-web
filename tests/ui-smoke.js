@@ -16,10 +16,11 @@ const path = require('path');
     await page.screenshot({ path: `${out}/${name}-setup.png` });
     await page.fill('#seed', '42');
     await page.click('[data-ui=start]');
-    let clicks = 0;
+    let clicks = 0, confirms = 0;
     for (let i = 0; i < 160; i++) {
       if (await page.$('.win')) break;
       if (await page.$('.scrim .inspect')) { await page.click('.x-close'); continue; }
+      if (await page.$('.confirm-box')) { confirms++; await page.click(Math.random() < 0.8 ? '[data-ui=confirmyes]' : '[data-ui=confirmno]'); continue; }
       const can = await page.$$('.hcard.can, .unit.can, .mon.can, .tgt');
       if (can.length && Math.random() < 0.5) { await can[Math.floor(Math.random() * can.length)].click(); continue; }
       const btns = await page.$$('[data-act]');
@@ -29,7 +30,7 @@ const path = require('path');
     }
     const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     await page.screenshot({ path: `${out}/${name}-end.png` });
-    console.log(name, 'clicks', clicks, 'turn', await page.evaluate(() => Greed._app.state.turn), 'h-scroll', hscroll);
+    console.log(name, 'clicks', clicks, 'end-turn confirms', confirms, 'turn', await page.evaluate(() => Greed._app.state.turn), 'h-scroll', hscroll);
     await page.close();
   }
   await browser.close();

@@ -1,4 +1,4 @@
-// Greed rules config. Numbers from the rules doc (2.2), the 2.2 rulings as
+// Greed rules config. Numbers from the rules doc (2.3), the 2.2 rulings as
 // switches, and sim-test knobs. Defaults always match the doc. Flip one from the
 // Rules flags screen to test the other answer.
 (function (G) {
@@ -6,9 +6,10 @@
 
   // [key, default, label, group, note]
   const FLAGS = [
-    // Settled numbers (doc 2.1)
+    // Settled numbers (doc 2.3)
     ['startingLoot', 20, 'Starting loot', 'Rules 2.3', 'Setting up'],
     ['winLoot', 50, 'Win at end of turn with this much loot', 'Rules 2.3', 'How to win'],
+    ['startingHeroes', 1, 'Starting Heroes picked from your deck at setup (4 = the 2.3 setup)', 'Proposed 2.4', 'Jacob and Mitch, Nov 28 2026: start with 1 Hero, build up to 4 by playing them from hand. The doc still says 4 basic creatures'],
     ['startHand', 7, 'Opening hand size', 'Rules 2.3', 'Setting up'],
     ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.3', 'Decks and zones'],
     ['heroDeathLoss', 2, 'Loot lost when your Hero dies', 'Rules 2.3', 'End Phase'],
@@ -30,7 +31,7 @@
     ['R31_meleeIsMain', true, 'Melee is a Main Action, off = Quick (R31)', 'Rulings (2.2 and 2.3)', 'Settled 2.2: "Main Action, Melee"'],
     ['R31_companionsAttack', true, 'Companions can attack (R31)', 'Rulings (2.2 and 2.3)', 'Settled 2.2: 1 Main Action each, using their Attack'],
     ['R31_entryBlocksMainOnly', true, 'New Heroes only lose their Main Action on entry, off = all actions (R31)', 'Rulings (2.2 and 2.3)', 'Settled 2.2. Heroic Class and Subclass are not new Heroes'],
-    ['R31_startersActTurn1', true, 'Starting Heroes can act on turn 1 (R34, open)', 'Rulings (2.2 and 2.3)', 'They come into play during setup, not on turn 1'],
+    ['R31_startersActTurn1', true, 'Starting Heroes can act on turn 1 (R34, open; the switch keeps its old R31 name for replays)', 'Rulings (2.2 and 2.3)', 'They come into play during setup, not on turn 1'],
     ['R32_revertCarriesDamage', true, 'Heroic Class revert: damage carries over, set to 1 Health if lethal (R32)', 'Rulings (2.2 and 2.3)', 'Settled 2.2: 15 Health with 14 damage reverts to 10 Health with 9 damage'],
     // Sim tests Mitch asked for (Nov 28 2026). Not rules: defaults match the doc.
     ['monsterLootPer5Health', 0, 'Sim test: monster Reward = this much loot per 5 Health (0 = use the card)', 'Sim tests (not rules)', '2.3 made 2 per 5 Health the card Rewards, so leave at 0. Bonus loot text is unchanged'],

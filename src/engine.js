@@ -309,6 +309,46 @@
       return { start, main, ch1, mids, boss };
     }
 
+    // Starting Heroes. startingHeroes >= the deck's listed starters (4) is the 2.3 setup: the deck's
+    // 4 basic creatures go straight into play. Lower (Proposed 2.4, default 1): the starters are
+    // shuffled into the 40-card Main deck and each player picks that many Heroes from it, one at a time.
+    function pickMode(deck) { const n = Math.max(0, Math.floor(Number(cfg.startingHeroes) || 0)); return n < deck.start.length ? n : 0; }
+    function placeStarter(s, p, u) {
+      const P = s.players[p];
+      P.deck = P.deck.filter(x => x !== u);
+      P.party.push(u); creatureInit(s.objs[u]); s.objs[u].entered = 0;
+    }
+    function starterOptions(s, p) {
+      const seen = {}, out = [];
+      s.players[p].deck.forEach(u => {
+        const d = def(s, u);
+        if (!d || d.type !== 'Hero' || seen[d.id]) return;
+        seen[d.id] = 1;
+        const copies = s.players[p].deck.filter(x => s.objs[x].id === d.id).length;
+        out.push({ id: u, label: `${d.name} · ${d.health || 0} Health, ${d.attack || 0} Attack${d.armor ? ', ' + d.armor + ' Armor' : ''}${copies > 1 ? ` · ${copies} in deck` : ''}` });
+      });
+      return out.sort((a, b) => a.label.localeCompare(b.label));
+    }
+    // Ask the next player who still has starting Heroes to pick. Returns false when everyone is done.
+    function askStarter(s) {
+      for (let p = 0; p < 2; p++) {
+        const P = s.players[p];
+        if (!P.startPicks) continue;
+        const opts = starterOptions(s, p);
+        if (!opts.length) { P.startPicks = 0; log(s, `${P.name} has no Heroes in their deck to start with.`, p); continue; }
+        const n = P.party.length + 1, of = P.party.length + P.startPicks;
+        return ask(s, p, of > 1 ? `${P.name}: pick starting Hero ${n} of ${of} from your deck` : `${P.name}: pick your starting Hero from your deck`, opts, 'pickStarter', {});
+      }
+      return false;
+    }
+    function pickStarter(s, p, u) {
+      const P = s.players[p];
+      if (!P.deck.includes(u)) throw new Error('That Hero is not in your deck');
+      placeStarter(s, p, u);
+      P.startPicks--;
+      if (!askStarter(s)) finishSetup(s);
+    }
+
     function newGame(opts) {
       opts = opts || {};
       const seed = (opts.seed === undefined ? Math.floor(Math.random() * 1e9) : opts.seed) >>> 0;
@@ -319,22 +359,35 @@
       for (let p = 0; p < 2; p++) {
         const deck = (opts.decks && opts.decks[p]) || buildTestDeck(s);
         const P = { name: names[p], loot: cfg.startingLoot, deck: [], hand: [], stash: [], exhausted: [],
-          party: [], traps: [], encDeck: [], encounter: null, ch1: deck.ch1, heroesReward: false, deckList: deck };
+          party: [], traps: [], encDeck: [], encounter: null, ch1: deck.ch1, heroesReward: false, deckList: deck, startPicks: 0 };
         s.players.push(P);
-        deck.start.forEach(id => { const u = newObj(s, { kind: 'card', id, owner: p }); P.party.push(u); creatureInit(s.objs[u]); s.objs[u].entered = 0; });
-        deck.main.forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
-        shuffle(s, P.deck);
+        const picks = pickMode(deck);
+        if (picks) {
+          deck.start.concat(deck.main).forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
+          P.startPicks = picks;
+        } else {
+          deck.start.forEach(id => { const u = newObj(s, { kind: 'card', id, owner: p }); P.party.push(u); creatureInit(s.objs[u]); s.objs[u].entered = 0; });
+          deck.main.forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
+          shuffle(s, P.deck); // same order as 2.3, so old replays still play back
+        }
         P.encDeck = shuffle(s, deck.mids.slice()).concat([deck.boss]);
         P.encDeck.unshift(deck.ch1);
       }
+      s.setup = { first: opts.first, picks: s.players.some(P => P.startPicks) };
       log(s, `New game. Rules ${cfg.rulesVersion}. Seed ${seed}.`);
+      if (s.players.some(P => P.startPicks)) log(s, `Setup: each player picks ${cfg.startingHeroes} starting Hero${cfg.startingHeroes > 1 ? 'es' : ''} from their deck, face down. More Heroes come in from your hand, 1 per turn, up to ${cfg.maxHeroes}.`);
+      if (!askStarter(s)) finishSetup(s);
+      return s;
+    }
+    function finishSetup(s) {
       for (let p = 0; p < 2; p++) {
+        if (s.setup.picks) shuffle(s, s.players[p].deck); // picked from the open deck list, then shuffle
         draw(s, p, cfg.startHand);
-        log(s, `${pname(s, p)}'s party: ${s.players[p].party.map(u => nameOf(s, u)).join(', ')}.`, p);
+        log(s, `${pname(s, p)}'s party: ${s.players[p].party.map(u => nameOf(s, u)).join(', ') || 'none'}.`, p);
       }
       for (let p = 0; p < 2; p++) flipEncounter(s, p);
-      const rolls = [0, 0];
-      if (opts.first === 0 || opts.first === 1) s.active = opts.first;
+      const rolls = [0, 0], first = s.setup.first;
+      if (first === 0 || first === 1) s.active = first;
       else {
         do { rolls[0] = 1 + randInt(s, 6); rolls[1] = 1 + randInt(s, 6); } while (rolls[0] === rolls[1]);
         s.active = rolls[0] > rolls[1] ? 0 : 1;
@@ -344,7 +397,6 @@
       log(s, `${pname(s, s.active)} goes first.`);
       s.turn = 1; s.phase = 'start'; s.step = 0;
       run(s);
-      return s;
     }
 
     // ---------- phase machine ----------
@@ -524,6 +576,13 @@
       if (!k || !m.reward) return m.reward;
       return Math.max(1, Math.round(m.health * k / 5));
     }
+    function canCast(s, h, d) {
+      const need = d.cls;
+      if (!need || need === 'Neutral') return true;
+      if (heroClass(s, h) === need) return true;
+      const o = s.objs[h];
+      return need === 'Wizard' && !!o.subclass && def(s, o.subclass).id === 'runecaster';
+    }
     function canAttack(s, uid) {
       const o = s.objs[uid];
       if (!alive(s, uid)) return false;
@@ -582,7 +641,10 @@
               .forEach(h => A.push({ type: 'play', uid: u, target: h, source: u, label: `Use with ${nameOf(s, h)}` + cl }));
             else if (heroes(s, p).some(h => alive(s, h))) A.push({ type: 'play', uid: u, source: u, label: 'Use' + cl });
           } else if (d.type === 'Spell') {
-            A.push({ type: 'play', uid: u, source: u, label: 'Cast' + cl });
+            if (d.playAs === 'Reaction') return;
+            // Spells are cast by Heroes. A class Spell needs a Hero of that class (Runecaster counts as a Wizard).
+            const casters = heroes(s, p).filter(h => alive(s, h) && canCast(s, h, d) && (d.playAs !== 'Quick Action' || canQuick(s, h)));
+            casters.forEach(h => A.push({ type: 'play', uid: u, target: h, source: u, label: `Cast with ${nameOf(s, h)}` + cl }));
           } else if (d.type === 'Trap') {
             const cap = cfg.R29_trapsAtOnce;
             if (s.flags.trapsPlaced < 1 && (!cap || P.traps.length < cap)) A.push({ type: 'play', uid: u, source: u, label: 'Set face down (free, pay when sprung)' });
@@ -640,6 +702,7 @@
           if (def(s, u).type === 'Hero' && heroes(s, q).length >= cfg.maxHeroes) return; // can't spring with 4 Heroes
           if (c <= Q.loot) A.push({ type: 'spring', uid: u, source: u, label: `Spring Trap (${c} loot)` });
         });
+        if (H().reactionActions) H().reactionActions(s, api, q).forEach(x => A.push(x));
         A.push({ type: 'doneReacting', label: 'Done reacting' });
         return A;
       }
@@ -682,6 +745,7 @@
         case 'choose': {
           const pd = s.pending;
           s.pending = null;
+          if (pd.handler === 'pickStarter') { pickStarter(s, pd.player, a.id); return; }
           const fn = G.handlers.choices[pd.handler];
           if (!fn) throw new Error('No choice handler ' + pd.handler);
           fn(s, api, pd.ctx, a.id, pd.player);
@@ -743,8 +807,17 @@
             if (d.effects['On Play']) runOnPlay(s, a.uid);
             return;
           }
-          log(s, `${pname(s, q)} springs ${d.name}. ${d.effects['On Play'] || ''} (resolve by hand)`, q);
+          const th = H().cards[d.id];
           exhaustCard(s, a.uid, 'Trap sprung');
+          if (th && th.onSpring) { log(s, `${pname(s, q)} springs ${d.name}.`, q); th.onSpring(s, api, q, a.uid); }
+          else log(s, `${pname(s, q)} springs ${d.name}. ${d.effects['On Play'] || ''} (resolve by hand)`, q);
+          return;
+        }
+        case 'cardReaction': {
+          const q = opp(p);
+          s.objs[a.uid].used.reaction = true;
+          H().doReaction(s, api, a, q);
+          tookAction(s, a.uid, 'reaction');
           return;
         }
         case 'doneReacting': {
@@ -812,8 +885,9 @@
         return;
       }
       // Items (non-Gear) and Spells
-      if (target) { s.objs[target].used.quick = true; tookAction(s, target, 'quick'); }
-      log(s, `${P.name} uses ${d.name}${target ? ' with ' + nameOf(s, target) : ''}.`, p);
+      if (target && d.playAs === 'Quick Action') { s.objs[target].used.quick = true; tookAction(s, target, 'quick'); }
+      else if (target) tookAction(s, target, 'free');
+      log(s, `${P.name} ${d.type === 'Spell' ? 'casts' : 'uses'} ${d.name}${target ? ' with ' + nameOf(s, target) : ''}.`, p);
       removeFromZones(s, uid);
       s.players[p][cfg.gap_usedItemsExhaust ? 'exhausted' : 'stash'].push(uid);
       const h = H().cards[d.id];
@@ -835,17 +909,23 @@
       const p = s.active, q = opp(p);
       // all damage is dealt at once: compute every hit first, then apply
       const hits = [];
-      s.attacks.forEach(a => hits.push({ src: a.uid, target: a.target, dmg: attackDamage(s, a, false), side: p }));
+      s.attacks.forEach(a => hits.push({ src: a.uid, target: a.target, dmg: Math.max(0, attackDamage(s, a, false) - (a.reduce || 0)), side: p }));
       s.counters.forEach(c => hits.push({ src: c.uid, target: c.target, dmg: attackDamage(s, c, true), side: q }));
+      (s.trapHits || []).forEach(t => hits.push(Object.assign({ trap: true }, t)));
       if (hits.length) log(s, 'Combat damage resolves.');
       hits.forEach(h => {
-        if (!s.objs[h.src]) return;
+        if (!h.trap && !s.objs[h.src]) return;
         if (h.target === 'stash') { loseLoot(s, opp(h.side), cfg.stashHitLoss, `${nameOf(s, h.src)} hits the Stash`); return; }
         if (!s.objs[h.target]) return;
-        if (H().beforeHit && H().beforeHit(s, api, h)) return; // handler replaced the hit
-        damage(s, h.target, h.dmg, 'combat', h.side, nameOf(s, h.src));
+        if (!h.trap && H().beforeHit && H().beforeHit(s, api, h)) return; // handler replaced the hit
+        const t = s.objs[h.target];
+        if (t.dmgPool && t.dmgPool.turn === s.turn && t.dmgPool.n > 0 && h.dmg > 0) { // Tower Shield: 2 less total this turn
+          const r = Math.min(t.dmgPool.n, h.dmg); t.dmgPool.n -= r; h.dmg -= r;
+          log(s, `${nameOf(s, h.target)} takes ${r} less (${t.dmgPool.why}).`, t.owner);
+        }
+        damage(s, h.target, h.dmg, 'combat', h.side, h.trap ? h.name : nameOf(s, h.src));
       });
-      s.attacks = []; s.counters = [];
+      s.attacks = []; s.counters = []; s.trapHits = [];
     }
 
     // ---------- manual sandbox tools (playtest only) ----------
@@ -880,12 +960,49 @@
       if (a.op === 'killMonster') { const o = s.objs[a.uid]; if (o) damage(s, a.uid, 999, 'lose', a.player, '[manual]'); }
     }
 
+    // ---------- End Phase preview ----------
+    // Runs the rest of the turn on a copy, as if nobody reacts, and reports what changes.
+    // Same seed, so with no Reactions the real End Phase plays out exactly like this.
+    function previewEnd(state) {
+      if (!state || state.winner || state.pending || !['precombat', 'combat'].includes(state.phase)) return null;
+      const s = clone(state); s.log = [];
+      const p = s.active;
+      enterCombat(s);
+      const snap = {}, conds0 = {};
+      [0, 1].forEach(q => partyCreatures(s, q).forEach(u => { snap[u] = health(s, u); conds0[u] = (s.objs[u].conds || []).map(c => JSON.stringify(c)); }));
+      const loot0 = s.players.map(P => P.loot);
+      resolveCombat(s);
+      const afterCombat = {};
+      Object.keys(snap).forEach(u => { afterCombat[u] = s.objs[u] ? health(s, u) : 0; });
+      s.phase = 'end'; s.step = 0;
+      let stopped = null;
+      for (const step of ['encOwn', 'encOpp', 'rewards', 'deaths', 'guild']) {
+        try { endStep(s, step); } catch (e) { stopped = 'error'; break; }
+        if (s.pending) { stopped = s.pending.prompt; break; }
+        if (s.winner) break;
+      }
+      const hits = [];
+      Object.keys(snap).forEach(u => {
+        const o = state.objs[u];
+        const inParty = s.objs[u] && s.players[o.owner].party.includes(u);
+        const hpNow = inParty ? health(s, u) : 0;
+        const encTook = afterCombat[u] - hpNow; // damage after combat (Encounters and other End Phase effects)
+        const combatTook = snap[u] - afterCombat[u];
+        const newConds = inParty ? (s.objs[u].conds || []).filter(c => !conds0[u].includes(JSON.stringify(c))).map(c => c.name) : []; // new or renewed
+        if (!inParty || encTook > 0 || hpNow <= 0 || newConds.length) hits.push({ uid: u, owner: o.owner, name: nameOf(state, u),
+          took: encTook, combat: combatTook, left: Math.max(0, hpNow), dies: !inParty || hpNow <= 0, conds: newConds });
+      });
+      const loot = s.players.map((P, q) => P.loot - loot0[q]);
+      const wins = s.players[p].loot >= cfg.winLoot;
+      return { hits, loot, lootNow: s.players.map(P => P.loot), wins, stopped, lines: s.log.map(l => l.text) };
+    }
+
     const api = { db, cfg, rand, randInt, pick, shuffle, log, obj, def, nameOf, pname, newObj, creatureInit, gainLoot, loseLoot,
       stealLoot, moveTo, removeFromZones, draw, stashCard, exhaustCard, isHero, partyCreatures, heroes, heroClass, hasCond, addCond,
       untilEndOfThisTurn, untilStartOfNext, untilEndOfNext, stats, health, armorNow, alive, damage, heal, monstersOf,
       aliveMonsters, encDef, flipEncounter, ask, opp, zoneOf, cost, actor };
 
-    return { cfg, db, newGame, legalActions, apply, actor, api, stats: (s, u) => stats(s, u),
+    return { cfg, db, newGame, legalActions, apply, actor, api, previewEnd, stats: (s, u) => stats(s, u),
       health: (s, u) => health(s, u), armorNow: (s, u) => armorNow(s, u), alive: (s, u) => alive(s, u),
       def: (s, u) => def(s, u), nameOf: (s, u) => nameOf(s, u), zoneOf: (s, u) => zoneOf(s, u),
       canFlee: (s, p) => canFlee(s, p), aliveMonsters: (s, p) => aliveMonsters(s, p), encDef: (s, p) => encDef(s, p) };
