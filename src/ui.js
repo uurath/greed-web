@@ -18,6 +18,7 @@
     config: null, solo: true, bot: false, botType: 'default', sel: null, inspect: null, drawer: null, tgtFilter: null,
     shownActor: null, overlay: 'setup', botTimer: null, scroll: {},
     reveal: null, hints: true, hint: null, hintTimer: null, fxState: null, seen: { 0: 0, 1: 0 },
+    net: null, // online room: { role: 'host' | 'guest', seat, code, sess, ... } (see "online" below)
   };
 
   // ---------- icons (simple original glyphs) ----------
@@ -75,20 +76,24 @@
     save(); render();
   }
   function clearSel() { app.sel = null; app.inspect = null; app.tgtFilter = null; }
-  function act(a) {
+  // from === 'remote': the online guest's move, checked and applied here on the host.
+  function act(a, from) {
     if (!a) return;
+    if (isGuest()) { guestAct(a); return; }
+    const remote = from === 'remote';
     try {
       app.history.push(app.state);
       if (app.history.length > 300) app.history.shift();
       const who = app.engine.actor(app.state);
       if (who === 0 || who === 1) app.seen[who] = app.state.log.length; // what follows this move still makes the recap
       app.state = app.engine.apply(app.state, a);
-      if (a.type !== 'manual' && G.sfx && !(app.bot && who === 1)) G.sfx.play('tap');
+      if (a.type !== 'manual' && G.sfx && !(app.bot && who === 1) && !remote) G.sfx.play('tap');
       app.actions.push(a);
-      app.inspect = null; app.tgtFilter = null;
+      if (!remote) { app.inspect = null; app.tgtFilter = null; }
       if (a.type !== 'manual') app.sel = keepSel();
     } catch (e) {
       app.history.pop();
+      if (remote) { netSay({ t: 'flash', msg: 'That move is not allowed right now: ' + e.message }); netPush(); return; }
       console.error(e);
       flash('That move is not allowed right now: ' + e.message);
     }
@@ -120,7 +125,7 @@
   // finished game can undo anything.
   function undoSteps() {
     const h = app.history, s = S();
-    if (!h.length) return 0;
+    if (!h.length || app.net) return 0; // online: no take-backs (a move can reveal a card or a roll)
     if (app.solo || (s && s.winner)) return 1;
     const actorOf = st => app.engine.actor(st);
     if (app.bot) {
@@ -138,8 +143,10 @@
     save(); render();
   }
   function save() {
-    if (!app.state) return;
-    store.set('save', { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType });
+    if (!app.state || isGuest()) return; // the guest only holds a view; the host keeps the game
+    const rec = { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType };
+    if (app.net) { store.set('netsave', Object.assign(rec, { code: app.net.code, gameId: app.net.gameId })); netRemember(); netPush(); return; }
+    store.set('save', rec);
   }
   function replay(saved) {
     app.config = Object.assign(G.defaultConfig(), saved.config || {});
@@ -165,6 +172,345 @@
     clearTimeout(flashTimer); flashTimer = setTimeout(() => { el.hidden = true; }, 3200);
   }
 
+  // ---------- online ----------
+  // The host runs the real game here, exactly like hot-seat, and after every change sends the guest
+  // a redacted copy (Greed.online.viewFor) with the moves the guest may make. The guest's screen
+  // draws that copy; its taps go back to the host, which checks and applies them. src/online.js
+  // has the room protocol, src/net.js the connection (PeerJS, or BroadcastChannel with ?net=local).
+  const isGuest = () => !!(app.net && app.net.role === 'guest');
+  const isHost = () => !!(app.net && app.net.role === 'host');
+  function remoteTurn(a) {
+    if (a === null || a === undefined) return false;
+    if (app.bot) return a === 1;
+    if (app.net) return a !== app.net.seat;
+    return false;
+  }
+  function peerName() {
+    const n = app.net;
+    if (!n) return '';
+    if (n.role === 'host') { const g = n.sess && n.sess.guest(); return g ? g.name : 'your opponent'; }
+    return n.hostName || 'the host';
+  }
+  function peerOnline() {
+    const n = app.net;
+    if (!n) return false;
+    if (n.role === 'host') { const g = n.sess && n.sess.guest(); return !!(g && g.online); }
+    return n.status === 'connected';
+  }
+  function waitMsg(actor) {
+    const name = esc(S().players[actor].name);
+    if (app.bot) return `<b>${name}</b> is thinking...`;
+    if (!peerOnline()) return `<span class="warn">Waiting for <b>${name}</b> to reconnect.</span>`;
+    return `<b>${name}</b> to act.`;
+  }
+  // the moves this screen may make: the guest's come from the host
+  function legalNow() {
+    const s = S();
+    if (isGuest()) return app.net.actsFor === s && !app.net.busy ? app.net.acts : [];
+    const acts = E().legalActions(s);
+    if (app.net && remoteTurn(E().actor(s))) return [];
+    return acts;
+  }
+  const netRender = () => { if (app.overlay !== 'setup') render(); }; // never wipe a half-typed setup screen
+  function netSay(msg) { if (isHost() && app.net.sess) app.net.sess.say(msg); }
+  function setUrl(k, code) {
+    try { const u = new URL(location.href); u.searchParams.delete('room'); u.searchParams.delete('host'); if (k) u.searchParams.set(k, code); history.replaceState(null, '', u.toString()); } catch (e) { /* sandboxed */ }
+  }
+  function inviteLink(code) {
+    try { const u = new URL(location.href); u.searchParams.delete('host'); u.searchParams.set('room', code); u.hash = ''; return u.toString(); } catch (e) { return code; }
+  }
+  const fresh = r => !!(r && r.code && Date.now() - (r.t || 0) < 24 * 3600e3);
+  function flagsSummary(cfg) {
+    const d = G.defaultConfig();
+    const changed = G.CONFIG_FLAGS.filter(f => cfg && cfg[f.key] !== undefined && cfg[f.key] !== d[f.key]);
+    return changed.length ? `${changed.length} flag${changed.length > 1 ? 's' : ''} changed (${changed.slice(0, 3).map(f => f.label).join('; ')}${changed.length > 3 ? '; ...' : ''})` : 'the default flags';
+  }
+  // kept so a reload (or a phone that dropped the tab) can open the same room again
+  function netRemember() {
+    const n = app.net;
+    if (!n) return;
+    if (n.role === 'host') { const g = n.sess && n.sess.guest(); store.set('net.host', { code: n.code, name: n.name, config: n.config, first: n.first, gameId: n.gameId, guest: g ? { name: g.name, token: g.token } : (n.guestSaved || null), t: Date.now() }); }
+    else store.set('net.guest', { code: n.code, name: n.name, token: n.token, gameId: n.gameId, t: Date.now() });
+  }
+
+  // ----- host -----
+  function hostRoom(r) {
+    app.bot = false; app.solo = false; app.pickOnline = true;
+    app.net = { role: 'host', seat: 0, code: r.code, name: r.name, config: r.config || G.defaultConfig(), first: r.first || 'roll', gameId: r.gameId || null, status: 'opening', guestSaved: r.guest || null, guestHints: false };
+    setUrl('host', r.code);
+    const n = app.net;
+    try {
+      n.sess = G.online.host({ code: r.code, hostName: r.name, guest: r.guest }, {
+        onReady: () => { n.status = 'open'; netRender(); },
+        onStatus: (k) => { n.status = k; netRender(); },
+        onError: m => { n.status = 'error'; n.error = m; netRender(); },
+        onGuest: info => {
+          n.guestHints = info.hints; netRemember();
+          flash(info.rejoin ? `${info.name} is back.` : `${info.name} joined the room.`);
+          if (app.state && n.gameId) netHint();
+          netRender();
+        },
+        onGuestGone: why => { flash(why === 'left' ? `${peerName()} left the room. They can come back with the same code.` : `Lost the connection to ${peerName()}. Waiting for them to come back.`); netRender(); },
+        onAction: (a, k) => netGuestAction(a, k),
+        onHints: on => { n.guestHints = on; netHint(); },
+      });
+    } catch (e) { n.status = 'error'; n.error = e.message; }
+    netRemember();
+  }
+  function netLobbyPush() {
+    const n = app.net;
+    if (!isHost() || !n.sess) return;
+    n.sess.push({ t: 'lobby', hostName: n.name, first: n.first, rules: flagsSummary(n.config) });
+  }
+  function netStart() {
+    const n = app.net, g = n.sess && n.sess.guest();
+    if (!g || !g.online) { flash('Wait for your opponent to join first.'); return; }
+    const sel = $('#netfirst'); if (sel) n.first = sel.value;
+    n.gameId = G.net.randomId();
+    app.config = Object.assign(G.defaultConfig(), n.config); app.bot = false; app.solo = false;
+    const names = [n.name, g.name];
+    n.sess.push({ t: 'start', gameId: n.gameId, texts: app.texts, config: app.config, names });
+    newGame({ seed: Math.floor(Math.random() * 1e9), names, first: n.first === 'roll' ? undefined : +n.first });
+  }
+  // after every change: the guest's copy, its moves, and (on its turn) its End Phase preview
+  function netPush() {
+    const n = app.net;
+    if (!isHost() || !n.sess || !n.gameId || !app.state) return;
+    const s = S(), e = E(), who = e.actor(s);
+    const acts = who === 1 ? e.legalActions(s) : [];
+    let pv = null;
+    if (who === 1 && s.active === 1) { try { pv = e.previewEnd(s); } catch (x) { pv = null; } }
+    n.sess.push({ t: 'state', gameId: n.gameId, n: app.actions.length, view: G.online.viewFor(e, s, 1, { acts }), acts, pv });
+    netHint();
+  }
+  function netHint() {
+    const n = app.net;
+    if (!isHost()) return;
+    clearTimeout(n.hintTimer);
+    const s = S();
+    if (!n.guestHints || !s || s.winner || E().actor(s) !== 1 || (s.pending && s.pending.handler === 'mulligan')) return;
+    const at = app.actions.length, gid = n.gameId;
+    n.hintTimer = setTimeout(() => {
+      if (S() !== s) return;
+      let h = null;
+      try { h = G.makeHinter(E(), { timeMs: 400 })(s); } catch (e) { h = null; }
+      if (S() === s && h) n.sess.push({ t: 'hint', gameId: gid, n: at, h });
+    }, 150);
+  }
+  function netGuestAction(a, k) {
+    if (!app.state || !app.net.gameId || !a || typeof a !== 'object' || k !== app.actions.length) { netPush(); return; }
+    if (a.type === 'manual') {
+      // Manual fixes from the guest may only touch cards the guest can see
+      if (a.uid && !G.online.viewFor(E(), S(), 1).objs[a.uid]) { netSay({ t: 'flash', msg: 'You can only fix cards you can see.' }); netPush(); return; }
+      a.by = 1;
+    } else if (E().actor(S()) !== 1) { netPush(); return; }
+    act(a, 'remote');
+  }
+
+  // ----- guest -----
+  function netJoin(codeIn, name) {
+    const code = G.net.cleanCode(codeIn);
+    if (code.length !== 5) { flash('Room codes are 5 letters and numbers.'); return; }
+    if (app.net) netLeave();
+    const saved = store.get('net.guest');
+    const same = fresh(saved) && saved.code === code;
+    app.bot = false; app.solo = false; app.pickOnline = true;
+    app.state = null; app.engine = null; app.history = []; app.actions = []; clearSel();
+    app.net = { role: 'guest', seat: 1, code, name, token: same && saved.token ? saved.token : G.net.randomId() + G.net.randomId(), gameId: same ? saved.gameId : null,
+      status: 'connecting', n: -1, acts: [], actsFor: null, busy: false };
+    const n = app.net;
+    setUrl('room', code); netRemember();
+    app.overlay = 'lobby';
+    try {
+      n.sess = G.online.guest({ code, name, token: n.token, hints: app.hints }, {
+        onStatus: (k, tries) => { n.status = k; n.tries = tries; netRender(); },
+        onWelcome: m => { n.hostName = m.hostName; if (!app.state) app.overlay = 'lobby'; netRender(); },
+        onReject: why => {
+          netLeave(); app.overlay = 'setup'; render();
+          flash(why === 'full' ? 'That room already has two players.' : 'Your copy of Greed is a different version from the host’s. Both of you reload the page, then try again.');
+        },
+        onLobby: m => { n.lobby = m; n.hostName = m.hostName; app.state = null; app.overlay = 'lobby'; netRender(); },
+        onStart: m => {
+          if (m.texts && JSON.stringify(m.texts) !== JSON.stringify(app.texts)) { try { useTexts(m.texts); } catch (e) { flash('Could not read the host’s card data.'); } }
+          app.config = Object.assign(G.defaultConfig(), m.config || {});
+          app.engine = G.createEngine(app.db, app.config);
+          n.fresh = n.gameId !== m.gameId; n.gameId = m.gameId; netRemember();
+          app.state = null; app.history = []; app.actions = []; clearSel(); app.drawer = null; app.hint = null; app.fxState = null; app.confirm = null;
+          app.reveal = n.fresh ? 'pending' : 'done'; app.seen = { 0: 0, 1: 0 }; n.n = -1;
+          app.startOpts = { names: m.names };
+        },
+        onState: m => {
+          if (!app.engine || m.gameId !== n.gameId) { n.sess.sync(); return; }
+          const first = !app.state;
+          app.state = m.view; n.n = m.n; n.acts = m.acts || []; n.actsFor = app.state; n.pv = m.pv || null; n.busy = false; clearTimeout(n.busyTimer);
+          if (first) { app.shownActor = E().actor(app.state); if (!n.fresh) { app.seen = { 0: m.view.log.length, 1: m.view.log.length }; app.reveal = 'done'; } }
+          if (app.sel && !n.acts.some(x => x.source === app.sel)) app.sel = null;
+          if (app.overlay === 'lobby') app.overlay = null;
+          if (m.n % 10 === 0) netRemember();
+          netRender();
+        },
+        onHint: m => { if (m.gameId === n.gameId && m.n === n.n && m.h && app.state) { app.hint = { state: app.state, h: m.h }; if (app.overlay !== 'setup') applyHint(); } },
+        onFlash: m => { n.busy = false; flash(m.msg); netRender(); },
+        onBye: () => { const who = peerName(); netLeave(); app.overlay = 'setup'; render(); flash(`${who} closed the room.`); },
+      });
+    } catch (e) { n.status = 'error'; n.error = e.message; }
+    render();
+  }
+  function guestAct(a) {
+    const n = app.net;
+    if (n.busy || !n.sess) return;
+    if (!n.sess.connected()) { flash('Not connected right now. Reconnecting...'); return; }
+    if (E().actor(S()) === n.seat) app.seen[n.seat] = S().log.length;
+    if (a.type === 'manual') a.by = n.seat;
+    n.busy = true;
+    n.sess.act(a, n.n);
+    if (a.type !== 'manual' && G.sfx) G.sfx.play('tap');
+    app.inspect = null; app.tgtFilter = null; app.confirm = null;
+    clearTimeout(n.busyTimer);
+    n.busyTimer = setTimeout(() => { if (n.busy) { n.busy = false; n.sess.sync(); netRender(); } }, 6000);
+    render();
+  }
+
+  // ----- both -----
+  function netLeave() {
+    const n = app.net;
+    if (!n) return;
+    try { if (n.sess) n.sess.close(); } catch (e) { /* already closed */ }
+    clearTimeout(n.hintTimer); clearTimeout(n.busyTimer);
+    store.set(n.role === 'host' ? 'net.host' : 'net.guest', null);
+    if (n.role === 'host') store.set('netsave', null);
+    app.net = null; app.state = null; app.engine = null; app.history = []; app.actions = []; clearSel(); app.drawer = null; app.confirm = null;
+    setUrl(null);
+  }
+  function netClick(u) {
+    const n = app.net;
+    const nameIn = () => { const v = (($('#netname') || {}).value || '').trim().slice(0, 24); if (v) store.set('netname', v); return v; };
+    if (u === 'netcreate') {
+      const name = nameIn() || 'Player 1';
+      const config = readFlags();
+      if (app.net) netLeave();
+      hostRoom({ code: G.net.makeCode(), name, config });
+      app.overlay = 'lobby'; netLobbyPush(); render();
+    }
+    if (u === 'netjoin') {
+      const code = G.net.cleanCode(($('#netcode') || {}).value);
+      if (code.length !== 5) { flash('Type the 5-letter room code first.'); const el = $('#netcode'); if (el) el.focus(); return; }
+      netJoin(code, nameIn() || 'Player 2');
+    }
+    if (u === 'netreopen') { const r = store.get('net.host'); if (fresh(r)) netResumeHost(r); }
+    if (u === 'netrejoin') { const r = store.get('net.guest'); if (fresh(r)) netJoin(r.code, r.name); }
+    if (u === 'netstart' && isHost()) netStart();
+    if (u === 'netleave') { netLeave(); app.pickOnline = true; app.overlay = 'setup'; render(); }
+    if (u === 'netlobby' && isHost()) { app.overlay = 'lobby'; netLobbyPush(); render(); }
+    if (u === 'netroom' && n) { app.overlay = app.state ? null : 'lobby'; render(); }
+    if (u === 'netcopy' && n) copy(inviteLink(n.code));
+    if (u === 'netcopycode' && n) copy(n.code);
+  }
+  function netResumeHost(r) {
+    hostRoom(r);
+    const ns = store.get('netsave');
+    if (r.gameId && ns && ns.gameId === r.gameId && ns.actions) {
+      app.net.sess.push({ t: 'start', gameId: r.gameId, texts: app.texts, config: Object.assign(G.defaultConfig(), ns.config || {}), names: ns.startOpts && ns.startOpts.names });
+      replay(Object.assign({}, ns, { solo: false, bot: false }));
+      netPush();
+      flash(`Room ${r.code} is open again. ${peerName()} reconnects on their own.`);
+    } else { app.net.gameId = null; app.overlay = 'lobby'; netLobbyPush(); render(); }
+  }
+  // ?host=CODE: this browser made that room, so open it again. ?room=CODE: join it.
+  function netBoot() {
+    let q;
+    try { q = new URLSearchParams(location.search); } catch (e) { return false; }
+    const hostCode = q.get('host'), roomCode = q.get('room');
+    if (hostCode) {
+      const r = store.get('net.host');
+      if (fresh(r) && r.code === hostCode) { netResumeHost(r); return true; }
+      setUrl(null);
+    }
+    if (roomCode) {
+      const code = G.net.cleanCode(roomCode), r = store.get('net.guest');
+      if (fresh(r) && r.code === code && r.name) { netJoin(code, r.name); return true; }
+      app.pickOnline = true; app.joinCode = code; app.overlay = 'setup'; render();
+      const el = $('#netname'); if (el && !el.value) el.focus();
+      return true;
+    }
+    return false;
+  }
+  function netStatusText() {
+    const n = app.net;
+    if (!n) return '';
+    if (n.status === 'error') return n.error || 'Something went wrong with the connection.';
+    if (n.role === 'host') return ({
+      opening: 'Opening the room...', open: '', 'server-lost': 'Lost the connection server, retrying. A game already joined keeps going.',
+      'code-busy': 'Opening the room again. The old tab still holds the code on the server; this can take up to a minute.',
+    })[n.status] || '';
+    return ({
+      connecting: `Connecting to room ${n.code}...`, connected: '',
+      'no-room': `No room ${n.code} is open right now. Still trying. Check the code, or ask the host to open the room.`,
+      server: 'Can’t reach the connection server. Check your internet. Still trying...',
+      lost: `Connection lost. Reconnecting to room ${n.code}...`,
+    })[n.status] || '';
+  }
+  function codeHTML(code, small) { return `<div class="room-code${small ? ' small' : ''}" aria-label="Room code ${esc(code.split('').join(' '))}">${code.split('').map(c => `<span>${esc(c)}</span>`).join('')}</div>`; }
+  function netPanelHTML() {
+    const n = app.net;
+    let h = '<div class="online-only net-panel">';
+    if (n) {
+      const playing = !!(app.state && !app.state.winner);
+      h += `<p class="net-now">${isHost() ? 'Hosting' : 'In'} room <b>${esc(n.code)}</b>${peerOnline() ? ` with <b>${esc(peerName())}</b>` : ''}.</p>
+        <div class="start-acts"><button class="btn gold" data-ui="netroom">${playing ? 'Back to game' : 'Back to the room'}</button><button class="btn ghost" data-ui="netleave">Leave room</button></div>`;
+    } else {
+      const rh = store.get('net.host'), rg = store.get('net.guest');
+      h += `<label class="field" for="netname">Your name<input id="netname" type="text" maxlength="24" autocomplete="nickname" value="${esc(store.get('netname') || '')}" placeholder="Jacob"></label>
+        <div class="net-row"><button class="btn gold" data-ui="netcreate">Create a room</button></div>
+        <div class="net-or"><span>or join a room</span></div>
+        <div class="net-row"><input id="netcode" class="code-in" type="text" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Room code" value="${esc(app.joinCode || '')}"><button class="btn${app.joinCode ? ' gold' : ''}" data-ui="netjoin">Join</button></div>
+        ${fresh(rh) ? `<div class="net-row"><button class="btn" data-ui="netreopen">Reopen room ${esc(rh.code)}</button></div>` : ''}
+        ${fresh(rg) ? `<div class="net-row"><button class="btn" data-ui="netrejoin">Rejoin room ${esc(rg.code)}</button></div>` : ''}`;
+    }
+    h += `<p class="note">The host plays as Player 1 and their rules flags and card data are used. The connection is direct between your two browsers (WebRTC); the free PeerJS service only introduces them. No account. If a tab drops or a phone sleeps, open the same link again and the game picks up where it was.</p></div>`;
+    return h;
+  }
+  function lobbyHTML() {
+    const n = app.net, host = isHost();
+    const g = host && n.sess ? n.sess.guest() : null;
+    const st = netStatusText();
+    const seat = (on, name, sub) => `<div class="seat ${on}"><span class="dot" aria-hidden="true"></span><span><b>${esc(name)}</b><small>${esc(sub)}</small></span></div>`;
+    let body;
+    if (host) {
+      const gs = g ? (g.online ? 'on' : 'off') : 'wait';
+      const opp = g ? g.name : 'Player 2';
+      body = `${codeHTML(n.code)}
+        <p class="note center">Send your opponent this code, or the invite link. They pick Online, type the code and tap Join.</p>
+        <div class="net-row center"><button class="btn" data-ui="netcopy">Copy invite link</button><button class="btn ghost" data-ui="netcopycode">Copy code</button></div>
+        <div class="seats">${seat('on', n.name, 'You · host · Player 1')}${seat(gs, g ? g.name : 'Waiting for a player...', g ? (g.online ? 'Player 2 · connected' : 'Player 2 · reconnecting...') : 'They join with the code')}</div>
+        <label class="field" for="netfirst">Who goes first<select id="netfirst"><option value="roll"${n.first === 'roll' ? ' selected' : ''}>Roll a d6</option><option value="0"${n.first === '0' ? ' selected' : ''}>${esc(n.name)}</option><option value="1"${n.first === '1' ? ' selected' : ''}>${esc(opp)}</option></select></label>
+        <div class="start-acts"><button class="btn gold" data-ui="netstart" ${g && g.online ? '' : 'disabled'}>${app.state && n.gameId ? 'Start a new game' : 'Start game'}</button>${app.state && !app.state.winner && n.gameId ? '<button class="btn" data-ui="close">Back to game</button>' : ''}<button class="btn ghost" data-ui="netleave">Leave room</button></div>
+        <p class="note">Rules: ${esc(flagsSummary(n.config))}. To change them, leave the room, set the flags on the setup screen and make a new room.</p>`;
+    } else {
+      const on = n.status === 'connected';
+      const host0 = n.hostName || 'Host';
+      body = `${codeHTML(n.code, true)}
+        <div class="seats">${seat(on ? 'on' : 'wait', host0, on ? 'Host · Player 1 · connected' : 'Host · Player 1')}${seat(on ? 'on' : 'wait', n.name, 'You · Player 2')}</div>
+        <p class="net-wait">${on ? (app.engine && n.gameId && !app.state ? 'Starting...' : `Waiting for <b>${esc(host0)}</b> to start the game.`) : 'Connecting...'}</p>
+        ${n.lobby && n.lobby.rules ? `<p class="note center">Rules: ${esc(n.lobby.rules)}.</p>` : ''}
+        <div class="start-acts"><button class="btn ghost" data-ui="netleave">Leave room</button></div>`;
+    }
+    return `<div class="menu lobby"><div class="box"><h1>Greed</h1><div class="tagline">Online room</div>
+      <div class="card-panel">${body}${st ? `<p class="net-status" role="status">${esc(st)}</p>` : ''}</div></div></div>`;
+  }
+  function netPill() {
+    if (!app.net) return '';
+    const on = peerOnline(), name = peerName();
+    return `<span class="net-pill ${on ? 'on' : 'off'}" role="status" title="${esc(on ? `${name} is connected` : `${name} is not connected`)} · room ${esc(app.net.code)}"><span class="dot" aria-hidden="true"></span><span class="lbl">${esc(name)}</span><span class="sr">${on ? 'connected' : 'not connected'}</span></span>`;
+  }
+  // the guest can't play without the host: cover the board until the link is back
+  function netLostHTML() {
+    if (!isGuest() || !app.state || app.net.status === 'connected') return '';
+    return `<div class="scrim center net-lost"><div class="win-box" role="alertdialog" aria-label="Connection lost"><h2>Reconnecting...</h2>
+      <p>${esc(netStatusText() || 'Connection lost.')}</p><p class="note">Your game is safe on ${esc(peerName())}'s side.</p>
+      <div style="display:flex;gap:8px;justify-content:center"><button class="btn ghost" data-ui="netleave">Leave room</button></div></div></div>`;
+  }
+
   // ---------- art ----------
   // Art is keyed by card or Encounter ID: art/<id>.png. The built single file
   // embeds whatever is in art/ (see build.py); missing art shows a placeholder sigil.
@@ -188,9 +534,10 @@
   // there were levels (or the old 'test' bot) all play on with the default AI.
   function aiLevel() { return G.AI_DEFAULT || 'normal'; }
   function aiName() { return 'AI'; }
-  function viewer() { return app.solo ? null : E().actor(S()); }
-  function canSeeHand(p) { if (app.solo) return true; if (app.bot) return p === 0; return viewer() === p; }
+  function viewer() { if (app.net) return app.net.seat; return app.solo ? null : E().actor(S()); }
+  function canSeeHand(p) { if (app.net) return p === app.net.seat; if (app.solo) return true; if (app.bot) return p === 0; return viewer() === p; }
   function bottomPlayer() {
+    if (app.net) return app.net.seat;
     if (app.solo || app.bot) return 0;
     const a = E().actor(S());
     if (a !== null && a !== undefined) app.lastBottom = a;
@@ -404,7 +751,7 @@
     const actor = e.actor(s);
     const pi = PHASE_ORDER.indexOf(s.phase);
     const phases = PHASE_ORDER.map((ph, i) => `<span class="ph${ph === s.phase ? ' now' : i < pi ? ' done' : ''}" title="${esc(G.PHASE_NAMES[ph])}">${esc(G.PHASE_NAMES[ph])}</span>`).join('');
-    const botTurn = app.bot && actor === 1;
+    const botTurn = remoteTurn(actor);
     let acts = '';
     if (!s.winner && !s.pending && !botTurn) {
       acts = app.actions_now.map((a, i) => [a, i]).filter(([a]) => !a.source).map(([a, i]) => {
@@ -416,7 +763,7 @@
     const alarm = s.phase === 'reaction' && !botTurn;
     let msg;
     if (s.winner) msg = `<b>${esc(s.players[s.winner.player].name)} wins.</b> ${esc(s.winReason)}`;
-    else if (botTurn) msg = `<b>${esc(s.players[1].name)}</b> is thinking...`;
+    else if (botTurn) msg = waitMsg(actor);
     else if (alarm) msg = `<span class="warn">${incoming} attack${incoming === 1 ? '' : 's'} incoming.</span> <b>${esc(s.players[actor].name)}</b>, react or pass.`;
     else {
       const last = [...s.log].reverse().find(l => !l.text.startsWith('---'));
@@ -438,7 +785,8 @@
     const s = S(), e = E(), acts = app.actions_now;
     const actor = e.actor(s);
     if (s.winner) return `<div class="tray idle"><div class="t-head"><span class="t-hint">Game over. Undo, or start a new game from the menu.</span></div></div>`;
-    if (app.bot && actor === 1) return `<div class="tray idle"><div class="t-head"><span class="t-hint">${esc(S().players[1].name)} is taking its turn.</span></div></div>`;
+    if (remoteTurn(actor)) return `<div class="tray idle"><div class="t-head"><span class="t-hint">${esc(S().players[actor].name)} is taking ${app.bot ? 'its' : 'their'} turn.${app.net && !peerOnline() ? ' Their connection dropped; the game waits for them.' : ''}</span></div></div>`;
+    if (isGuest() && app.net.busy) return `<div class="tray idle"><div class="t-head"><span class="t-hint">Sending your move...</span></div></div>`;
     if (s.pending) {
       const btns = acts.map((a, i) => `<button class="btn${isObj(a.id) ? '' : ' gold'}" data-act="${i}">${esc(a.label)}</button>`).join('');
       return `<div class="tray prompt" role="group" aria-label="Choice"><div class="t-head"><span class="t-title">${esc(s.pending.prompt)}</span>
@@ -544,8 +892,8 @@
     let title = '', body = '';
     if (d === 'log') {
       title = 'Game log';
-      body = `<div class="start-acts" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" data-ui="copylog">Copy log</button><button class="btn small" data-ui="copyreplay">Copy replay (for bug reports)</button></div>
-        <p class="note">Seed ${s.seed} · ${esc(s.players[s.first].name)} went first · newest first</p>
+      body = `<div class="start-acts" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" data-ui="copylog">Copy log</button>${isGuest() ? '' : '<button class="btn small" data-ui="copyreplay">Copy replay (for bug reports)</button>'}</div>
+        <p class="note">${s.seed === null ? 'Online game (the seed stays with the host)' : 'Seed ' + s.seed} · ${esc(s.players[s.first].name)} went first · newest first</p>
         <div class="log">${s.log.slice(-400).reverse().map(l => {
           const c = l.text.startsWith('---') ? 'turn' : l.text.startsWith('[manual]') ? 'man' : (l.p === 0 ? 'p0' : l.p === 1 ? 'p1' : '');
           return `<div class="${c}">${esc(l.text)}</div>`;
@@ -593,6 +941,8 @@
     const s = S();
     if (!s || s.winner || s.pending || !['precombat', 'combat'].includes(s.phase)) return null;
     if (app.bot && s.active === 1) return null;
+    if (app.net && s.active !== app.net.seat) return null;
+    if (isGuest()) return app.net.actsFor === s ? app.net.pv : null; // worked out by the host, which can see the dice
     if (app._pvFor === s) return app._pv;
     let pv = null;
     try { pv = E().previewEnd(s); } catch (e) { pv = null; }
@@ -622,29 +972,35 @@
     if (!s.winner || app.hideWin) return '';
     return `<div class="scrim center"><div class="win-box" role="dialog" aria-label="Game over"><div class="win">${esc(s.players[s.winner.player].name)} wins</div>
       <p>${esc(s.winReason)}. Turn ${s.turn}.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn gold" data-ui="setup">New game</button><button class="btn" data-ui="undo">Undo last move</button><button class="btn ghost" data-ui="hidewin">See the board</button></div></div></div>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${app.net
+        ? (isGuest() ? `<p class="note" style="width:100%;text-align:center">${esc(peerName())} can start a rematch from the room.</p>` : '<button class="btn gold" data-ui="netlobby">Rematch</button>')
+          + '<button class="btn ghost" data-ui="hidewin">See the board</button><button class="btn ghost" data-ui="netleave">Leave room</button>'
+        : '<button class="btn gold" data-ui="setup">New game</button><button class="btn" data-ui="undo">Undo last move</button><button class="btn ghost" data-ui="hidewin">See the board</button>'}</div></div></div>`;
   }
   function setupHTML() {
     const cfg = Object.assign(G.defaultConfig(), app.config || {});
     const groups = {};
     G.CONFIG_FLAGS.forEach(f => { (groups[f.group] = groups[f.group] || []).push(f); });
     const saved = store.get('save');
+    const mode = app.net || app.pickOnline ? 'online' : app.bot ? 'ai' : 'hotseat';
     let h = `<div class="menu"><div class="box"><h1>Greed</h1><div class="tagline">A dungeon-crawl card game · rules ${esc(G.RULES_VERSION)}</div>
       <div class="card-panel">
       <div class="modes" role="radiogroup" aria-label="Mode">
-        <label class="mode"><input type="radio" name="mode" value="hotseat" ${app.bot ? '' : 'checked'}><span><b>Hot-seat</b><small>2 players, 1 screen</small></span></label>
-        <label class="mode"><input type="radio" name="mode" value="ai" ${app.bot ? 'checked' : ''}><span><b>Play vs AI</b><small>You against the computer</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="hotseat" ${mode === 'hotseat' ? 'checked' : ''}><span><b>Hot-seat</b><small>2 players, 1 screen</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="ai" ${mode === 'ai' ? 'checked' : ''}><span><b>Play vs AI</b><small>You against the computer</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="online" ${mode === 'online' ? 'checked' : ''}><span><b>Online</b><small>Room code, 2 devices</small></span></label>
       </div>
-      <div class="grid2">
+      ${netPanelHTML()}
+      <div class="grid2 local-only">
         <label class="field" for="n0">Player 1<input id="n0" type="text" value="${esc((app.startOpts && app.startOpts.names[0]) || 'Jacob')}"></label>
         <label class="field hotseat-only" for="n1">Player 2<input id="n1" type="text" value="${esc((app.startOpts && !app.bot && app.startOpts.names[1]) || 'Mitch')}"></label>
         <label class="field" for="seed">Seed (same seed, same decks)<input id="seed" type="number" inputmode="numeric" value="${Math.floor(Math.random() * 99999)}"></label>
         <label class="field" for="first">Who goes first<select id="first"><option value="roll">Roll a d6</option><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
       </div>
-      <label class="check hotseat-only" for="solo"><input id="solo" type="checkbox" ${app.solo ? 'checked' : ''}> <span>Solo test mode: show both hands, no pass-the-device screen</span></label>
-      <div class="start-acts"><button class="btn gold" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner ? '<button class="btn" data-ui="close">Back to game</button>' : ''}</div>
+      <label class="check hotseat-only local-only" for="solo"><input id="solo" type="checkbox" ${app.solo ? 'checked' : ''}> <span>Solo test mode: show both hands, no pass-the-device screen</span></label>
+      <div class="start-acts local-only"><button class="btn gold" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner && !app.net ? '<button class="btn" data-ui="close">Back to game</button>' : ''}</div>
       </div>
-      <p class="note">Playtest build. Hot-seat is two players on one screen; Play vs AI puts the computer in Player 2's seat, using the same rules and flags. Decks are random test decks built from the playable cards in the workbook. Data: ${app.db.counts.cards} cards (${app.db.counts.playable} playable), ${app.db.counts.encounters} Encounters.${app.db.warnings.length ? ' Warnings: ' + esc(app.db.warnings.join('; ')) : ''}</p>
+      <p class="note">Playtest build. Hot-seat is two players on one screen; Play vs AI puts the computer in Player 2's seat, using the same rules and flags. Online: one player makes a room, the other joins with its code; the host's rules flags and card data are used. Decks are random test decks built from the playable cards in the workbook. Data: ${app.db.counts.cards} cards (${app.db.counts.playable} playable), ${app.db.counts.encounters} Encounters.${app.db.warnings.length ? ' Warnings: ' + esc(app.db.warnings.join('; ')) : ''}</p>
       <h2>Rules flags</h2><p>Every default matches the ${esc(G.RULES_VERSION)} doc, except the Proposed 2.4 group (agreed by Jacob and Mitch, not in the doc yet). Settled rulings stay as switches so you can compare. The sim-test group holds balance tests, which are not rules.</p><div class="card-panel" style="gap:4px">`;
     Object.entries(groups).forEach(([g, fl]) => {
       h += `<details ${g !== 'Doc is silent' ? 'open' : ''}><summary>${esc(g)} (${fl.length})</summary>`;
@@ -665,19 +1021,19 @@
   // hot-seat the second player can't see the first player's pick (it's face down until setup ends).
   function pickerHTML() {
     const s = S(), e = E(), pd = s.pending, P = s.players[pd.player];
-    const botPick = app.bot && pd.player === 1;
+    const botPick = remoteTurn(pd.player);
     const cards = botPick ? '' : app.actions_now.map((a, i) => {
       const d = e.def(s, a.id), copies = P.deck.filter(u => s.objs[u].id === d.id).length;
       return `<button class="pick" data-act="${i}" data-zoom="${a.id}" aria-label="${esc(a.label)}">${cardFace(d, { uid: a.id })}<span class="pick-n">${copies > 1 ? copies + ' in deck' : '1 in deck'}</span></button>`;
     }).join('');
-    const heroes = P.deck.filter(u => e.def(s, u).type === 'Hero').length;
+    const heroes = botPick ? 0 : P.deck.filter(u => (e.def(s, u) || {}).type === 'Hero').length;
     return `<div class="picker"><header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>
-        ${hintBtn()}<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+        ${netPill()}${hintBtn()}${app.net ? '' : `<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>`}
       </header>
       <div class="pk-body"><h2>${esc(pd.prompt)}</h2>
-        <p class="pk-hint">${botPick ? esc(P.name) + ' is picking its starting Hero.' : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). The rest of your deck is shuffled and you draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
+        <p class="pk-hint">${botPick ? esc(P.name) + (app.bot ? ' is picking its starting Hero.' : ' is picking their starting Hero. You see it when setup ends.') : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). The rest of your deck is shuffled and you draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
         <p class="pk-hint zoom-hint">${botPick ? '' : '<span class="hov">Hover a card to read it.</span><span class="tch">Hold a card to read it, tap to pick it.</span>'}</p>
         <p class="pk-hint pk-sugg t-sugg" hidden></p>
         <div class="pk-grid">${cards}</div></div></div>`;
@@ -689,13 +1045,13 @@
   function hintBtn() { return `<button class="btn small hint-toggle${app.hints ? ' on' : ''}" data-ui="hints" aria-pressed="${app.hints}" aria-label="Move hints ${app.hints ? 'on' : 'off'}" title="Move hints: star the best move by the math">${ic('bulb')}<span class="lbl">Hints ${app.hints ? 'on' : 'off'}</span></button>`; }
   function topbarSimple() {
     return `<header class="topbar"><button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
-      <span class="logo">Greed</span><span class="sp"></span></header>`;
+      <span class="logo">Greed</span><span class="sp"></span>${netPill()}</header>`;
   }
   // After the Hero picks, before anyone sees their opening hand: show each player's first
   // Encounter. The rooms flip (and their New Encounter effects run) once the hands are drawn.
   function firstRoom(p) {
     const P = S().players[p];
-    return P.encounter ? P.encounter.id : P.encDeck[0];
+    return P.encounter ? P.encounter.id : (P.encDeck[0] || P.ch1); // online the Encounter deck is hidden; the first room is always Chapter 1
   }
   function revealHTML() {
     const s = S(), before = !!(s.setup && s.setup.flipped);
@@ -718,7 +1074,7 @@
   // so it is shown even when it's the AI's; a mulligan by choice only shows your own hand.
   function mulliganHTML() {
     const s = S(), e = E(), pd = s.pending, P = s.players[pd.player];
-    const botTurn = app.bot && pd.player === 1;
+    const botTurn = remoteTurn(pd.player);
     const showHand = !botTurn || pd.ctx.forced;
     const cards = showHand ? P.hand.map(u => `<div class="pick static" data-zoom="${u}">${cardFace(e.def(s, u), { uid: u })}</div>`).join('') : '';
     const btns = botTurn ? '' : app.actions_now.map((a, i) => `<button class="btn${a.id === 'mulligan' && !pd.ctx.forced ? '' : ' gold'}" data-act="${i}">${esc(a.label)}</button>`).join('');
@@ -748,9 +1104,10 @@
   function render() {
     const root = $('#app');
     clearTimeout(app.botTimer);
+    if (app.overlay === 'lobby' && app.net) { root.innerHTML = lobbyHTML(); return; }
     if (app.overlay === 'setup' || !app.state) { root.innerHTML = setupHTML(); return; }
     const s = S(), e = E();
-    app.actions_now = e.legalActions(s);
+    app.actions_now = legalNow();
     if (app.sel && !isObj(app.sel) && !String(app.sel).startsWith('enc')) app.sel = null;
     computeInteraction();
     const actor = e.actor(s);
@@ -758,15 +1115,15 @@
     if (app.reveal === 'pending' && !picking && !s.winner) { // public: no hand-off needed
       root.innerHTML = revealHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>'; return;
     }
-    if (!app.solo && !app.bot && actor !== null && app.shownActor !== actor && !s.winner) { // vs AI there is only one human: no hand-off
+    if (!app.solo && !app.bot && !app.net && actor !== null && app.shownActor !== actor && !s.winner) { // vs AI there is only one human: no hand-off
       root.innerHTML = curtainHTML(actor); return;
     }
     if (s.phase === 'setup' && s.pending && s.pending.handler === 'pickStarter') {
-      root.innerHTML = pickerHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>';
+      root.innerHTML = pickerHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>' + netLostHTML();
       scheduleBot(); scheduleHint(); return;
     }
     if (s.phase === 'setup' && s.pending && s.pending.handler === 'mulligan') {
-      root.innerHTML = mulliganHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>';
+      root.innerHTML = mulliganHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>' + netLostHTML();
       scheduleBot(); return;
     }
     if (!s.winner) app.hideWin = false;
@@ -776,8 +1133,8 @@
     root.innerHTML = `<div class="table">
       <header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
-        <span class="logo">Greed</span><span class="sp"></span>
-        ${soundBtn()}${hintBtn()}<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+        <span class="logo">Greed</span><span class="sp"></span>${netPill()}
+        ${soundBtn()}${hintBtn()}${app.net ? '' : `<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>`}
         <button class="btn small" data-ui="drawer" data-d="fixes" aria-label="Manual fixes">${ic('wrench')}<span class="lbl">Fixes</span></button>
         <button class="btn small" data-ui="drawer" data-d="log" aria-label="Game log">${ic('scroll')}<span class="lbl">Log</span></button>
       </header>
@@ -797,7 +1154,7 @@
       ${canSeeHand(handOwner()) ? handHTML(handOwner()) : ''}
     </div>
     <svg id="arrows" aria-hidden="true"></svg><div class="preview" hidden></div><div class="peek" hidden></div>
-    ${bannerHTML()}${drawerHTML()}${inspectHTML()}${winHTML()}${confirmHTML()}<div id="fx" aria-hidden="true"></div>`;
+    ${bannerHTML()}${drawerHTML()}${inspectHTML()}${winHTML()}${confirmHTML()}${netLostHTML()}<div id="fx" aria-hidden="true"></div>`;
     postRender();
     runFx(rects);
     scheduleBot();
@@ -806,6 +1163,7 @@
   // ---------- "what just happened" banner ----------
   // Shows the other player's turn when control comes back to you (vs AI, or after a hand-off).
   function bannerViewer() {
+    if (app.net) return app.net.seat;
     if (app.solo) return null;
     if (app.bot) return 0;
     const a = app.shownActor;
@@ -815,7 +1173,7 @@
   function bannerHTML() {
     const s = S(), v = bannerViewer();
     if (v === null || s.winner || s.phase === 'setup' || s.phase === 'reaction') return ''; // during a Reaction the attack itself is on screen
-    if (app.bot && E().actor(s) === 1) return '';
+    if (remoteTurn(E().actor(s))) return '';
     // their latest turn, from where you last looked (you may have acted in its Reaction Phase)
     const L = s.log, from = app.seen[v] || 0, isTurn = l => /^--- Turn/.test(l.text);
     let t = L.length - 1;
@@ -920,7 +1278,7 @@
     if (!app.hints || !s || s.winner || app.overlay) return false;
     const a = E().actor(s);
     if (a === null || a === undefined) return false;
-    if (app.bot && a === 1) return false; // never for the AI
+    if (remoteTurn(a)) return false; // never for the AI or the other online player
     if (s.pending && s.pending.handler === 'mulligan') return false;
     return true;
   }
@@ -928,6 +1286,7 @@
     clearTimeout(app.hintTimer);
     if (!hintWanted()) return;
     if (app.hint && app.hint.state === S()) { applyHint(); return; }
+    if (isGuest()) return; // the host works the guest's hints out and sends them (see onHint)
     const want = S();
     app.hintTimer = setTimeout(() => {
       if (S() !== want || !hintWanted()) return;
@@ -1133,13 +1492,15 @@
     if (!t) return;
     if (t.dataset.ui === 'closeinspect' && ev.target.closest('[data-stop]') && !ev.target.closest('.x-close')) return; // clicks inside the dialog
     if (t.dataset.act !== undefined) { tryAct(app.actions_now[+t.dataset.act]); return; }
-    if (t.dataset.man) { const a = JSON.parse(t.dataset.man); a.by = E().actor(S()); act(a); return; }
+    if (t.dataset.man) { const a = JSON.parse(t.dataset.man); a.by = app.net ? app.net.seat : E().actor(S()); act(a); return; }
     if (t.dataset.sel) {
       if (t.closest('.scrim')) { app.inspect = t.dataset.sel; render(); return; } // attached card inside the inspector
       selectCard(t.dataset.sel, !!t.dataset.pile); return;
     }
     const u = t.dataset.ui;
     if (u === 'start') {
+      if (app.net) netLeave();
+      app.pickOnline = false;
       app.config = readFlags();
       app.bot = (document.querySelector('input[name=mode]:checked') || {}).value === 'ai';
       app.botType = aiLevel();
@@ -1148,8 +1509,9 @@
       const f = $('#first').value;
       newGame({ seed: +$('#seed').value || 1, names: [$('#n0').value || 'Player 1', app.bot ? aiName() : ($('#n1').value || 'Player 2')], first: f === 'roll' ? undefined : +f });
     }
-    if (u === 'resume') replay(store.get('save'));
-    if (u === 'close') { app.config = readFlags(); app.overlay = null; render(); }
+    if (u === 'resume') { if (app.net) netLeave(); app.pickOnline = false; replay(store.get('save')); }
+    if (u === 'close') { if (!app.net) app.config = readFlags(); app.overlay = null; render(); }
+    if (u && u.startsWith('net')) netClick(u, t);
     if (u === 'setup') { app.overlay = 'setup'; render(); }
     if (u === 'resetflags') { app.config = G.defaultConfig(); render(); }
     if (u === 'undo') undo();
@@ -1159,7 +1521,7 @@
     if (u === 'revealdone') { app.reveal = 'done'; render(); }
     if (u === 'sound') { G.sfx.on = !G.sfx.on; store.set('sound', G.sfx.on); render(); }
     if (u === 'banner') { app.banner = null; app.seen[bannerViewer()] = S().log.length; render(); }
-    if (u === 'hints') { app.hints = !app.hints; store.set('hints', app.hints); if (!app.hints) app.hint = null; render(); }
+    if (u === 'hints') { app.hints = !app.hints; store.set('hints', app.hints); if (!app.hints) app.hint = null; if (isGuest() && app.net.sess) app.net.sess.setHints(app.hints); render(); }
     if (u === 'deselect') { clearSel(); render(); }
     if (u === 'inspect') { app.inspect = app.sel; render(); }
     if (u === 'closeinspect') { app.inspect = null; render(); }
@@ -1212,6 +1574,9 @@
     const m = store.get('mode'); if (m) { app.bot = !!m.bot; app.botType = aiLevel(m.botType); }
     const hot = globalThis.claude && globalThis.claude.hot;
     if (hot && hot.snapshot) hot.snapshot(() => ({ save: app.state ? { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType } : null }));
+    document.addEventListener('input', ev => { if (ev.target.id === 'netcode') { const c = G.net.cleanCode(ev.target.value); if (c !== ev.target.value) ev.target.value = c; } });
+    document.addEventListener('change', ev => { if (ev.target.name === 'mode') app.pickOnline = ev.target.value === 'online'; });
+    if (netBoot()) return; // an online room to open again or join (?host= / ?room= in the address)
     const boot = data => { if (data && data.save && data.save.actions) replay(data.save); else render(); };
     if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
   };
