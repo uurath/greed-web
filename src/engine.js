@@ -198,8 +198,10 @@
       if (kind === 'reaction' && !cfg.R30_poisonOnReaction) return;
       damage(s, uid, 1, 'magic', null, 'Poisoned');
     }
-    const enteredThisTurn = (s, o) => o.entered === s.turn || (o.entered === 0 && !cfg.R31_startersActTurn1 && s.turn <= 2);
-    function canQuick(s, uid) { const o = s.objs[uid]; return !o.used.quick && !hasCond(o, 'Slowed') && !enteredThisTurn(s, o); }
+    // R31 off: starting creatures count as coming into play on turn 1, so only turn 1 is blocked
+    const enteredThisTurn = (s, o) => o.entered === s.turn || (o.entered === 0 && !cfg.R31_startersActTurn1 && s.turn <= 1);
+    // R31 (2.2): a Hero that came into play this turn can't take its Main Action. Quick, Free and Reactions are fine.
+    function canQuick(s, uid) { const o = s.objs[uid]; return !o.used.quick && !hasCond(o, 'Slowed') && (cfg.R31_entryBlocksMainOnly || !enteredThisTurn(s, o)); }
     function canMain(s, uid) { const o = s.objs[uid]; return !o.used.main && !enteredThisTurn(s, o); }
 
     // ---------- deaths ----------
@@ -264,7 +266,7 @@
         for (let i = 1; i <= m.count; i++) {
           P.encounter.monsters.push(newObj(s, { kind: 'monster', owner: p, enc: id,
             name: m.count > 1 ? `${m.name} ${i}` : m.name, base: m.name,
-            maxHealth: m.health, reward: m.reward, damage: 0 }));
+            maxHealth: m.health, reward: monsterReward(m), damage: 0 }));
         }
       });
       log(s, `${P.name} flips ${d.name} (${d.slot}).`, p);
@@ -285,7 +287,8 @@
 
     // ---------- setup ----------
     function buildTestDeck(s) {
-      const pool = Object.values(db.cards).filter(c => c.playable);
+      const susp = new Set(String(cfg.suspendedCards || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean));
+      const pool = Object.values(db.cards).filter(c => c.playable && !susp.has(c.id));
       const heroesPool = pool.filter(c => c.type === 'Hero');
       const start = shuffle(s, heroesPool.slice()).slice(0, 4).map(c => c.id);
       const counts = {};
@@ -514,6 +517,13 @@
       if (!heroes(s, q).some(u => alive(s, u))) out.push('stash');
       return out;
     }
+    // Sim test knob: monsterLootPer5Health = 2 pays 2 loot per 5 Health, rounded, for monsters
+    // whose card gives a base loot Reward. Bonus Reward text (all die together, last Skeleton...) is unchanged.
+    function monsterReward(m) {
+      const k = Number(cfg.monsterLootPer5Health) || 0;
+      if (!k || !m.reward) return m.reward;
+      return Math.max(1, Math.round(m.health * k / 5));
+    }
     function canAttack(s, uid) {
       const o = s.objs[uid];
       if (!alive(s, uid)) return false;
@@ -599,7 +609,7 @@
         P.party.forEach(u => {
           if (!canAttack(s, u)) return;
           attackTargets(s, u).forEach(t => A.push({ type: 'attack', uid: u, target: t, source: u,
-            label: t === 'stash' ? `Attack ${pname(s, opp(p))}'s Stash` : `Attack ${nameOf(s, t)}` }));
+            label: t === 'stash' ? `Melee ${pname(s, opp(p))}'s Stash` : `Melee ${nameOf(s, t)}` }));
         });
         if (s.phase === 'precombat') A.push({ type: 'endTurn', label: s.forced.length ? 'Go to combat (forced attacks)' : 'Skip combat, end turn' });
         else A.push({ type: 'doneAttacking', label: 'Done attacking' });
@@ -622,7 +632,8 @@
           });
         });
         const cap = cfg.R29_springsPerReaction;
-        if (!cap || s.flags.springs < cap) Q.traps.forEach(u => {
+        const trapReactor = () => partyCreatures(s, q).find(u => alive(s, u) && !s.objs[u].used.reaction && !hasCond(s.objs[u], 'Feared'));
+        if ((!cap || s.flags.springs < cap) && (!cfg.R29_springUsesReaction || trapReactor())) Q.traps.forEach(u => {
           const c = cost(s, u, q);
           if (c <= Q.loot) A.push({ type: 'spring', uid: u, source: u, label: `Spring Trap (${c} loot)` });
         });
@@ -695,7 +706,7 @@
           s.attacks.push({ uid: a.uid, target: a.target });
           const t = a.target === 'stash' ? null : s.objs[a.target];
           if (t && t.kind === 'monster' && t.owner !== p) s.flags.attackedOpp = true;
-          log(s, `${nameOf(s, a.uid)} declares Melee Attack on ${a.target === 'stash' ? pname(s, opp(p)) + "'s Stash" : nameOf(s, a.target)}.`, p);
+          log(s, `${nameOf(s, a.uid)} declares Main Action, Melee on ${a.target === 'stash' ? pname(s, opp(p)) + "'s Stash" : nameOf(s, a.target)}.`, p);
           tookAction(s, a.uid, cfg.R31_meleeIsMain ? 'main' : 'quick');
           return;
         }
@@ -717,6 +728,10 @@
           const q = opp(p);
           loseLoot(s, q, cost(s, a.uid, q), 'Trap');
           s.flags.springs++;
+          if (cfg.R29_springUsesReaction) {
+            const r = partyCreatures(s, q).find(u => alive(s, u) && !s.objs[u].used.reaction && !hasCond(s.objs[u], 'Feared'));
+            if (r) { s.objs[r].used.reaction = true; tookAction(s, r, 'reaction'); }
+          }
           const d = def(s, a.uid);
           log(s, `${pname(s, q)} springs ${d.name}. ${d.effects['On Play'] || ''} (resolve by hand)`, q);
           exhaustCard(s, a.uid, 'Trap sprung');

@@ -165,3 +165,7 @@ details.manual .acts { margin-top: 6px; }
 .enc-card .art-enc { margin-bottom: 6px; }
 @media (max-width: 700px) { .art { height: 46px; } .art span { font-size: 22px; } }
 @media (max-width: 959px) { .art.big { aspect-ratio: auto; height: 120px; } }
+
+/* Declared attacks list in the action dock */
+.declared ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+.declared li { margin: 2px 0; }

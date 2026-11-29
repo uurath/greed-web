@@ -226,7 +226,7 @@
         a.creatureInit(s.objs[u]); s.objs[u].entered = s.turn;
         s.players[k].party.push(u);
       }
-      a.log(s, `Final blow: 2 Human Soldiers join ${a.pname(s, k)}'s Party Zone (Health ${a.cfg.R28_soldierHealth}, R28 open).`, k);
+      a.log(s, `Final blow: 2 Human Soldiers join ${a.pname(s, k)}'s Party Zone (Health ${a.cfg.R28_soldierHealth}, Attack 1, Armor 1).`, k);
     },
   };
   H.encounters['enc-the-loot-goblin'] = {

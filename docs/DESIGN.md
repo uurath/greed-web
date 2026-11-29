@@ -1,6 +1,6 @@
 # Greed browser build: technical design (milestone 1)
 
-Rules version: 2.1 (Greed v2 doc, Nov 28 2026). Build: plain HTML and JavaScript, no engine, no install. Runs from one file.
+Rules version: 2.2 (Greed v2.2 doc, Nov 28 2026). Build: plain HTML and JavaScript, no engine, no install. Runs from one file.
 
 ## Why plain JS and not Godot
 
@@ -26,8 +26,8 @@ Rules version: 2.1 (Greed v2 doc, Nov 28 2026). Build: plain HTML and JavaScript
 
 - **Phase loop**: Start, Armor Up, Draw, Dungeon Update, Pre-Combat, Combat, Reaction, End. Automatic steps run on their own and the game stops when someone has to choose.
 - **Loot and costs**: start 20, +1 per Start Phase, loot never below 0, 0 at your Start Phase loses, 50 at your End Phase wins. Draw Phase stash or exhaust for half cost.
-- **Playing cards**: 1 of each type from hand per turn, max 4 Heroes, draw on Hero play, Heroes can't act on the turn they enter. Heroic Class (with revert), Subclass, Gear slots (Weapon, Armor, Shield by tag), Equip (X) from Stash, Undead from Stash with a Priest or Wizard, Beast Companion limit, Traps set face down.
-- **Combat**: Melee Attack, declared targets, Reaction Phase with Counterattack (2 loot, Ranged rules), then all damage at once. Armor soaks combat damage first. Encounter damage ignores Armor (switchable, it's marked Testing). Undefended Stash hits cost 3 loot.
+- **Playing cards**: 1 of each type from hand per turn, max 4 Heroes, draw on Hero play, new Heroes can't take their Main Action on the turn they enter. Heroic Class (with revert), Subclass, Gear slots (Weapon, Armor, Shield by tag), Equip (X) from Stash, Undead from Stash with a Priest or Wizard, Beast Companion limit, Traps set face down.
+- **Combat**: Main Action, Melee (Heroes and Companions), declared targets, Reaction Phase with Counterattack (2 loot, Ranged rules), then all damage at once. Armor soaks combat damage first. Encounter damage ignores Armor (switchable, it's marked Testing). Undefended Stash hits cost 3 loot.
 - **Deaths and rewards**: Hero death loot swing, Companion death, Gear exhausted with its Hero, monster Rewards to the killer, The Heroes' Reward for beating your own Boss, Guild loot.
 - **Conditions**: Slowed, Disarmed, Feared, Charmed, Poisoned, each with a proper end time ("this turn", "until the start of your next turn" and so on).
 - **Encounters**: all 17 Dragon's Lair cards run their New Encounter, End Phase and Reward text, including choices (Ambush, Watch House, Ritual Chamber, Bellowing Pit, Loot Goblin, Oozing Hallway, Lillith). Your own room always hits you; your opponent's room only hits you if you attacked its monsters.
@@ -42,17 +42,26 @@ Rules version: 2.1 (Greed v2 doc, Nov 28 2026). Build: plain HTML and JavaScript
 - `build.py` embeds everything in `art/` into the single file, so itch.io and the playable link still need just one file. Very large art sets can move to separate files later without changing the cards.
 - Next art steps: monster art per monster, full card view when you tap a card, and the Chapter panoramas Mitch planned (each chapter's cards forming one picture side by side).
 
-## Open rulings are switches, not guesses
+## Rulings are switches, not guesses
 
-Each open ruling is a flag on the setup screen. The default is how the 2.1 doc reads today. Flip one to playtest the other answer. Nothing here settles a ruling.
+Every ruling the engine needs is a flag on the setup screen. Defaults always match the doc. Settled ones stay as switches so old replays still play back and we can A/B a change.
 
-- R28: Slave Pens Human Soldier Health (default 1).
-- R29 Traps: max face down at once (default no cap), springs per Reaction Phase (default any), springing uses a creature's Reaction (default no).
-- R30 Poisoned: magic damage ignores Armor (default yes, read from Banshee's text), Free Actions count (yes), Reactions count (yes). Duration: until removed by hand.
-- R31 Melee Attack: Main Action (default) or Quick, Companions attack (default yes), starting Heroes act on turn 1 (default yes).
-- R32 Heroic Class revert: damage carries over (default no).
-- R11 older Heroes' Action: not automated, so no flag needed yet.
-- R33 Familiars: no Familiar cards exist yet, so not built.
+Settled in 2.2 (Mitch, Nov 28 2026):
+
+- R28: Slave Pens Human Soldiers are 1/1/1 (Health, Attack, Armor).
+- R29 Traps: place 1 per turn, no cap face down, spring any number. Zed pays the Trap's cost (his Action is still manual, R11).
+- R30 Poisoned: 1 magic damage per action of any kind (Free, Quick, Main, Reaction). Magic damage goes through Armor unless that Armor works against magic (Banshee). Duration comes from the card that gave it.
+- R31 "Main Action, Melee": Heroes and Companions get 1 Main Action each. A new Hero only loses its Main Action on the turn it comes in (flag `R31_entryBlocksMainOnly`). Heroic Class and Subclass cards don't count as new Heroes.
+- R32 Heroic Class revert: damage carries over, set to 1 Health if lethal (default now on).
+
+Still open: R28 Zed's On Play and Banshee's Charm, R33 Familiar details (no Familiar cards yet, so not built), R34 follow-ups (does springing a Trap use a creature's Reaction, flag `R29_springUsesReaction`, default off; starting Heroes on turn 1; where a 5th Hero goes), R11 older Heroes' Action (manual).
+
+## Sim tests (not rules)
+
+- `monsterLootPer5Health`: 0 uses the card's Reward. 2 pays 2 loot per 5 Health, rounded, for monsters whose card gives a base loot Reward. Bonus Reward text (all die in one turn, last Skeleton, Zayvrot) is unchanged.
+- `heroKillGain` / `heroDeathLoss`: the Hero death swing, 3 in the doc.
+- `suspendedCards`: card IDs kept out of random test decks, for outliers like `beastman` while cards are still being made. Mitch's call: suspend, don't nerf, until the game works.
+- `node tests/balance.js 1000 mitch` runs Mitch's 3 tests with Beastman suspended.
 
 ## Gaps the doc doesn't answer (candidates for new rulings)
 
@@ -72,6 +81,7 @@ The engine needed an answer for these. Each is a flag or a noted default, and no
 ## Testing
 
 - `node tests/sim.js 300`: 300 random-bot games plus 50 with every switch flipped. Checks no crashes, every game ends, loot never negative, all 40 cards accounted for. Current result: 0 crashes. Note that random bots spend loot badly, so their game length (median 11 turns) says nothing about balance.
+- `node tests/balance.js 400 base`: balance sims with the test bot (`src/smartbot.js`), which plays to win and skips manual-only cards. Other scenarios: `armorOn`, `aggroVsPve`, `r31quick`, `heroCost3`, `rewardsX2`, `shortDungeon` and more (see the `sets` list in the file). `node tests/balance.js 200 arch` runs the archetype decks against each other. Prints game length, win reasons, first-player edge and a loot-flow breakdown.
 - `node tests/ui-smoke.js`: opens the built page in a headless browser at desktop and phone size, clicks random moves, takes screenshots.
 
 ## Next milestones

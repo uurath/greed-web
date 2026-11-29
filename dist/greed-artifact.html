@@ -171,6 +171,10 @@ details.manual .acts { margin-top: 6px; }
 @media (max-width: 700px) { .art { height: 46px; } .art span { font-size: 22px; } }
 @media (max-width: 959px) { .art.big { aspect-ratio: auto; height: 120px; } }
 
+/* Declared attacks list in the action dock */
+.declared ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+.declared li { margin: 2px 0; }
+
 </style>
 <script type="text/csv" id="csv-cards">
 Name,Cost,Type,Subtype,Play As,Class,Tribe,Health,Attack,Armor,Tags,Passive,Free Action,Quick Action,Main Action,Reaction,On Play,On Death,When Attacking,Other Effects,Status,Source,Notes,ID
@@ -181,7 +185,7 @@ Rix the Ready,,Hero,,,Warrior,Beast,10,3,5,,,,,,,Equip (2) to this Hero.,Equip (
 Bonnie Big Back,,Hero,,,Warrior,Guild: Halfling,10,5,3,,"Each time a card is stashed during your turn, gain 1 Attack until the end of your opponent's turn.",,,Equip (1) to this Hero.,,,,,,Final,Warrior Handbook,Tribe set in 2.1.,bonnie-big-back
 Ashe Nightshade,,Hero,,,Rogue,Undead,6,3,3,,"At the end of Pre-Combat, you may spend 2 loot to play a Companion from your Stash for its cost.",,,,,,"Stash a card from your hand or from Ashe Nightshade. Then, play 2 Undead Companions with the Passive: next time you stash a card, take 2 loot from your opponent, then exhaust this card.",,Action (Quick or Main TBD): Stash a card from your hand. Both players lose 2 loot.,Draft,Core rules,Action type open. On Death confirmed in 2.1.,ashe-nightshade
 Werebat,,Hero,,,Rogue,Beast,6,1,2,,"Cannot damage another Hero. Instead, take 1 loot from your opponent for each point of damage it would deal. Reactions cannot target this Hero when it attacks a Hero with 1 or fewer Items equipped.",,,,"When targeted by one or more attacks, you may redirect one of them to a Companion you control.",,,,,Final,Core rules,Attack 5 to 1 in 2.0.,werebat
-Zed the Ripper,,Hero,,,Rogue,Guild: Human,6,5,5,,,,,,"Lose 2 Health to evade one attack, spell or effect aimed at this Hero this turn.","(check) Gain 1 loot, then 1 more loot for each other Human Rogue you have, then all of your Human Rogues other than Zed the Ripper take 1 damage.",,,"Action (Quick or Main TBD): Play a Trap from your hand or Stash, spring it immediately, then take 1 damage.",Draft,Core rules,Action type open. On Play is still a check. Reaction confirmed in 2.1. Trap cost: R29.,zed-the-ripper
+Zed the Ripper,,Hero,,,Rogue,Guild: Human,6,5,5,,,,,,"Lose 2 Health to evade one attack, spell or effect aimed at this Hero this turn.","(check) Gain 1 loot, then 1 more loot for each other Human Rogue you have, then all of your Human Rogues other than Zed the Ripper take 1 damage.",,,"Action (Quick or Main TBD): Play a Trap from your hand or Stash, spring it immediately, paying its cost, then take 1 damage. This Trap doesn't count as your 1 Trap for the turn.",Draft,Core rules,Action type open (R11). On Play is still a check (R28). Reaction confirmed in 2.1. Trap cost settled in 2.2 (R29).,zed-the-ripper
 Old Tombtongue,,Hero,,,Priest,Undead,6,1,1,,"On your opponent's turn, all your undead gain the Reaction: deal 1 magic damage to a Hero you choose.",,,,,,,,"Action (Quick or Main TBD): Play 2 undead Companions from your Stash for half their combined cost, rounded up.",Draft,Core rules,Action type open.,old-tombtongue
 Lizardman,,Hero,,,Priest,Beast,6,4,4,,Potions and Scrolls cost 1 less for each other Beast you control.,,,,Spend up to 3 loot. One Beast gains Health equal to the amount spent.,,,,Action (Quick or Main TBD): Play a Potion or Scroll from your Stash.,Draft,Core rules,Action type open.,lizardman
 Luva Lightfist,,Hero,,,Priest,Guild: Dwarf,8,0,4,,Start of turn: all your other Dwarves gain 1 Attack and 1 Armor until the start of your next turn.,,,,Remove all negative effects from a Dwarf Hero or Companion.,,,,"Action (Quick or Main TBD): Spell Attack, Hold Person (3 loot): the target Hero cannot use Reactions until the end of your turn.",Draft,Core rules,Action type open.,luva-lightfist
@@ -307,7 +311,7 @@ Madman's Pathway,4,Mid-tier,Reveal the top card of your Encounter deck and leave
 Den of Scattered Bones,4,Mid-tier,(blank),10 Skeletons (1 Health each),10,Each Skeleton deals 1 damage to your highest Health Hero.,2 loot to the player who slays the last Skeleton.,Draft,New Encounter text is blank. Reward retuned from 5 to 2 loot in 2.0.,enc-den-of-scattered-bones
 Oozing Hallway,4,Mid-tier,Your highest Health Hero is Feared until the start of your next turn and takes 2 damage.,1 Gelatinous Cube (15 Health),1,Your Hero with the 2nd lowest Health is Feared until the start of your next turn and takes 2 damage.,2 loot. Take 1 Hero card and 1 Item card from your Exhausted pile into your hand.,Final,Retuned by Mitch in 2.0.,enc-oozing-hallway
 Ritual Chamber,4,Mid-tier,"Exhaust a Hero in your Party Zone and all cards equipped to it. Choose a different Hero from your Exhausted pile and place it in your Party Zone. It cannot take any actions until your next turn. Do only what you can: if there is no Hero in your Exhausted pile, nothing comes back.",Ritual Chalice and Ritual Knife (10 Health each),2,"If the Chalice is in play, all Heroes (yours and your opponent's) lose 2 Health. If the Knife is in play, both players may exhaust up to 2 Companions. For every Companion you don't exhaust, the other player gains 2 loot.",3 loot each. Defeating the Chalice heals all Heroes (both players') to full. Defeating the Knife lets both players play a Hero card from any zone in play they control.,Final,"Written by Mitch in 2.0, confirmed in 2.1. Art note: after a long series of halls, they reach a room that opens up to the Slave Pens.",enc-ritual-chamber
-Slave Pens,4,Mid-tier,You cannot Flee this room. You cannot make any attack actions targeting outside of this Encounter's monsters. Rogue Heroes ignore this effect.,"1 Chain Devil (10 Health), 3 Imps (2 Health each)",4,Randomly select one of your non-Rogue Heroes. It becomes Disarmed and Feared until the start of your next turn.,"2 loot for the Chain Devil. The final blow plays 2 Human Soldier Companions (1 Attack, 1 Armor) into your Party Zone.",Draft,"Written by Mitch in 2.0. Art note: dark glow on the left of the card from the Ritual Chamber, stairs on the right at the back of the room. Soldiers' Health still to set.",enc-slave-pens
+Slave Pens,4,Mid-tier,You cannot Flee this room. You cannot make any attack actions targeting outside of this Encounter's monsters. Rogue Heroes ignore this effect.,"1 Chain Devil (10 Health), 3 Imps (2 Health each)",4,Randomly select one of your non-Rogue Heroes. It becomes Disarmed and Feared until the start of your next turn.,"2 loot for the Chain Devil. The final blow plays 2 Human Soldier Companions (1 Health, 1 Attack, 1 Armor) into your Party Zone.",Final,"Written by Mitch in 2.0. Art note: dark glow on the left of the card from the Ritual Chamber, stairs on the right at the back of the room. Soldiers ruled 1/1/1 in 2.2.",enc-slave-pens
 The Loot Goblin,4,Mini-Boss,Both players may make one attack with each Hero they control. They must target the Loot Goblin with this attack.,"1 Loot Goblin (50 Health). Each time an attack made by a Hero hits the Goblin, the owner of the attack gains 1 loot.",1,The Goblin removes itself from the game. No Rewards are given.,If defeated: both players add 1 Exhausted card to their Stash.,Final,Written by Mitch in 2.0.,enc-the-loot-goblin
 Bellowing Pit,5,Mid-tier,Both players lose 3 loot.,2 Cave Trolls (20 Health each),2,Each Cave Troll deals 2 damage to any 2 creatures of your opponent's choice (8 damage total).,4 loot each.,Final,Written by Mitch in 2.0.,enc-bellowing-pit
 "Zayvrot, the Red Death",5,Boss,Every Hero you control takes 3 damage and is Feared until the start of your next turn.,1 Huge Red Dragon (50 Health),1,"The highest Health Hero in play, from either Party Zone, takes 4 damage. All other Heroes in play, on both sides, take 1.","The player who owns this Encounter gains 10 loot and draws 3 cards, no matter who defeats it.",Final,"Written by Mitch in 2.0, confirmed in 2.1: hits both teams.",enc-zayvrot-the-red-death
@@ -453,39 +457,43 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
 
 </script>
 <script>
-// Greed rules config. Numbers from the rules doc (2.1) plus one flag per open
-// ruling. Open rulings are NOT decided here: each default is "how the doc
-// currently reads" and can be flipped from the Rules flags screen to test.
+// Greed rules config. Numbers from the rules doc (2.2), the 2.2 rulings as
+// switches, and sim-test knobs. Defaults always match the doc. Flip one from the
+// Rules flags screen to test the other answer.
 (function (G) {
-  G.RULES_VERSION = '2.1';
+  G.RULES_VERSION = '2.2';
 
   // [key, default, label, group, note]
   const FLAGS = [
     // Settled numbers (doc 2.1)
-    ['startingLoot', 20, 'Starting loot', 'Rules 2.1', 'Setting up'],
-    ['winLoot', 50, 'Win at end of turn with this much loot', 'Rules 2.1', 'How to win'],
-    ['startHand', 7, 'Opening hand size', 'Rules 2.1', 'Setting up'],
-    ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.1', 'Decks and zones'],
-    ['heroDeathLoss', 3, 'Loot lost when your Hero dies', 'Rules 2.1', 'End Phase'],
-    ['heroKillGain', 3, 'Loot gained for killing an enemy Hero', 'Rules 2.1', 'End Phase'],
-    ['companionDeathLoss', 1, 'Loot lost when your Companion dies', 'Rules 2.1', 'End Phase'],
-    ['fleeLoss', 3, 'Loot lost when you Flee', 'Rules 2.1', 'Keywords: Flee'],
-    ['stashHitLoss', 3, 'Loot lost per hit on an undefended Stash', 'Rules 2.1', 'Combat Phase'],
-    ['counterattackCost', 2, 'Counterattack cost (loot)', 'Rules 2.1', 'Card types: Hero'],
-    ['encounterIgnoresArmor', true, 'Encounter damage ignores Armor (testing)', 'Rules 2.1', 'Stats: Armor, marked Testing only'],
-    ['blankHeroCost', 0, 'Cost used for Heroes (their cost is blank)', 'Rules 2.1', 'Hero costs are on hold until the other classes are built'],
-    // Open rulings
-    ['R29_trapsAtOnce', 0, 'R29 Traps: max face-down at once (0 = no cap)', 'Open rulings', 'Doc says place up to 1 per turn, no cap stated'],
-    ['R29_springsPerReaction', 0, 'R29 Traps: max springs per Reaction Phase (0 = any)', 'Open rulings', 'Doc says spring any number'],
-    ['R29_springUsesReaction', false, 'R29 Traps: springing uses a creature\'s Reaction', 'Open rulings', 'Doc lists Traps separately from creature Reactions'],
-    ['R30_magicIgnoresArmor', true, 'R30 Poisoned: magic damage ignores Armor', 'Open rulings', 'Read from Banshee: "Its Armor also works against magic attacks"'],
-    ['R30_poisonOnFree', true, 'R30 Poisoned: Free Actions count as actions', 'Open rulings', 'Doc: "any kind of action"'],
-    ['R30_poisonOnReaction', true, 'R30 Poisoned: Reactions count as actions', 'Open rulings', 'Doc: "any kind of action"'],
-    ['R31_meleeIsMain', true, 'R31 Melee Attack is a Main Action (off = Quick)', 'Open rulings', 'Doc just says Action'],
-    ['R31_companionsAttack', true, 'R31 Companions can attack', 'Open rulings', 'Doc: "attack with any eligible creatures"'],
-    ['R31_startersActTurn1', true, 'R31 Starting Heroes can act on turn 1', 'Open rulings', 'Doc: first player\'s creatures can only attack monsters on turn 1'],
-    ['R32_revertCarriesDamage', false, 'R32 Heroic Class revert: damage carries over (set to 1 if lethal)', 'Open rulings', 'Doc: Hero goes back to the damage it had'],
-    ['R28_soldierHealth', 1, 'R28 Slave Pens Human Soldier Health', 'Open rulings', 'Soldiers are 1 Attack, 1 Armor, Health not set'],
+    ['startingLoot', 20, 'Starting loot', 'Rules 2.2', 'Setting up'],
+    ['winLoot', 50, 'Win at end of turn with this much loot', 'Rules 2.2', 'How to win'],
+    ['startHand', 7, 'Opening hand size', 'Rules 2.2', 'Setting up'],
+    ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.2', 'Decks and zones'],
+    ['heroDeathLoss', 3, 'Loot lost when your Hero dies', 'Rules 2.2', 'End Phase'],
+    ['heroKillGain', 3, 'Loot gained for killing an enemy Hero', 'Rules 2.2', 'End Phase'],
+    ['companionDeathLoss', 1, 'Loot lost when your Companion dies', 'Rules 2.2', 'End Phase'],
+    ['fleeLoss', 3, 'Loot lost when you Flee', 'Rules 2.2', 'Keywords: Flee'],
+    ['stashHitLoss', 3, 'Loot lost per hit on an undefended Stash', 'Rules 2.2', 'Combat Phase'],
+    ['counterattackCost', 2, 'Counterattack cost (loot)', 'Rules 2.2', 'Card types: Hero'],
+    ['encounterIgnoresArmor', true, 'Encounter damage ignores Armor (testing)', 'Rules 2.2', 'Stats: Armor, marked Testing only'],
+    ['blankHeroCost', 0, 'Cost used for Heroes (their cost is blank)', 'Rules 2.2', 'Hero costs are on hold until the other classes are built'],
+    // Settled in 2.2 (Mitch, Nov 28 2026). Kept as switches so old replays and A/B tests still work.
+    ['R28_soldierHealth', 1, 'Slave Pens Human Soldier Health (R28)', 'Rules 2.2 rulings', 'Settled 2.2: Soldiers are 1/1/1'],
+    ['R29_trapsAtOnce', 0, 'Traps: max face-down at once, 0 = no cap (R29)', 'Rules 2.2 rulings', 'Settled 2.2: place 1 per turn, no cap face down'],
+    ['R29_springsPerReaction', 0, 'Traps: max springs per Reaction Phase, 0 = any (R29)', 'Rules 2.2 rulings', 'Settled 2.2: spring any number'],
+    ['R29_springUsesReaction', false, 'Traps: springing uses a creature\'s Reaction (R34)', 'Rules 2.2 rulings', 'Not answered yet (R34). Doc lists Traps apart from creature Reactions'],
+    ['R30_magicIgnoresArmor', true, 'Magic damage goes through Armor that does not stop magic (R30)', 'Rules 2.2 rulings', 'Settled 2.2. Banshee\'s Armor stops magic'],
+    ['R30_poisonOnFree', true, 'Poisoned: Free Actions count as actions (R30)', 'Rules 2.2 rulings', 'Settled 2.2: Free, Quick, Main and Reactions are all actions'],
+    ['R30_poisonOnReaction', true, 'Poisoned: Reactions count as actions (R30)', 'Rules 2.2 rulings', 'Settled 2.2'],
+    ['R31_meleeIsMain', true, 'Melee is a Main Action, off = Quick (R31)', 'Rules 2.2 rulings', 'Settled 2.2: "Main Action, Melee"'],
+    ['R31_companionsAttack', true, 'Companions can attack (R31)', 'Rules 2.2 rulings', 'Settled 2.2: 1 Main Action each, using their Attack'],
+    ['R31_entryBlocksMainOnly', true, 'New Heroes only lose their Main Action on entry, off = all actions (R31)', 'Rules 2.2 rulings', 'Settled 2.2. Heroic Class and Subclass are not new Heroes'],
+    ['R31_startersActTurn1', true, 'Starting Heroes can act on turn 1', 'Rules 2.2 rulings', 'They come into play during setup, not on turn 1'],
+    ['R32_revertCarriesDamage', true, 'Heroic Class revert: damage carries over, set to 1 Health if lethal (R32)', 'Rules 2.2 rulings', 'Settled 2.2: 15 Health with 14 damage reverts to 10 Health with 9 damage'],
+    // Sim tests Mitch asked for (Nov 28 2026). Not rules: defaults match the doc.
+    ['monsterLootPer5Health', 0, 'Sim test: monster Reward = this much loot per 5 Health (0 = use the card)', 'Sim tests (not rules)', 'Mitch test 1 sets this to 2. Bonus loot text on the card is unchanged'],
+    ['suspendedCards', '', 'Suspended cards: IDs kept out of random test decks, comma separated', 'Sim tests (not rules)', 'For outliers like beastman while cards are still being made'],
     // Gaps: the doc is silent, the engine needs an answer. Candidates for new rulings.
     ['gap_counterOnlyAttackers', true, 'Gap: Counterattack can only target creatures that attacked this turn', 'Doc is silent', ''],
     ['gap_reactionWithoutAttacks', false, 'Gap: Reaction Phase happens even with no attacks', 'Doc is silent', 'Off skips the hand-off when nobody attacked'],
@@ -701,8 +709,10 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       if (kind === 'reaction' && !cfg.R30_poisonOnReaction) return;
       damage(s, uid, 1, 'magic', null, 'Poisoned');
     }
-    const enteredThisTurn = (s, o) => o.entered === s.turn || (o.entered === 0 && !cfg.R31_startersActTurn1 && s.turn <= 2);
-    function canQuick(s, uid) { const o = s.objs[uid]; return !o.used.quick && !hasCond(o, 'Slowed') && !enteredThisTurn(s, o); }
+    // R31 off: starting creatures count as coming into play on turn 1, so only turn 1 is blocked
+    const enteredThisTurn = (s, o) => o.entered === s.turn || (o.entered === 0 && !cfg.R31_startersActTurn1 && s.turn <= 1);
+    // R31 (2.2): a Hero that came into play this turn can't take its Main Action. Quick, Free and Reactions are fine.
+    function canQuick(s, uid) { const o = s.objs[uid]; return !o.used.quick && !hasCond(o, 'Slowed') && (cfg.R31_entryBlocksMainOnly || !enteredThisTurn(s, o)); }
     function canMain(s, uid) { const o = s.objs[uid]; return !o.used.main && !enteredThisTurn(s, o); }
 
     // ---------- deaths ----------
@@ -767,7 +777,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         for (let i = 1; i <= m.count; i++) {
           P.encounter.monsters.push(newObj(s, { kind: 'monster', owner: p, enc: id,
             name: m.count > 1 ? `${m.name} ${i}` : m.name, base: m.name,
-            maxHealth: m.health, reward: m.reward, damage: 0 }));
+            maxHealth: m.health, reward: monsterReward(m), damage: 0 }));
         }
       });
       log(s, `${P.name} flips ${d.name} (${d.slot}).`, p);
@@ -788,7 +798,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
 
     // ---------- setup ----------
     function buildTestDeck(s) {
-      const pool = Object.values(db.cards).filter(c => c.playable);
+      const susp = new Set(String(cfg.suspendedCards || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean));
+      const pool = Object.values(db.cards).filter(c => c.playable && !susp.has(c.id));
       const heroesPool = pool.filter(c => c.type === 'Hero');
       const start = shuffle(s, heroesPool.slice()).slice(0, 4).map(c => c.id);
       const counts = {};
@@ -1017,6 +1028,13 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       if (!heroes(s, q).some(u => alive(s, u))) out.push('stash');
       return out;
     }
+    // Sim test knob: monsterLootPer5Health = 2 pays 2 loot per 5 Health, rounded, for monsters
+    // whose card gives a base loot Reward. Bonus Reward text (all die together, last Skeleton...) is unchanged.
+    function monsterReward(m) {
+      const k = Number(cfg.monsterLootPer5Health) || 0;
+      if (!k || !m.reward) return m.reward;
+      return Math.max(1, Math.round(m.health * k / 5));
+    }
     function canAttack(s, uid) {
       const o = s.objs[uid];
       if (!alive(s, uid)) return false;
@@ -1102,7 +1120,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         P.party.forEach(u => {
           if (!canAttack(s, u)) return;
           attackTargets(s, u).forEach(t => A.push({ type: 'attack', uid: u, target: t, source: u,
-            label: t === 'stash' ? `Attack ${pname(s, opp(p))}'s Stash` : `Attack ${nameOf(s, t)}` }));
+            label: t === 'stash' ? `Melee ${pname(s, opp(p))}'s Stash` : `Melee ${nameOf(s, t)}` }));
         });
         if (s.phase === 'precombat') A.push({ type: 'endTurn', label: s.forced.length ? 'Go to combat (forced attacks)' : 'Skip combat, end turn' });
         else A.push({ type: 'doneAttacking', label: 'Done attacking' });
@@ -1125,7 +1143,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
           });
         });
         const cap = cfg.R29_springsPerReaction;
-        if (!cap || s.flags.springs < cap) Q.traps.forEach(u => {
+        const trapReactor = () => partyCreatures(s, q).find(u => alive(s, u) && !s.objs[u].used.reaction && !hasCond(s.objs[u], 'Feared'));
+        if ((!cap || s.flags.springs < cap) && (!cfg.R29_springUsesReaction || trapReactor())) Q.traps.forEach(u => {
           const c = cost(s, u, q);
           if (c <= Q.loot) A.push({ type: 'spring', uid: u, source: u, label: `Spring Trap (${c} loot)` });
         });
@@ -1198,7 +1217,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
           s.attacks.push({ uid: a.uid, target: a.target });
           const t = a.target === 'stash' ? null : s.objs[a.target];
           if (t && t.kind === 'monster' && t.owner !== p) s.flags.attackedOpp = true;
-          log(s, `${nameOf(s, a.uid)} declares Melee Attack on ${a.target === 'stash' ? pname(s, opp(p)) + "'s Stash" : nameOf(s, a.target)}.`, p);
+          log(s, `${nameOf(s, a.uid)} declares Main Action, Melee on ${a.target === 'stash' ? pname(s, opp(p)) + "'s Stash" : nameOf(s, a.target)}.`, p);
           tookAction(s, a.uid, cfg.R31_meleeIsMain ? 'main' : 'quick');
           return;
         }
@@ -1220,6 +1239,10 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
           const q = opp(p);
           loseLoot(s, q, cost(s, a.uid, q), 'Trap');
           s.flags.springs++;
+          if (cfg.R29_springUsesReaction) {
+            const r = partyCreatures(s, q).find(u => alive(s, u) && !s.objs[u].used.reaction && !hasCond(s.objs[u], 'Feared'));
+            if (r) { s.objs[r].used.reaction = true; tookAction(s, r, 'reaction'); }
+          }
           const d = def(s, a.uid);
           log(s, `${pname(s, q)} springs ${d.name}. ${d.effects['On Play'] || ''} (resolve by hand)`, q);
           exhaustCard(s, a.uid, 'Trap sprung');
@@ -1592,7 +1615,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         a.creatureInit(s.objs[u]); s.objs[u].entered = s.turn;
         s.players[k].party.push(u);
       }
-      a.log(s, `Final blow: 2 Human Soldiers join ${a.pname(s, k)}'s Party Zone (Health ${a.cfg.R28_soldierHealth}, R28 open).`, k);
+      a.log(s, `Final blow: 2 Human Soldiers join ${a.pname(s, k)}'s Party Zone (Health ${a.cfg.R28_soldierHealth}, Attack 1, Armor 1).`, k);
     },
   };
   H.encounters['enc-the-loot-goblin'] = {
@@ -1773,6 +1796,220 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
 
 </script>
 <script>
+// Heuristic bot for balance testing. Plays to win: values loot, kills, Rewards.
+// Not the real AI opponent, but far closer to a human than the random bot.
+// style: 'balanced' | 'aggro' (hunts Heroes) | 'pve' (monsters only)
+(function (G) {
+  const VAL_KILL_HERO = 6; // they lose 3, you gain 3
+
+  function mk(engine, opts) {
+    opts = Object.assign({ style: 'balanced', reserve: 4, fleeRatio: 3 }, opts || {});
+    const A = engine.api;
+
+    const isHeroDef = d => d && d.type === 'Hero';
+    function myHeroes(s, p) { return A.heroes(s, p).filter(u => A.alive(s, u)); }
+    function effHP(s, u) { return A.health(s, u) + (s.objs[u].kind === 'monster' ? 0 : A.armorNow(s, u)); }
+    function atkOf(s, u, target) {
+      let d = A.stats(s, u).attack;
+      if (G.handlers.attackBonus) d += G.handlers.attackBonus(s, A, u, target, false);
+      return Math.max(0, d);
+    }
+    // Rough End Phase damage your own room deals you per turn
+    function roomThreat(s, p) {
+      const e = s.players[p].encounter; if (!e) return 0;
+      const alive = A.aliveMonsters(s, p).length;
+      const map = { 'enc-lightfist-inn': 3, 'enc-fireforge-tavern': 3, 'enc-stockade': 3, 'enc-ambush-at-the-inn': 6,
+        'enc-local-graveyard': 2 * alive, 'enc-watch-house-on-fire': 3 * alive, 'enc-the-dark-gates': 6,
+        'enc-castle-courtyard': 3 * alive, 'enc-lillith-the-succubus': 3, 'enc-madman-s-pathway': 2,
+        'enc-den-of-scattered-bones': alive, 'enc-oozing-hallway': 2, 'enc-ritual-chamber': 4, 'enc-slave-pens': 2,
+        'enc-the-loot-goblin': 0, 'enc-bellowing-pit': 8 * alive / 2, 'enc-zayvrot-the-red-death': 5 };
+      return alive ? (map[e.id] || 3) : 0;
+    }
+    function gearValue(s, p, d, host) {
+      // 1 loot = 1 Attack or 1 Armor; Armor is worth less when Encounter damage ignores it
+      const armW = engine.cfg.encounterIgnoresArmor ? 0.5 : 0.9;
+      let v = (d.attack || 0) * 1.2 + (d.armor || 0) * armW;
+      if (!d.attack && !d.armor) v = d.ranged ? 0.8 : 0.3; // Reactions / Ranged only
+      const hd = A.def(s, host);
+      if (hd.id === 'beastman' && d.tags.includes('Weapon')) v += 2.4;
+      if (hd.id === 'fili-fireforge') v += 1.2;
+      const o = s.objs[host];
+      const slot = d.tags.find(t => ['Weapon', 'Armor', 'Shield'].includes(t));
+      if (slot && !(hd.id === 'beastman' && slot === 'Weapon')) {
+        const old = (o.gear || []).map(g => A.def(s, g)).find(g => g.tags.includes(slot));
+        if (old) v -= (old.attack || 0) * 1.2 + (old.armor || 0) * armW + 0.3;
+      }
+      // prefer Heroes with more Health left (they live to use it)
+      v *= Math.min(1, A.health(s, host) / 6);
+      return v;
+    }
+    function playValue(s, p, a) {
+      const d = A.def(s, a.uid), P = s.players[p];
+      const c = Math.max(0, A.cost(s, a.uid, p) - (a.type === 'stashPlay' && d.stashEquip ? d.stashEquip.x : 0));
+      if (P.loot - c < opts.reserve && c > 0) return -99;
+      let v = -99;
+      if (d.type === 'Hero') v = 3 + (d.health || 0) / 3; // free body, draws a card
+      else if (d.isGear) v = gearValue(s, p, d, a.target) * 1.6 - c;
+      else if (d.type === 'Subclass') {
+        const host = a.target, hd = A.def(s, host);
+        if (d.id === 'berserker') v = (hd.armor || 0) * 1.1 - c;
+        else if (d.id === 'undead-hunter') v = 1 - c;
+        else v = -99; // not automated or no cards it works with yet
+      } else if (d.type === 'Heroic Class') {
+        const o = s.objs[a.target];
+        const dmg = o.damage || 0, hp = A.health(s, a.target);
+        // saves a Hero about to die, or turns an attack into a kill
+        if (hp <= roomThreat(s, p) + 1 && dmg > 0) v = 3 + dmg * 0.3 - c;
+        else if (d.id === 'barbarian') v = 0.5 - c * 0.5;
+        else v = -99;
+      } else if (d.id === 'backpack') v = 0.5;
+      else if (d.id === 'flint-and-steel') v = s.players[p].stash.some(u => A.def(s, u).type === 'Item') ? 0.5 : -99;
+      else if (d.id === 'belt-pouch') v = -99;
+      else v = -99; // manual-only effects: skip
+      return v;
+    }
+
+    // plan this turn's attacks one at a time, tracking planned damage
+    function bestAttack(s, p, acts) {
+      const q = 1 - p;
+      const planned = {};
+      s.attacks.forEach(x => { planned[x.target] = (planned[x.target] || 0) + atkOf(s, x.uid, x.target); });
+      let best = null, bv = 0.15;
+      acts.forEach(a => {
+        const dmg = atkOf(s, a.uid, a.target);
+        if (a.target === 'stash') { const v = 3; if (v > bv) { bv = v; best = a; } return; }
+        const t = s.objs[a.target]; if (!t) return;
+        const already = planned[a.target] || 0;
+        const left = effHP(s, a.target) - already;
+        if (left <= 0) return; // overkill
+        let v = 0;
+        if (t.kind === 'monster') {
+          if (opts.style === 'aggro' && t.owner === q) return;
+          const own = t.owner === p;
+          const alive = A.aliveMonsters(s, t.owner);
+          const encLeft = alive.reduce((x, m) => x + Math.max(0, A.health(s, m) - (planned[m] || 0)), 0);
+          const reward = (t.reward || 0) + (A.encDef(s, t.owner).id === 'enc-zayvrot-the-red-death' && own ? 10 : 0);
+          if (dmg >= left) v = reward + (own ? roomThreat(s, p) * 0.35 / Math.max(1, alive.length) : 0) + 0.5;
+          else v = (reward + 1) * dmg / Math.max(1, encLeft) * (own ? 1 : 0.4);
+          if (!own) {
+            // attacking their room makes its End Phase hit you too, unless you clear it
+            const clears = encLeft - dmg <= 0;
+            if (!clears && !s.flags.attackedOpp) v -= roomThreat(s, q) * 0.4;
+          }
+          if (A.encDef(s, t.owner).id === 'enc-the-loot-goblin') v = 1.2;
+        } else {
+          if (opts.style === 'pve') return;
+          const hero = A.isHero(s, a.target);
+          const hp = A.health(s, a.target), arm = A.armorNow(s, a.target);
+          const toHp = Math.max(0, dmg - Math.max(0, arm - Math.max(0, already - 0)));
+          if (dmg >= left) v = hero ? VAL_KILL_HERO + (s.objs[a.target].gear || []).length * 0.8 : 2;
+          else v = toHp * (hero ? 0.35 : 0.2);
+          if (opts.style === 'aggro') v *= 1.4;
+          if (A.def(s, a.uid).id === 'werebat' && hero) v = Math.min(dmg, s.players[q].loot) * 2; // steals loot
+        }
+        // Counterattack risk: a Hero that would die to one Counterattack is worth 6 to them
+        if (s.players[q].loot >= engine.cfg.counterattackCost) {
+          const maxC = Math.max(0, ...myHeroes(s, q).map(h => A.stats(s, h).attack));
+          if (maxC >= effHP(s, a.uid) && A.isHero(s, a.uid) && !s.attacks.some(x => x.uid === a.uid)) v -= 2.5;
+        }
+        if (v > bv) { bv = v; best = a; }
+      });
+      return best;
+    }
+
+    function bestCounter(s, q, acts) {
+      const planned = {};
+      s.counters.forEach(c => { planned[c.target] = (planned[c.target] || 0) + A.stats(s, c.uid).attack; });
+      // also count the damage the attackers' own declared attacks will take from nothing else
+      let best = null, bv = 0;
+      acts.forEach(a => {
+        if (a.type !== 'counter') return;
+        const dmg = A.stats(s, a.uid).attack + (G.handlers.attackBonus ? G.handlers.attackBonus(s, A, a.uid, a.target, true) : 0);
+        const left = effHP(s, a.target) - (planned[a.target] || 0);
+        if (left <= 0) return;
+        let v = -engine.cfg.counterattackCost;
+        if (dmg >= left) v += A.isHero(s, a.target) ? VAL_KILL_HERO : 2;
+        else v += Math.max(0, dmg - A.armorNow(s, a.target)) * 0.35;
+        if (s.players[q].loot - 2 < opts.reserve) v -= 2;
+        if (v > bv) { bv = v; best = a; }
+      });
+      return best;
+    }
+
+    function chooseOption(s, p, acts) {
+      const pd = s.pending;
+      const opt = id => acts.find(a => a.id === id);
+      const non = acts.filter(a => a.id !== 'skip');
+      const byHP = (list, desc) => list.slice().sort((x, y) => (A.health(s, x.id) - A.health(s, y.id)) * (desc ? -1 : 1));
+      switch (pd.handler) {
+        case 'condOnHero': return byHP(acts, false)[0];
+        case 'healFull': return acts.slice().sort((x, y) => (s.objs[y.id].damage || 0) - (s.objs[x.id].damage || 0))[0];
+        case 'ritualExhaust': return byHP(acts, false)[0];
+        case 'trollPick': return byHP(acts, false)[0]; // opponent picks: finish the weakest
+        case 'stashFromHand': {
+          const g = non.find(a => { const d = A.def(s, a.id); return d && d.isGear && d.stashEquip; });
+          if (pd.handler === 'stashFromHand' && pd.prompt.indexOf('Floating Eye') >= 0) return g || opt('skip') || acts[0];
+          return g || non[0] || acts[0];
+        }
+        case 'equipX': case 'goblinStash': case 'addToHand': {
+          const sorted = non.slice().sort((x, y) => (A.def(s, y.id).cost || 0) - (A.def(s, x.id).cost || 0));
+          return sorted[0] || acts[0];
+        }
+        default: return non[0] || acts[0];
+      }
+    }
+
+    return function bot(s) {
+      const acts = engine.legalActions(s);
+      if (!acts.length) return null;
+      const p = engine.actor(s), P = s.players[p];
+      if (s.pending) return chooseOption(s, p, acts);
+      if (s.phase === 'draw') {
+        // stash Gear with Equip (X) so it can come out cheaper and outside the 1-Item limit
+        const stashG = acts.find(a => a.mode === 'stash' && A.def(s, a.uid).isGear && A.def(s, a.uid).stashEquip);
+        if (stashG) return stashG;
+        // exhaust a dead card for loot
+        const dead = acts.filter(a => a.mode === 'exhaust').map(a => ({ a, d: A.def(s, a.uid) }))
+          .filter(x => (x.d.cost || 0) >= 2 && (x.d.type === 'Heroic Class' || (x.d.type === 'Subclass' && x.d.id !== 'berserker') ||
+            (x.d.cls && x.d.cls !== 'Neutral' && !A.heroes(s, p).some(h => A.heroClass(s, h) === x.d.cls))))
+          .sort((x, y) => (y.d.cost || 0) - (x.d.cost || 0));
+        if (dead.length && opts.exhaustDead !== false) return dead[0].a;
+        return acts.find(a => a.mode === 'none');
+      }
+      if (s.phase === 'dungeon') {
+        const flee = acts.find(a => a.mode === 'flip');
+        if (flee) {
+          const left = A.aliveMonsters(s, p).reduce((x, m) => x + A.health(s, m), 0);
+          const power = myHeroes(s, p).reduce((x, h) => x + A.stats(s, h).attack, 0) || 1;
+          const threat = roomThreat(s, p);
+          if (left / power > opts.fleeRatio && threat >= 3 && P.loot > 8) return flee;
+        }
+        return acts.find(a => a.mode === 'stay');
+      }
+      if (s.phase === 'precombat' && s.attacks.length === 0) {
+        const plays = acts.filter(a => a.type === 'play' || a.type === 'stashPlay');
+        let best = null, bv = 0;
+        plays.forEach(a => { const v = playValue(s, p, a); if (v > bv) { bv = v; best = a; } });
+        if (best) return best;
+      }
+      if (s.phase === 'precombat' || s.phase === 'combat') {
+        const atk = bestAttack(s, p, acts.filter(a => a.type === 'attack'));
+        if (atk) return atk;
+        return acts.find(a => a.type === 'doneAttacking') || acts.find(a => a.type === 'endTurn');
+      }
+      if (s.phase === 'reaction') {
+        const c = bestCounter(s, p, acts);
+        if (c) return c;
+        return acts.find(a => a.type === 'doneReacting');
+      }
+      return acts[0];
+    };
+  }
+  G.makeSmartBot = mk;
+})(globalThis.Greed = globalThis.Greed || {});
+
+</script>
+<script>
 // Greed UI: renders the engine state and turns clicks into actions.
 // It never changes the state itself; every change goes through engine.apply.
 (function (G) {
@@ -1834,13 +2071,14 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
   }
   function save() {
     if (!app.state) return;
-    store.set('save', { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot });
+    store.set('save', { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType });
   }
   function replay(saved) {
     app.config = saved.config || G.defaultConfig();
-    app.solo = saved.solo !== false; app.bot = !!saved.bot;
+    app.solo = saved.solo !== false; app.bot = !!saved.bot; app.botType = saved.botType || 'test';
     app.engine = G.createEngine(app.db, app.config);
     app.startOpts = saved.startOpts;
+    app.history = []; app.sel = null;
     let s = app.engine.newGame(saved.startOpts);
     const done = [];
     for (const a of saved.actions || []) {
@@ -2017,6 +2255,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     let h = `<h3>${esc(s.players[actor].name)} to act · ${G.PHASE_NAMES[s.phase]}</h3>`;
     if (botTurn) return h + '<p class="note">The bot is thinking...</p>';
     const acts = app.actions_now;
+    h += declaredHTML();
     if (s.pending) {
       h += `<div class="prompt"><p>${esc(s.pending.prompt)}</p><div class="acts">${acts.map((a, i) => `<button class="btn" data-act="${i}">${esc(a.label)}</button>`).join('')}</div></div>`;
     } else {
@@ -2032,6 +2271,17 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     h += detailHTML();
     h += manualHTML();
     return h;
+  }
+  // Declared attacks and Counterattacks, so the defender can see what is coming before reacting
+  function declaredHTML() {
+    const s = S(), e = E();
+    const line = (x, tag) => {
+      const tgt = x.target === 'stash' ? `${esc(s.players[1 - s.objs[x.uid].owner].name)}'s Stash` : esc(e.nameOf(s, x.target));
+      return `<li>${tag ? '<b>' + tag + '</b> ' : ''}${esc(e.nameOf(s, x.uid))} (ATK ${e.stats(s, x.uid).attack}) → ${tgt}</li>`;
+    };
+    const rows = (s.attacks || []).map(x => line(x, x.forced ? 'Forced' : '')).concat((s.counters || []).map(x => line(x, 'Counter')));
+    if (!rows.length) return '';
+    return `<div class="declared"><div class="zone-l">Declared this turn</div><ul>${rows.join('')}</ul></div>`;
   }
   function logHTML() {
     const s = S();
@@ -2056,19 +2306,20 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         <label class="field" for="first">Who goes first<select id="first"><option value="roll">Roll a d6</option><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
       </div>
       <label class="check" for="solo"><input id="solo" type="checkbox" ${app.solo ? 'checked' : ''}> <span>Solo test mode: show both hands, no pass-the-device screen</span></label>
-      <label class="check" for="bot"><input id="bot" type="checkbox" ${app.bot ? 'checked' : ''}> <span>Random bot plays Player 2 (not the real AI yet, it just clicks legal moves)</span></label>
+      <label class="check" for="bot"><input id="bot" type="checkbox" ${app.bot ? 'checked' : ''}> <span>Bot plays Player 2</span></label>
+      <label class="field" for="bottype">Bot type<select id="bottype"><option value="test" ${app.botType !== 'random' ? 'selected' : ''}>Test bot (plays to win, uses only automated cards)</option><option value="random" ${app.botType === 'random' ? 'selected' : ''}>Random bot (clicks any legal move)</option></select></label>
       <div class="acts"><button class="btn primary" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner ? '<button class="btn" data-ui="close">Back to game</button>' : ''}</div>
-      <h2>Rules flags</h2><p>Open rulings are switches, not decisions. Each default is how the 2.1 doc reads today. Flip one to test the other answer.</p><div>`;
+      <h2>Rules flags</h2><p>Every default matches the 2.2 doc. Settled rulings stay as switches so you can compare. The sim-test group holds Mitch's balance tests, which are not rules.</p><div>`;
     Object.entries(groups).forEach(([g, fl]) => {
-      h += `<details ${g === 'Open rulings' ? 'open' : ''}><summary class="zone-l">${esc(g)} (${fl.length})</summary>`;
+      h += `<details ${g !== 'Doc is silent' ? 'open' : ''}><summary class="zone-l">${esc(g)} (${fl.length})</summary>`;
       fl.forEach(f => {
         const v = cfg[f.key];
-        const input = typeof f.def === 'boolean' ? `<input type="checkbox" id="f-${f.key}" data-flag="${f.key}" ${v ? 'checked' : ''}>` : `<input type="number" id="f-${f.key}" data-flag="${f.key}" value="${v}">`;
+        const input = typeof f.def === 'boolean' ? `<input type="checkbox" id="f-${f.key}" data-flag="${f.key}" ${v ? 'checked' : ''}>` : typeof f.def === 'string' ? `<input type="text" id="f-${f.key}" data-flag="${f.key}" value="${esc(v || '')}">` : `<input type="number" id="f-${f.key}" data-flag="${f.key}" value="${v}">`;
         h += `<label class="flag" for="f-${f.key}"><span>${esc(f.label)}</span>${input}${f.note ? `<small>${esc(f.note)}</small>` : ''}</label>`;
       });
       h += '</details>';
     });
-    h += `</div><button class="btn small" data-ui="resetflags">Reset flags to 2.1 defaults</button>
+    h += `</div><button class="btn small" data-ui="resetflags">Reset flags to 2.2 defaults</button>
       <h2>Card data</h2><p>To test fresh edits from the Greed workbook, download the Cards, Encounters and Monsters tabs as CSV (File, Download, CSV) and pick all three here. Files are matched by name.</p>
       <input id="csvfiles" type="file" accept=".csv,text/csv" multiple>
       </div></div>`;
@@ -2105,7 +2356,10 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     clearTimeout(app.botTimer);
     const s = S();
     if (!app.bot || s.winner || E().actor(s) !== 1) return;
-    app.botTimer = setTimeout(() => { const a = G.randomBot(E(), S()); if (a) act(a); }, 450);
+    app.botTimer = setTimeout(() => {
+      const a = app.botType === 'random' || !G.makeSmartBot ? G.randomBot(E(), S()) : (app.smartBot = app.smartBot && app.smartBot.engine === E() ? app.smartBot : Object.assign(G.makeSmartBot(E(), {}), { engine: E() }))(S());
+      if (a) act(a);
+    }, 450);
   }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); flash('Copied.'); }
@@ -2113,7 +2367,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
   }
   function readFlags() {
     const cfg = Object.assign(G.defaultConfig(), app.config || {});
-    document.querySelectorAll('[data-flag]').forEach(el => { const k = el.dataset.flag; cfg[k] = el.type === 'checkbox' ? el.checked : Number(el.value); });
+    document.querySelectorAll('[data-flag]').forEach(el => { const k = el.dataset.flag; cfg[k] = el.type === 'checkbox' ? el.checked : el.type === 'text' ? el.value : Number(el.value); });
     return cfg;
   }
 
@@ -2126,7 +2380,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     if (t.dataset.sel) { app.sel = app.sel === t.dataset.sel ? null : t.dataset.sel; render(); return; }
     const u = t.dataset.ui;
     if (u === 'start') {
-      app.config = readFlags(); app.solo = $('#solo').checked; app.bot = $('#bot').checked;
+      app.config = readFlags(); app.solo = $('#solo').checked; app.bot = $('#bot').checked; app.botType = $('#bottype').value;
       const f = $('#first').value;
       newGame({ seed: +$('#seed').value || 1, names: [$('#n0').value || 'Player 1', $('#n1').value || 'Player 2'], first: f === 'roll' ? undefined : +f });
     }
