@@ -157,8 +157,21 @@ if (require.main === module) {
     shortDungeon: [{}, [B, B], { mids: 4 }],
     shortDungeonX2: [{}, [B, B], { mids: 4, rewardMult: 2 }],
   };
+  // Mitch's 3 tests (Nov 28 2026), Beastman suspended. Run: node tests/balance.js 400 mitch
+  const S = { suspendedCards: 'beastman' };
+  const T1 = { monsterLootPer5Health: 2 }, T2 = { heroKillGain: 2, heroDeathLoss: 2 };
+  const mitch = {
+    m0_base: [S, [B, B]], m1_loot2per5: [{ ...S, ...T1 }, [B, B]], m2_kill2: [{ ...S, ...T2 }, [B, B]], m3_both: [{ ...S, ...T1, ...T2 }, [B, B]],
+  };
+  // Hunter (pve bot) vs fighter (aggro bot), both seats, for each test
+  [['m0', {}], ['m1', T1], ['m2', T2], ['m3', { ...T1, ...T2 }]].forEach(([k, t]) => {
+    mitch[k + '_pveVsAggro'] = [{ ...S, ...t }, [{ style: 'pve' }, { style: 'aggro' }]];
+    mitch[k + '_aggroVsPve'] = [{ ...S, ...t }, [{ style: 'aggro' }, { style: 'pve' }]];
+  });
+  Object.assign(sets, mitch);
   Object.entries(sets).forEach(([k, [cfg, bo, variant]]) => {
-    if (sc !== 'all' && sc !== k) return;
+    if (sc === 'mitch' ? !(k in mitch) : (sc !== 'all' && sc !== k)) return;
+    if (sc === 'all' && k in mitch) return;
     console.log(report(runSet(k, cfg, bo, N, 77000, null, variant)));
   });
 }
