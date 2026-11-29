@@ -102,6 +102,7 @@
   }
   function replay(saved) {
     app.config = Object.assign(G.defaultConfig(), saved.config || {});
+    if (saved.config && saved.config.startingHeroes === undefined) app.config.startingHeroes = 4; // saved before 2.4 setup
     app.solo = saved.solo !== false; app.bot = !!saved.bot; app.botType = saved.botType || 'test';
     app.engine = G.createEngine(app.db, app.config);
     app.startOpts = saved.startOpts;
@@ -336,7 +337,7 @@
       const d = E().def(S(), u);
       return `<button class="hcard ${stateCls(u)}" data-sel="${u}" data-hand="1" aria-label="${esc(d.name)}, ${esc(d.type)}">${cardFace(d, { uid: u })}</button>`;
     }).join('');
-    return `<div class="hand-wrap"><span class="hand-label">${esc(P.name)}'s hand · ${P.hand.length}</span><div class="hand" data-handp="${p}"><div class="hand-track">${cards}</div></div></div>`;
+    return `<div class="hand-wrap"><span class="hand-label">${esc(P.name)}'s hand · ${P.hand.length}<span class="tch"> · hold a card to zoom</span></span><div class="hand" data-handp="${p}"><div class="hand-track">${cards}</div></div></div>`;
   }
 
   // ---------- center bar ----------
@@ -532,7 +533,7 @@
       <div class="start-acts"><button class="btn gold" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner ? '<button class="btn" data-ui="close">Back to game</button>' : ''}</div>
       </div>
       <p class="note">Hot-seat playtest build. Two players, one screen. Decks are random test decks built from the playable cards in the workbook. Data: ${app.db.counts.cards} cards (${app.db.counts.playable} playable), ${app.db.counts.encounters} Encounters.${app.db.warnings.length ? ' Warnings: ' + esc(app.db.warnings.join('; ')) : ''}</p>
-      <h2>Rules flags</h2><p>Every default matches the ${esc(G.RULES_VERSION)} doc. Settled rulings stay as switches so you can compare. The sim-test group holds balance tests, which are not rules.</p><div class="card-panel" style="gap:4px">`;
+      <h2>Rules flags</h2><p>Every default matches the ${esc(G.RULES_VERSION)} doc, except the Proposed 2.4 group (agreed by Jacob and Mitch, not in the doc yet). Settled rulings stay as switches so you can compare. The sim-test group holds balance tests, which are not rules.</p><div class="card-panel" style="gap:4px">`;
     Object.entries(groups).forEach(([g, fl]) => {
       h += `<details ${g !== 'Doc is silent' ? 'open' : ''}><summary>${esc(g)} (${fl.length})</summary>`;
       fl.forEach(f => {
@@ -547,6 +548,26 @@
       <input id="csvfiles" type="file" accept=".csv,text/csv" multiple>
       </div></div>`;
     return h;
+  }
+  // Setup: pick starting Heroes from your deck (Proposed 2.4). Full screen and opaque, so in
+  // hot-seat the second player can't see the first player's pick (it's face down until setup ends).
+  function pickerHTML() {
+    const s = S(), e = E(), pd = s.pending, P = s.players[pd.player];
+    const botPick = app.bot && pd.player === 1;
+    const cards = botPick ? '' : app.actions_now.map((a, i) => {
+      const d = e.def(s, a.id), copies = P.deck.filter(u => s.objs[u].id === d.id).length;
+      return `<button class="pick" data-act="${i}" data-zoom="${a.id}" aria-label="${esc(a.label)}">${cardFace(d, { uid: a.id })}<span class="pick-n">${copies > 1 ? copies + ' in deck' : '1 in deck'}</span></button>`;
+    }).join('');
+    const heroes = P.deck.filter(u => e.def(s, u).type === 'Hero').length;
+    return `<div class="picker"><header class="topbar">
+        <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
+        <span class="logo">Greed</span><span class="sp"></span>
+        <button class="btn small" data-ui="undo" ${app.history.length ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+      </header>
+      <div class="pk-body"><h2>${esc(pd.prompt)}</h2>
+        <p class="pk-hint">${botPick ? 'The bot is picking its starting Hero.' : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). The rest of your deck is shuffled and you draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
+        <p class="pk-hint zoom-hint">${botPick ? '' : '<span class="hov">Hover a card to read it.</span><span class="tch">Hold a card to read it, tap to pick it.</span>'}</p>
+        <div class="pk-grid">${cards}</div></div></div>`;
   }
   function curtainHTML(p) {
     const s = S();
@@ -573,6 +594,10 @@
     if (!app.solo && actor !== null && !(app.bot && actor === 1) && app.shownActor !== actor && !s.winner) {
       root.innerHTML = curtainHTML(actor); return;
     }
+    if (s.phase === 'setup' && s.pending && s.pending.handler === 'pickStarter') {
+      root.innerHTML = pickerHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>';
+      scheduleBot(); return;
+    }
     if (!s.winner) app.hideWin = false;
     saveScroll();
     const botP = bottomPlayer(), topP = 1 - botP;
@@ -597,7 +622,7 @@
       ${trayHTML()}
       ${canSeeHand(handOwner()) ? handHTML(handOwner()) : ''}
     </div>
-    <svg id="arrows" aria-hidden="true"></svg><div class="preview" hidden></div>
+    <svg id="arrows" aria-hidden="true"></svg><div class="preview" hidden></div><div class="peek" hidden></div>
     ${drawerHTML()}${inspectHTML()}${winHTML()}`;
     postRender();
     scheduleBot();
@@ -664,26 +689,72 @@
     rafPending = true;
     requestAnimationFrame(() => { rafPending = false; fanHand(); drawArrows(); });
   }
-  // Hover preview (mouse only): a big readable copy of the card next to it.
+  // ---------- zoom ----------
+  // A big readable copy of a card. Mouse: hover any card (hand cards zoom up out of the hand).
+  // Touch: hold a card for a moment; let go to close. A hold never counts as a tap.
+  function zoomHTML(id) {
+    const s = S();
+    if (!id || !s) return '';
+    if (id.startsWith('enc')) { const P = s.players[+id.slice(3)]; return P && P.encounter ? encFace(app.db.encounters[P.encounter.id], 'big') : ''; }
+    if (!isObj(id) || s.objs[id].kind !== 'card') return '';
+    const o = s.objs[id], d = E().def(s, id), zone = E().zoneOf(s, id);
+    if (zone === 'hand' && !canSeeHand(o.owner)) return '';
+    if (zone === 'traps' && !canSeeHand(o.owner)) return '';
+    return cardFace(o.heroic ? E().def(s, o.heroic) : d, { uid: o.heroic ? null : id, cls: 'big' });
+  }
+  const zoomTarget = el => el && el.closest('[data-zoom],[data-sel]');
+  const zoomId = t => t.dataset.zoom || t.dataset.sel;
+  const mouseLike = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
   function onHover(ev) {
     const pv = $('.preview');
-    if (!pv || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    const t = ev.target.closest('[data-sel]');
-    if (!t || t.closest('.drawer, .scrim') || t.dataset.hand) { pv.hidden = true; return; }
-    const id = t.dataset.sel, s = S();
-    let html = '';
-    if (id.startsWith('enc')) { const P = s.players[+id.slice(3)]; if (P.encounter) html = encFace(app.db.encounters[P.encounter.id]); }
-    else if (isObj(id) && s.objs[id].kind === 'card') {
-      const o = s.objs[id], d = E().def(s, id);
-      if (o.owner !== bottomPlayer() && E().zoneOf(s, id) === 'hand' && !canSeeHand(o.owner)) html = '';
-      else html = cardFace(o.heroic ? E().def(s, o.heroic) : d, { uid: o.heroic ? null : id });
-    }
+    if (!pv || !mouseLike()) return;
+    const t = zoomTarget(ev.target);
+    // the gaps between fanned hand cards (and a card lifting off the pointer) keep the hand zoom open
+    if (!t && pv.classList.contains('from-hand') && ev.target.closest && ev.target.closest('.hand-wrap')) return;
+    if (!t || t.closest('.drawer, .scrim')) { pv.hidden = true; return; }
+    const html = zoomHTML(zoomId(t));
     if (!html) { pv.hidden = true; return; }
-    pv.innerHTML = html; pv.hidden = false;
-    const r = t.getBoundingClientRect(), W = 250, H = 350;
-    let x = r.right + 12; if (x + W > innerWidth - 8) x = r.left - W - 12; if (x < 8) x = 8;
-    let y = r.top + r.height / 2 - H / 2; y = Math.max(8, Math.min(innerHeight - H - 8, y));
+    const hand = !!t.dataset.hand;
+    pv.innerHTML = html; pv.hidden = false; pv.classList.toggle('from-hand', hand);
+    const r = t.getBoundingClientRect(), W = pv.offsetWidth, H = pv.offsetHeight;
+    let x, y;
+    if (hand) { // straight up out of the hand, centred on the card
+      x = r.left + r.width / 2 - W / 2; y = r.top - H - 28; // clears the small hover lift
+      if (y < 8) y = 8;
+    } else {
+      x = r.right + 12; if (x + W > innerWidth - 8) x = r.left - W - 12;
+      y = r.top + r.height / 2 - H / 2;
+    }
+    x = Math.max(8, Math.min(innerWidth - W - 8, x));
+    y = Math.max(8, Math.min(innerHeight - H - 8, y));
     pv.style.left = x + 'px'; pv.style.top = y + 'px';
+  }
+  const press = { timer: null, x: 0, y: 0, shown: false, swallow: false };
+  function peekShow(html) {
+    const pk = $('.peek');
+    if (!pk) return;
+    pk.innerHTML = `<div class="pk-card">${html}</div><div class="pk-note">Let go to close</div>`; pk.hidden = false;
+    press.shown = true;
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* not allowed */ } }
+  }
+  function peekHide() { const pk = $('.peek'); if (pk) pk.hidden = true; press.shown = false; }
+  function onPointerDown(ev) {
+    if (ev.pointerType === 'mouse') return;
+    const t = zoomTarget(ev.target);
+    clearTimeout(press.timer); press.swallow = false;
+    if (!t || t.closest('.drawer .d-head')) return;
+    const id = zoomId(t);
+    press.x = ev.clientX; press.y = ev.clientY;
+    press.timer = setTimeout(() => { const html = zoomHTML(id); if (html) { peekShow(html); press.swallow = true; } }, 380);
+  }
+  function onPointerMove(ev) {
+    if (!press.timer || press.shown) return;
+    if (Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 10) { clearTimeout(press.timer); press.timer = null; } // scrolling, not holding
+  }
+  function onPointerUp() {
+    clearTimeout(press.timer); press.timer = null;
+    if (press.shown) peekHide();
+    if (press.swallow) setTimeout(() => { press.swallow = false; }, 450); // the click that follows a hold is not a tap
   }
 
   function scheduleBot() {
@@ -719,6 +790,7 @@
     app.sel = id; app.tgtFilter = null; app.centerSel = true; render();
   }
   function onClick(ev) {
+    if (press.swallow) { press.swallow = false; ev.preventDefault(); ev.stopPropagation(); return; }
     const t = ev.target.closest('[data-act],[data-sel],[data-ui],[data-man]');
     if (!t) return;
     if (t.dataset.ui === 'closeinspect' && ev.target.closest('[data-stop]') && !ev.target.closest('.x-close')) return; // clicks inside the dialog
@@ -777,6 +849,11 @@
     document.addEventListener('keydown', onKey);
     document.addEventListener('scroll', onScrollish, true);
     document.addEventListener('mouseover', onHover);
+    document.addEventListener('pointerdown', onPointerDown, { passive: true });
+    document.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('pointerup', onPointerUp);
+    document.addEventListener('pointercancel', onPointerUp);
+    document.addEventListener('contextmenu', ev => { if (press.shown || (ev.target.closest && zoomTarget(ev.target) && !mouseLike())) ev.preventDefault(); });
     window.addEventListener('resize', () => { if (app.state && !app.overlay) render(); });
     try { useTexts(await loadTexts()); }
     catch (e) { $('#app').innerHTML = `<div class="menu"><div class="box"><h1>Greed</h1><p>Could not load card data (${esc(e.message)}). Open the built dist/index.html, or serve this folder with a local web server.</p></div></div>`; return; }

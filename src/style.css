@@ -316,9 +316,10 @@ button.pile:hover { border-color: var(--line); color: var(--ink); }
 .hcard.sel { z-index: 40; --sc: 1.06; }
 .hcard.sel .cf { box-shadow: 0 0 0 .22em var(--gold-hi), 0 0 2em rgba(241,210,138,.6), 0 .8em 1.6em rgba(0,0,0,.7); }
 .hcard.sel { transform: translateY(-12px) rotate(0deg) scale(1.02); } /* stays below the tray so its buttons stay tappable */
-@media (hover: hover) and (pointer: fine) {
-  .hcard:hover { z-index: 50; transform: translateY(calc(var(--h-h) * (var(--show) - 1.12))) rotate(0deg) scale(1.1); }
+@media (hover: hover) and (pointer: fine) { /* small lift; the big zoomed copy shows above the hand */
+  .hcard:hover { z-index: 50; transform: translateY(-16px) rotate(0deg) scale(1.04); }
 }
+.hcard, .unit, .mon, .mini, .pick, .pile-grid button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .hand-empty { color: var(--ink-faint); font-size: 13px; text-align: center; padding: 30px 0; }
 .hand-label { position: absolute; left: 14px; bottom: calc(var(--h-h) * var(--show) + 2px); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); z-index: 1; pointer-events: none; }
 
@@ -401,8 +402,34 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .log div.man { color: var(--ember); }
 
 /* hover preview (desktop) */
-.preview { position: fixed; z-index: 45; pointer-events: none; }
-.preview .cf { --w: 250px; }
+.preview { position: fixed; z-index: 66; pointer-events: none; filter: drop-shadow(0 14px 30px rgba(0,0,0,.7)); }
+.preview .cf { --w: min(260px, calc((100vh - 40px) / 1.4)); }
+.preview.from-hand .cf { --w: min(300px, calc((100vh - 60px) / 1.4)); }
+.preview .cf .c-text { overflow: hidden; }
+
+/* touch zoom: hold a card, let go to close */
+.peek { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; align-content: center; gap: 10px; pointer-events: none;
+  background: rgba(8,6,5,.74); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); padding: 16px; }
+.peek[hidden] { display: none; }
+.peek .cf { --w: min(340px, 86vw, calc((100vh - 110px) / 1.4)); box-shadow: 0 18px 50px rgba(0,0,0,.8); }
+.peek .pk-note { color: var(--ink-faint); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.tch { display: none; }
+@media (hover: none) { .tch { display: inline; } .hov { display: none; } }
+
+/* setup: pick your starting Hero */
+.picker { position: fixed; inset: 0; z-index: 65; display: flex; flex-direction: column; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 30%, #2a1312, var(--bg0) 75%); }
+.pk-body { flex: 1 1 auto; overflow: auto; padding: 14px 16px 28px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.pk-body h2 { font-family: var(--f-title); font-size: 22px; color: var(--gold); margin: 4px 0 0; text-align: center; line-height: 1.15; }
+.pk-hint { margin: 0; color: var(--ink-dim); font-size: 14px; max-width: 62ch; text-align: center; }
+.zoom-hint { color: var(--ink-faint); font-size: 12.5px; }
+.pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pk-w), 1fr)); gap: 18px 14px; width: 100%; max-width: 1100px; margin-top: 10px; --pk-w: 180px; justify-items: center; }
+.pick { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 10px; border-radius: 12px; padding: 4px; }
+.pick .cf { --w: var(--pk-w); transition: transform .15s ease, box-shadow .15s ease; }
+.pick:hover .cf, .pick:focus-visible .cf { transform: translateY(-4px); box-shadow: 0 0 0 .2em var(--gold-hi), 0 0 1.6em rgba(241,210,138,.5); }
+.pick:active .cf { transform: scale(.98); }
+.pick-n { font-size: 12px; color: var(--ink-faint); margin-top: 4px; }
+@media (max-width: 700px) { .pk-grid { --pk-w: min(150px, 42vw); gap: 16px 10px; } .pk-body h2 { font-size: 19px; } }
 
 /* attack arrows */
 #arrows { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; overflow: visible; }

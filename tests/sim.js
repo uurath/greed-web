@@ -62,3 +62,21 @@ for (let g = 0; g < 50; g++) {
 }
 console.log(`Flipped flags: 50 games, ${f2} crashed.`);
 if (f2) process.exitCode = 1;
+
+// Starting Heroes: 2.3 setup (4 starters) and 2 picks, so every setup path stays crash-free and keeps 40 cards.
+let f3 = 0;
+for (const n of [4, 2]) {
+  const e3 = G.createEngine(db, { startingHeroes: n });
+  for (let g = 0; g < 30; g++) {
+    let s = e3.newGame({ seed: 7000 + g }), k = 0;
+    try {
+      while (!s.winner && k++ < 20000 && s.turn < 400) {
+        s = e3.apply(s, G.randomBot(e3, s));
+        if (s.turn === 1 && s.phase !== 'setup' && s.players.some(P => P.party.length < Math.min(n, 4) && P.exhausted.length === 0)) throw new Error('missing starting Heroes');
+        for (const p of [0, 1]) if (countCards(s, p) !== 40) throw new Error('card count ' + countCards(s, p));
+      }
+    } catch (e) { f3++; if (f3 < 3) console.log(`startingHeroes ${n} crash:`, e.message); }
+  }
+}
+console.log(`Starting Heroes 4 and 2: 60 games, ${f3} crashed.`);
+if (f3) process.exitCode = 1;

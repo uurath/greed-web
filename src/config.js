@@ -9,6 +9,7 @@
     // Settled numbers (doc 2.1)
     ['startingLoot', 20, 'Starting loot', 'Rules 2.3', 'Setting up'],
     ['winLoot', 50, 'Win at end of turn with this much loot', 'Rules 2.3', 'How to win'],
+    ['startingHeroes', 1, 'Starting Heroes picked from your deck at setup (4 = the 2.3 setup)', 'Proposed 2.4', 'Jacob and Mitch, Nov 28 2026: start with 1 Hero, build up to 4 by playing them from hand. The doc still says 4 basic creatures'],
     ['startHand', 7, 'Opening hand size', 'Rules 2.3', 'Setting up'],
     ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.3', 'Decks and zones'],
     ['heroDeathLoss', 2, 'Loot lost when your Hero dies', 'Rules 2.3', 'End Phase'],

@@ -309,6 +309,46 @@
       return { start, main, ch1, mids, boss };
     }
 
+    // Starting Heroes. startingHeroes >= the deck's listed starters (4) is the 2.3 setup: the deck's
+    // 4 basic creatures go straight into play. Lower (Proposed 2.4, default 1): the starters are
+    // shuffled into the 40-card Main deck and each player picks that many Heroes from it, one at a time.
+    function pickMode(deck) { const n = Math.max(0, Math.floor(Number(cfg.startingHeroes) || 0)); return n < deck.start.length ? n : 0; }
+    function placeStarter(s, p, u) {
+      const P = s.players[p];
+      P.deck = P.deck.filter(x => x !== u);
+      P.party.push(u); creatureInit(s.objs[u]); s.objs[u].entered = 0;
+    }
+    function starterOptions(s, p) {
+      const seen = {}, out = [];
+      s.players[p].deck.forEach(u => {
+        const d = def(s, u);
+        if (!d || d.type !== 'Hero' || seen[d.id]) return;
+        seen[d.id] = 1;
+        const copies = s.players[p].deck.filter(x => s.objs[x].id === d.id).length;
+        out.push({ id: u, label: `${d.name} · ${d.health || 0} Health, ${d.attack || 0} Attack${d.armor ? ', ' + d.armor + ' Armor' : ''}${copies > 1 ? ` · ${copies} in deck` : ''}` });
+      });
+      return out.sort((a, b) => a.label.localeCompare(b.label));
+    }
+    // Ask the next player who still has starting Heroes to pick. Returns false when everyone is done.
+    function askStarter(s) {
+      for (let p = 0; p < 2; p++) {
+        const P = s.players[p];
+        if (!P.startPicks) continue;
+        const opts = starterOptions(s, p);
+        if (!opts.length) { P.startPicks = 0; log(s, `${P.name} has no Heroes in their deck to start with.`, p); continue; }
+        const n = P.party.length + 1, of = P.party.length + P.startPicks;
+        return ask(s, p, of > 1 ? `${P.name}: pick starting Hero ${n} of ${of} from your deck` : `${P.name}: pick your starting Hero from your deck`, opts, 'pickStarter', {});
+      }
+      return false;
+    }
+    function pickStarter(s, p, u) {
+      const P = s.players[p];
+      if (!P.deck.includes(u)) throw new Error('That Hero is not in your deck');
+      placeStarter(s, p, u);
+      P.startPicks--;
+      if (!askStarter(s)) finishSetup(s);
+    }
+
     function newGame(opts) {
       opts = opts || {};
       const seed = (opts.seed === undefined ? Math.floor(Math.random() * 1e9) : opts.seed) >>> 0;
@@ -319,22 +359,35 @@
       for (let p = 0; p < 2; p++) {
         const deck = (opts.decks && opts.decks[p]) || buildTestDeck(s);
         const P = { name: names[p], loot: cfg.startingLoot, deck: [], hand: [], stash: [], exhausted: [],
-          party: [], traps: [], encDeck: [], encounter: null, ch1: deck.ch1, heroesReward: false, deckList: deck };
+          party: [], traps: [], encDeck: [], encounter: null, ch1: deck.ch1, heroesReward: false, deckList: deck, startPicks: 0 };
         s.players.push(P);
-        deck.start.forEach(id => { const u = newObj(s, { kind: 'card', id, owner: p }); P.party.push(u); creatureInit(s.objs[u]); s.objs[u].entered = 0; });
-        deck.main.forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
-        shuffle(s, P.deck);
+        const picks = pickMode(deck);
+        if (picks) {
+          deck.start.concat(deck.main).forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
+          P.startPicks = picks;
+        } else {
+          deck.start.forEach(id => { const u = newObj(s, { kind: 'card', id, owner: p }); P.party.push(u); creatureInit(s.objs[u]); s.objs[u].entered = 0; });
+          deck.main.forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
+          shuffle(s, P.deck); // same order as 2.3, so old replays still play back
+        }
         P.encDeck = shuffle(s, deck.mids.slice()).concat([deck.boss]);
         P.encDeck.unshift(deck.ch1);
       }
+      s.setup = { first: opts.first, picks: s.players.some(P => P.startPicks) };
       log(s, `New game. Rules ${cfg.rulesVersion}. Seed ${seed}.`);
+      if (s.players.some(P => P.startPicks)) log(s, `Setup: each player picks ${cfg.startingHeroes} starting Hero${cfg.startingHeroes > 1 ? 'es' : ''} from their deck, face down. More Heroes come in from your hand, 1 per turn, up to ${cfg.maxHeroes}.`);
+      if (!askStarter(s)) finishSetup(s);
+      return s;
+    }
+    function finishSetup(s) {
       for (let p = 0; p < 2; p++) {
+        if (s.setup.picks) shuffle(s, s.players[p].deck); // picked from the open deck list, then shuffle
         draw(s, p, cfg.startHand);
-        log(s, `${pname(s, p)}'s party: ${s.players[p].party.map(u => nameOf(s, u)).join(', ')}.`, p);
+        log(s, `${pname(s, p)}'s party: ${s.players[p].party.map(u => nameOf(s, u)).join(', ') || 'none'}.`, p);
       }
       for (let p = 0; p < 2; p++) flipEncounter(s, p);
-      const rolls = [0, 0];
-      if (opts.first === 0 || opts.first === 1) s.active = opts.first;
+      const rolls = [0, 0], first = s.setup.first;
+      if (first === 0 || first === 1) s.active = first;
       else {
         do { rolls[0] = 1 + randInt(s, 6); rolls[1] = 1 + randInt(s, 6); } while (rolls[0] === rolls[1]);
         s.active = rolls[0] > rolls[1] ? 0 : 1;
@@ -344,7 +397,6 @@
       log(s, `${pname(s, s.active)} goes first.`);
       s.turn = 1; s.phase = 'start'; s.step = 0;
       run(s);
-      return s;
     }
 
     // ---------- phase machine ----------
@@ -682,6 +734,7 @@
         case 'choose': {
           const pd = s.pending;
           s.pending = null;
+          if (pd.handler === 'pickStarter') { pickStarter(s, pd.player, a.id); return; }
           const fn = G.handlers.choices[pd.handler];
           if (!fn) throw new Error('No choice handler ' + pd.handler);
           fn(s, api, pd.ctx, a.id, pd.player);

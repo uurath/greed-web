@@ -327,9 +327,10 @@ button.pile:hover { border-color: var(--line); color: var(--ink); }
 .hcard.sel { z-index: 40; --sc: 1.06; }
 .hcard.sel .cf { box-shadow: 0 0 0 .22em var(--gold-hi), 0 0 2em rgba(241,210,138,.6), 0 .8em 1.6em rgba(0,0,0,.7); }
 .hcard.sel { transform: translateY(-12px) rotate(0deg) scale(1.02); } /* stays below the tray so its buttons stay tappable */
-@media (hover: hover) and (pointer: fine) {
-  .hcard:hover { z-index: 50; transform: translateY(calc(var(--h-h) * (var(--show) - 1.12))) rotate(0deg) scale(1.1); }
+@media (hover: hover) and (pointer: fine) { /* small lift; the big zoomed copy shows above the hand */
+  .hcard:hover { z-index: 50; transform: translateY(-16px) rotate(0deg) scale(1.04); }
 }
+.hcard, .unit, .mon, .mini, .pick, .pile-grid button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .hand-empty { color: var(--ink-faint); font-size: 13px; text-align: center; padding: 30px 0; }
 .hand-label { position: absolute; left: 14px; bottom: calc(var(--h-h) * var(--show) + 2px); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); z-index: 1; pointer-events: none; }
 
@@ -412,8 +413,34 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .log div.man { color: var(--ember); }
 
 /* hover preview (desktop) */
-.preview { position: fixed; z-index: 45; pointer-events: none; }
-.preview .cf { --w: 250px; }
+.preview { position: fixed; z-index: 66; pointer-events: none; filter: drop-shadow(0 14px 30px rgba(0,0,0,.7)); }
+.preview .cf { --w: min(260px, calc((100vh - 40px) / 1.4)); }
+.preview.from-hand .cf { --w: min(300px, calc((100vh - 60px) / 1.4)); }
+.preview .cf .c-text { overflow: hidden; }
+
+/* touch zoom: hold a card, let go to close */
+.peek { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; align-content: center; gap: 10px; pointer-events: none;
+  background: rgba(8,6,5,.74); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); padding: 16px; }
+.peek[hidden] { display: none; }
+.peek .cf { --w: min(340px, 86vw, calc((100vh - 110px) / 1.4)); box-shadow: 0 18px 50px rgba(0,0,0,.8); }
+.peek .pk-note { color: var(--ink-faint); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.tch { display: none; }
+@media (hover: none) { .tch { display: inline; } .hov { display: none; } }
+
+/* setup: pick your starting Hero */
+.picker { position: fixed; inset: 0; z-index: 65; display: flex; flex-direction: column; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 30%, #2a1312, var(--bg0) 75%); }
+.pk-body { flex: 1 1 auto; overflow: auto; padding: 14px 16px 28px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.pk-body h2 { font-family: var(--f-title); font-size: 22px; color: var(--gold); margin: 4px 0 0; text-align: center; line-height: 1.15; }
+.pk-hint { margin: 0; color: var(--ink-dim); font-size: 14px; max-width: 62ch; text-align: center; }
+.zoom-hint { color: var(--ink-faint); font-size: 12.5px; }
+.pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pk-w), 1fr)); gap: 18px 14px; width: 100%; max-width: 1100px; margin-top: 10px; --pk-w: 180px; justify-items: center; }
+.pick { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 10px; border-radius: 12px; padding: 4px; }
+.pick .cf { --w: var(--pk-w); transition: transform .15s ease, box-shadow .15s ease; }
+.pick:hover .cf, .pick:focus-visible .cf { transform: translateY(-4px); box-shadow: 0 0 0 .2em var(--gold-hi), 0 0 1.6em rgba(241,210,138,.5); }
+.pick:active .cf { transform: scale(.98); }
+.pick-n { font-size: 12px; color: var(--ink-faint); margin-top: 4px; }
+@media (max-width: 700px) { .pk-grid { --pk-w: min(150px, 42vw); gap: 16px 10px; } .pk-body h2 { font-size: 19px; } }
 
 /* attack arrows */
 #arrows { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; overflow: visible; }
@@ -761,6 +788,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     // Settled numbers (doc 2.1)
     ['startingLoot', 20, 'Starting loot', 'Rules 2.3', 'Setting up'],
     ['winLoot', 50, 'Win at end of turn with this much loot', 'Rules 2.3', 'How to win'],
+    ['startingHeroes', 1, 'Starting Heroes picked from your deck at setup (4 = the 2.3 setup)', 'Proposed 2.4', 'Jacob and Mitch, Nov 28 2026: start with 1 Hero, build up to 4 by playing them from hand. The doc still says 4 basic creatures'],
     ['startHand', 7, 'Opening hand size', 'Rules 2.3', 'Setting up'],
     ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.3', 'Decks and zones'],
     ['heroDeathLoss', 2, 'Loot lost when your Hero dies', 'Rules 2.3', 'End Phase'],
@@ -1113,6 +1141,46 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       return { start, main, ch1, mids, boss };
     }
 
+    // Starting Heroes. startingHeroes >= the deck's listed starters (4) is the 2.3 setup: the deck's
+    // 4 basic creatures go straight into play. Lower (Proposed 2.4, default 1): the starters are
+    // shuffled into the 40-card Main deck and each player picks that many Heroes from it, one at a time.
+    function pickMode(deck) { const n = Math.max(0, Math.floor(Number(cfg.startingHeroes) || 0)); return n < deck.start.length ? n : 0; }
+    function placeStarter(s, p, u) {
+      const P = s.players[p];
+      P.deck = P.deck.filter(x => x !== u);
+      P.party.push(u); creatureInit(s.objs[u]); s.objs[u].entered = 0;
+    }
+    function starterOptions(s, p) {
+      const seen = {}, out = [];
+      s.players[p].deck.forEach(u => {
+        const d = def(s, u);
+        if (!d || d.type !== 'Hero' || seen[d.id]) return;
+        seen[d.id] = 1;
+        const copies = s.players[p].deck.filter(x => s.objs[x].id === d.id).length;
+        out.push({ id: u, label: `${d.name} · ${d.health || 0} Health, ${d.attack || 0} Attack${d.armor ? ', ' + d.armor + ' Armor' : ''}${copies > 1 ? ` · ${copies} in deck` : ''}` });
+      });
+      return out.sort((a, b) => a.label.localeCompare(b.label));
+    }
+    // Ask the next player who still has starting Heroes to pick. Returns false when everyone is done.
+    function askStarter(s) {
+      for (let p = 0; p < 2; p++) {
+        const P = s.players[p];
+        if (!P.startPicks) continue;
+        const opts = starterOptions(s, p);
+        if (!opts.length) { P.startPicks = 0; log(s, `${P.name} has no Heroes in their deck to start with.`, p); continue; }
+        const n = P.party.length + 1, of = P.party.length + P.startPicks;
+        return ask(s, p, of > 1 ? `${P.name}: pick starting Hero ${n} of ${of} from your deck` : `${P.name}: pick your starting Hero from your deck`, opts, 'pickStarter', {});
+      }
+      return false;
+    }
+    function pickStarter(s, p, u) {
+      const P = s.players[p];
+      if (!P.deck.includes(u)) throw new Error('That Hero is not in your deck');
+      placeStarter(s, p, u);
+      P.startPicks--;
+      if (!askStarter(s)) finishSetup(s);
+    }
+
     function newGame(opts) {
       opts = opts || {};
       const seed = (opts.seed === undefined ? Math.floor(Math.random() * 1e9) : opts.seed) >>> 0;
@@ -1123,22 +1191,35 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       for (let p = 0; p < 2; p++) {
         const deck = (opts.decks && opts.decks[p]) || buildTestDeck(s);
         const P = { name: names[p], loot: cfg.startingLoot, deck: [], hand: [], stash: [], exhausted: [],
-          party: [], traps: [], encDeck: [], encounter: null, ch1: deck.ch1, heroesReward: false, deckList: deck };
+          party: [], traps: [], encDeck: [], encounter: null, ch1: deck.ch1, heroesReward: false, deckList: deck, startPicks: 0 };
         s.players.push(P);
-        deck.start.forEach(id => { const u = newObj(s, { kind: 'card', id, owner: p }); P.party.push(u); creatureInit(s.objs[u]); s.objs[u].entered = 0; });
-        deck.main.forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
-        shuffle(s, P.deck);
+        const picks = pickMode(deck);
+        if (picks) {
+          deck.start.concat(deck.main).forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
+          P.startPicks = picks;
+        } else {
+          deck.start.forEach(id => { const u = newObj(s, { kind: 'card', id, owner: p }); P.party.push(u); creatureInit(s.objs[u]); s.objs[u].entered = 0; });
+          deck.main.forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
+          shuffle(s, P.deck); // same order as 2.3, so old replays still play back
+        }
         P.encDeck = shuffle(s, deck.mids.slice()).concat([deck.boss]);
         P.encDeck.unshift(deck.ch1);
       }
+      s.setup = { first: opts.first, picks: s.players.some(P => P.startPicks) };
       log(s, `New game. Rules ${cfg.rulesVersion}. Seed ${seed}.`);
+      if (s.players.some(P => P.startPicks)) log(s, `Setup: each player picks ${cfg.startingHeroes} starting Hero${cfg.startingHeroes > 1 ? 'es' : ''} from their deck, face down. More Heroes come in from your hand, 1 per turn, up to ${cfg.maxHeroes}.`);
+      if (!askStarter(s)) finishSetup(s);
+      return s;
+    }
+    function finishSetup(s) {
       for (let p = 0; p < 2; p++) {
+        if (s.setup.picks) shuffle(s, s.players[p].deck); // picked from the open deck list, then shuffle
         draw(s, p, cfg.startHand);
-        log(s, `${pname(s, p)}'s party: ${s.players[p].party.map(u => nameOf(s, u)).join(', ')}.`, p);
+        log(s, `${pname(s, p)}'s party: ${s.players[p].party.map(u => nameOf(s, u)).join(', ') || 'none'}.`, p);
       }
       for (let p = 0; p < 2; p++) flipEncounter(s, p);
-      const rolls = [0, 0];
-      if (opts.first === 0 || opts.first === 1) s.active = opts.first;
+      const rolls = [0, 0], first = s.setup.first;
+      if (first === 0 || first === 1) s.active = first;
       else {
         do { rolls[0] = 1 + randInt(s, 6); rolls[1] = 1 + randInt(s, 6); } while (rolls[0] === rolls[1]);
         s.active = rolls[0] > rolls[1] ? 0 : 1;
@@ -1148,7 +1229,6 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       log(s, `${pname(s, s.active)} goes first.`);
       s.turn = 1; s.phase = 'start'; s.step = 0;
       run(s);
-      return s;
     }
 
     // ---------- phase machine ----------
@@ -1486,6 +1566,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         case 'choose': {
           const pd = s.pending;
           s.pending = null;
+          if (pd.handler === 'pickStarter') { pickStarter(s, pd.player, a.id); return; }
           const fn = G.handlers.choices[pd.handler];
           if (!fn) throw new Error('No choice handler ' + pd.handler);
           fn(s, api, pd.ctx, a.id, pd.player);
@@ -2256,6 +2337,10 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       const non = acts.filter(a => a.id !== 'skip');
       const byHP = (list, desc) => list.slice().sort((x, y) => (A.health(s, x.id) - A.health(s, y.id)) * (desc ? -1 : 1));
       switch (pd.handler) {
+        case 'pickStarter': { // sturdiest Hero that hits hardest
+          const v = a => { const d = A.def(s, a.id); return (d.health || 0) + 2 * (d.attack || 0) + (d.armor || 0); };
+          return acts.slice().sort((x, y) => v(y) - v(x))[0];
+        }
         case 'condOnHero': return byHP(acts, false)[0];
         case 'healFull': return acts.slice().sort((x, y) => (s.objs[y.id].damage || 0) - (s.objs[x.id].damage || 0))[0];
         case 'ritualExhaust': return byHP(acts, false)[0];
@@ -2428,6 +2513,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
   }
   function replay(saved) {
     app.config = Object.assign(G.defaultConfig(), saved.config || {});
+    if (saved.config && saved.config.startingHeroes === undefined) app.config.startingHeroes = 4; // saved before 2.4 setup
     app.solo = saved.solo !== false; app.bot = !!saved.bot; app.botType = saved.botType || 'test';
     app.engine = G.createEngine(app.db, app.config);
     app.startOpts = saved.startOpts;
@@ -2662,7 +2748,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       const d = E().def(S(), u);
       return `<button class="hcard ${stateCls(u)}" data-sel="${u}" data-hand="1" aria-label="${esc(d.name)}, ${esc(d.type)}">${cardFace(d, { uid: u })}</button>`;
     }).join('');
-    return `<div class="hand-wrap"><span class="hand-label">${esc(P.name)}'s hand · ${P.hand.length}</span><div class="hand" data-handp="${p}"><div class="hand-track">${cards}</div></div></div>`;
+    return `<div class="hand-wrap"><span class="hand-label">${esc(P.name)}'s hand · ${P.hand.length}<span class="tch"> · hold a card to zoom</span></span><div class="hand" data-handp="${p}"><div class="hand-track">${cards}</div></div></div>`;
   }
 
   // ---------- center bar ----------
@@ -2858,7 +2944,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       <div class="start-acts"><button class="btn gold" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner ? '<button class="btn" data-ui="close">Back to game</button>' : ''}</div>
       </div>
       <p class="note">Hot-seat playtest build. Two players, one screen. Decks are random test decks built from the playable cards in the workbook. Data: ${app.db.counts.cards} cards (${app.db.counts.playable} playable), ${app.db.counts.encounters} Encounters.${app.db.warnings.length ? ' Warnings: ' + esc(app.db.warnings.join('; ')) : ''}</p>
-      <h2>Rules flags</h2><p>Every default matches the ${esc(G.RULES_VERSION)} doc. Settled rulings stay as switches so you can compare. The sim-test group holds balance tests, which are not rules.</p><div class="card-panel" style="gap:4px">`;
+      <h2>Rules flags</h2><p>Every default matches the ${esc(G.RULES_VERSION)} doc, except the Proposed 2.4 group (agreed by Jacob and Mitch, not in the doc yet). Settled rulings stay as switches so you can compare. The sim-test group holds balance tests, which are not rules.</p><div class="card-panel" style="gap:4px">`;
     Object.entries(groups).forEach(([g, fl]) => {
       h += `<details ${g !== 'Doc is silent' ? 'open' : ''}><summary>${esc(g)} (${fl.length})</summary>`;
       fl.forEach(f => {
@@ -2873,6 +2959,26 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       <input id="csvfiles" type="file" accept=".csv,text/csv" multiple>
       </div></div>`;
     return h;
+  }
+  // Setup: pick starting Heroes from your deck (Proposed 2.4). Full screen and opaque, so in
+  // hot-seat the second player can't see the first player's pick (it's face down until setup ends).
+  function pickerHTML() {
+    const s = S(), e = E(), pd = s.pending, P = s.players[pd.player];
+    const botPick = app.bot && pd.player === 1;
+    const cards = botPick ? '' : app.actions_now.map((a, i) => {
+      const d = e.def(s, a.id), copies = P.deck.filter(u => s.objs[u].id === d.id).length;
+      return `<button class="pick" data-act="${i}" data-zoom="${a.id}" aria-label="${esc(a.label)}">${cardFace(d, { uid: a.id })}<span class="pick-n">${copies > 1 ? copies + ' in deck' : '1 in deck'}</span></button>`;
+    }).join('');
+    const heroes = P.deck.filter(u => e.def(s, u).type === 'Hero').length;
+    return `<div class="picker"><header class="topbar">
+        <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
+        <span class="logo">Greed</span><span class="sp"></span>
+        <button class="btn small" data-ui="undo" ${app.history.length ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>
+      </header>
+      <div class="pk-body"><h2>${esc(pd.prompt)}</h2>
+        <p class="pk-hint">${botPick ? 'The bot is picking its starting Hero.' : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). The rest of your deck is shuffled and you draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
+        <p class="pk-hint zoom-hint">${botPick ? '' : '<span class="hov">Hover a card to read it.</span><span class="tch">Hold a card to read it, tap to pick it.</span>'}</p>
+        <div class="pk-grid">${cards}</div></div></div>`;
   }
   function curtainHTML(p) {
     const s = S();
@@ -2899,6 +3005,10 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     if (!app.solo && actor !== null && !(app.bot && actor === 1) && app.shownActor !== actor && !s.winner) {
       root.innerHTML = curtainHTML(actor); return;
     }
+    if (s.phase === 'setup' && s.pending && s.pending.handler === 'pickStarter') {
+      root.innerHTML = pickerHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>';
+      scheduleBot(); return;
+    }
     if (!s.winner) app.hideWin = false;
     saveScroll();
     const botP = bottomPlayer(), topP = 1 - botP;
@@ -2923,7 +3033,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       ${trayHTML()}
       ${canSeeHand(handOwner()) ? handHTML(handOwner()) : ''}
     </div>
-    <svg id="arrows" aria-hidden="true"></svg><div class="preview" hidden></div>
+    <svg id="arrows" aria-hidden="true"></svg><div class="preview" hidden></div><div class="peek" hidden></div>
     ${drawerHTML()}${inspectHTML()}${winHTML()}`;
     postRender();
     scheduleBot();
@@ -2990,26 +3100,72 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     rafPending = true;
     requestAnimationFrame(() => { rafPending = false; fanHand(); drawArrows(); });
   }
-  // Hover preview (mouse only): a big readable copy of the card next to it.
+  // ---------- zoom ----------
+  // A big readable copy of a card. Mouse: hover any card (hand cards zoom up out of the hand).
+  // Touch: hold a card for a moment; let go to close. A hold never counts as a tap.
+  function zoomHTML(id) {
+    const s = S();
+    if (!id || !s) return '';
+    if (id.startsWith('enc')) { const P = s.players[+id.slice(3)]; return P && P.encounter ? encFace(app.db.encounters[P.encounter.id], 'big') : ''; }
+    if (!isObj(id) || s.objs[id].kind !== 'card') return '';
+    const o = s.objs[id], d = E().def(s, id), zone = E().zoneOf(s, id);
+    if (zone === 'hand' && !canSeeHand(o.owner)) return '';
+    if (zone === 'traps' && !canSeeHand(o.owner)) return '';
+    return cardFace(o.heroic ? E().def(s, o.heroic) : d, { uid: o.heroic ? null : id, cls: 'big' });
+  }
+  const zoomTarget = el => el && el.closest('[data-zoom],[data-sel]');
+  const zoomId = t => t.dataset.zoom || t.dataset.sel;
+  const mouseLike = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
   function onHover(ev) {
     const pv = $('.preview');
-    if (!pv || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    const t = ev.target.closest('[data-sel]');
-    if (!t || t.closest('.drawer, .scrim') || t.dataset.hand) { pv.hidden = true; return; }
-    const id = t.dataset.sel, s = S();
-    let html = '';
-    if (id.startsWith('enc')) { const P = s.players[+id.slice(3)]; if (P.encounter) html = encFace(app.db.encounters[P.encounter.id]); }
-    else if (isObj(id) && s.objs[id].kind === 'card') {
-      const o = s.objs[id], d = E().def(s, id);
-      if (o.owner !== bottomPlayer() && E().zoneOf(s, id) === 'hand' && !canSeeHand(o.owner)) html = '';
-      else html = cardFace(o.heroic ? E().def(s, o.heroic) : d, { uid: o.heroic ? null : id });
-    }
+    if (!pv || !mouseLike()) return;
+    const t = zoomTarget(ev.target);
+    // the gaps between fanned hand cards (and a card lifting off the pointer) keep the hand zoom open
+    if (!t && pv.classList.contains('from-hand') && ev.target.closest && ev.target.closest('.hand-wrap')) return;
+    if (!t || t.closest('.drawer, .scrim')) { pv.hidden = true; return; }
+    const html = zoomHTML(zoomId(t));
     if (!html) { pv.hidden = true; return; }
-    pv.innerHTML = html; pv.hidden = false;
-    const r = t.getBoundingClientRect(), W = 250, H = 350;
-    let x = r.right + 12; if (x + W > innerWidth - 8) x = r.left - W - 12; if (x < 8) x = 8;
-    let y = r.top + r.height / 2 - H / 2; y = Math.max(8, Math.min(innerHeight - H - 8, y));
+    const hand = !!t.dataset.hand;
+    pv.innerHTML = html; pv.hidden = false; pv.classList.toggle('from-hand', hand);
+    const r = t.getBoundingClientRect(), W = pv.offsetWidth, H = pv.offsetHeight;
+    let x, y;
+    if (hand) { // straight up out of the hand, centred on the card
+      x = r.left + r.width / 2 - W / 2; y = r.top - H - 28; // clears the small hover lift
+      if (y < 8) y = 8;
+    } else {
+      x = r.right + 12; if (x + W > innerWidth - 8) x = r.left - W - 12;
+      y = r.top + r.height / 2 - H / 2;
+    }
+    x = Math.max(8, Math.min(innerWidth - W - 8, x));
+    y = Math.max(8, Math.min(innerHeight - H - 8, y));
     pv.style.left = x + 'px'; pv.style.top = y + 'px';
+  }
+  const press = { timer: null, x: 0, y: 0, shown: false, swallow: false };
+  function peekShow(html) {
+    const pk = $('.peek');
+    if (!pk) return;
+    pk.innerHTML = `<div class="pk-card">${html}</div><div class="pk-note">Let go to close</div>`; pk.hidden = false;
+    press.shown = true;
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* not allowed */ } }
+  }
+  function peekHide() { const pk = $('.peek'); if (pk) pk.hidden = true; press.shown = false; }
+  function onPointerDown(ev) {
+    if (ev.pointerType === 'mouse') return;
+    const t = zoomTarget(ev.target);
+    clearTimeout(press.timer); press.swallow = false;
+    if (!t || t.closest('.drawer .d-head')) return;
+    const id = zoomId(t);
+    press.x = ev.clientX; press.y = ev.clientY;
+    press.timer = setTimeout(() => { const html = zoomHTML(id); if (html) { peekShow(html); press.swallow = true; } }, 380);
+  }
+  function onPointerMove(ev) {
+    if (!press.timer || press.shown) return;
+    if (Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 10) { clearTimeout(press.timer); press.timer = null; } // scrolling, not holding
+  }
+  function onPointerUp() {
+    clearTimeout(press.timer); press.timer = null;
+    if (press.shown) peekHide();
+    if (press.swallow) setTimeout(() => { press.swallow = false; }, 450); // the click that follows a hold is not a tap
   }
 
   function scheduleBot() {
@@ -3045,6 +3201,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     app.sel = id; app.tgtFilter = null; app.centerSel = true; render();
   }
   function onClick(ev) {
+    if (press.swallow) { press.swallow = false; ev.preventDefault(); ev.stopPropagation(); return; }
     const t = ev.target.closest('[data-act],[data-sel],[data-ui],[data-man]');
     if (!t) return;
     if (t.dataset.ui === 'closeinspect' && ev.target.closest('[data-stop]') && !ev.target.closest('.x-close')) return; // clicks inside the dialog
@@ -3103,6 +3260,11 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     document.addEventListener('keydown', onKey);
     document.addEventListener('scroll', onScrollish, true);
     document.addEventListener('mouseover', onHover);
+    document.addEventListener('pointerdown', onPointerDown, { passive: true });
+    document.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('pointerup', onPointerUp);
+    document.addEventListener('pointercancel', onPointerUp);
+    document.addEventListener('contextmenu', ev => { if (press.shown || (ev.target.closest && zoomTarget(ev.target) && !mouseLike())) ev.preventDefault(); });
     window.addEventListener('resize', () => { if (app.state && !app.overlay) render(); });
     try { useTexts(await loadTexts()); }
     catch (e) { $('#app').innerHTML = `<div class="menu"><div class="box"><h1>Greed</h1><p>Could not load card data (${esc(e.message)}). Open the built dist/index.html, or serve this folder with a local web server.</p></div></div>`; return; }

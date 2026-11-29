@@ -144,6 +144,10 @@
       const non = acts.filter(a => a.id !== 'skip');
       const byHP = (list, desc) => list.slice().sort((x, y) => (A.health(s, x.id) - A.health(s, y.id)) * (desc ? -1 : 1));
       switch (pd.handler) {
+        case 'pickStarter': { // sturdiest Hero that hits hardest
+          const v = a => { const d = A.def(s, a.id); return (d.health || 0) + 2 * (d.attack || 0) + (d.armor || 0); };
+          return acts.slice().sort((x, y) => v(y) - v(x))[0];
+        }
         case 'condOnHero': return byHP(acts, false)[0];
         case 'healFull': return acts.slice().sort((x, y) => (s.objs[y.id].damage || 0) - (s.objs[x.id].damage || 0))[0];
         case 'ritualExhaust': return byHP(acts, false)[0];
