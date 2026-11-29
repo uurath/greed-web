@@ -3798,7 +3798,16 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       const sel = id === 'stash' ? `[data-stashp="${1 - S().active}"]` : `[data-sel="${id}"]`;
       document.querySelectorAll(sel).forEach(el => el.classList.add(cls));
     };
-    if (a.source && app.sel !== a.source) mark(a.source, 'hinted');
+    if (a.source && app.sel !== a.source) {
+      mark(a.source, 'hinted');
+      // a hinted hand card may sit off the edge of the carousel: bring it into view once per hint
+      const hc = document.querySelector(`.hand [data-sel="${a.source}"]`), h = $('.hand');
+      if (hc && h && app.hint.scrolled !== app.hint.state) {
+        app.hint.scrolled = app.hint.state;
+        const x = hc.offsetLeft + hc.offsetWidth / 2 - h.clientWidth / 2;
+        if (hc.offsetLeft < h.scrollLeft || hc.offsetLeft + hc.offsetWidth > h.scrollLeft + h.clientWidth) h.scrollTo({ left: x, behavior: 'smooth' });
+      }
+    }
     if (a.target && (app.sel === a.source || !a.source)) mark(a.target, 'hinted-tgt');
     if (a.type === 'choose' && isObj(a.id)) mark(a.id, 'hinted');
     if (sg) { sg.textContent = hintText(hh); sg.hidden = false; }
