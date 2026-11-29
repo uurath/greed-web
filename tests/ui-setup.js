@@ -44,7 +44,17 @@ const path = require('path');
     check(await page.$eval('.picker.mull .btn[data-act]', b => getComputedStyle(b).animationName) === 'halo', `${name}: Mulligan button has the halo`);
     await page.screenshot({ path: `${out}/setup-${name}-mulligan.png` });
     let mulls = 0;
-    while (await page.$('.picker.mull .btn[data-act]') && mulls < 40) { await page.click('.picker.mull .btn[data-act]'); mulls++; }
+    let choiceSeen = false;
+    while (await page.$('.picker.mull .btn[data-act]') && mulls < 40) {
+      const labels = await page.$$eval('.picker.mull .btn[data-act]', l => l.map(b => b.textContent.trim()));
+      if (!choiceSeen && labels[0] === 'Keep this hand') {
+        choiceSeen = true;
+        check(labels.length === 2 && /^Mulligan/.test(labels[1]), `${name}: a hand with a Hero can mulligan by choice (${labels.join(' / ')})`);
+        await page.screenshot({ path: `${out}/setup-${name}-mulligan-choice.png` });
+      }
+      await page.click('.picker.mull .btn[data-act]'); mulls++;
+    }
+    check(choiceSeen, `${name}: Player 2 (Hero in hand) was offered Keep or Mulligan`);
     const st = await page.evaluate(() => { const s = Greed._app.state; return { mull: s.setup.mull, hands: s.players.map(P => P.hand.length), turn: s.turn, log: s.log.map(l => l.text).join('\n') }; });
     check(st.mull[0] >= 1, `${name}: Player 1 took ${st.mull[0]} mulligan(s), Player 2 ${st.mull[1]}`);
     check(/mulligans and reveals/.test(st.log), `${name}: the log shows the revealed hand`);
