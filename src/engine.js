@@ -558,6 +558,8 @@
         P.hand.forEach(u => {
           const d = def(s, u);
           if (!d || !d.playable) return;
+          if (d.type === 'Hero' && playsAsTrap(d) && s.flags.trapsPlaced < 1 && (s.flags.played.Trap || 0) < 1 && (!cfg.R29_trapsAtOnce || P.traps.length < cfg.R29_trapsAtOnce))
+            A.push({ type: 'play', uid: u, source: u, asTrap: true, label: 'Set face down as a Trap (pay when sprung)' });
           if (!typeLimitOk(s, p, d)) return;
           const c = cost(s, u, p);
           if (c > P.loot) return;
@@ -635,6 +637,7 @@
         const trapReactor = () => partyCreatures(s, q).find(u => alive(s, u) && !s.objs[u].used.reaction && !hasCond(s.objs[u], 'Feared'));
         if ((!cap || s.flags.springs < cap) && (!cfg.R29_springUsesReaction || trapReactor())) Q.traps.forEach(u => {
           const c = cost(s, u, q);
+          if (def(s, u).type === 'Hero' && heroes(s, q).length >= cfg.maxHeroes) return; // can't spring with 4 Heroes
           if (c <= Q.loot) A.push({ type: 'spring', uid: u, source: u, label: `Spring Trap (${c} loot)` });
         });
         A.push({ type: 'doneReacting', label: 'Done reacting' });
@@ -697,7 +700,7 @@
           else log(s, `${P.name} stays in ${encDef(s, p).name}.`, p);
           return;
         }
-        case 'play': return playCard(s, a.uid, a.target, true);
+        case 'play': return a.asTrap ? setAsTrap(s, a.uid) : playCard(s, a.uid, a.target, true);
         case 'stashPlay': return playCard(s, a.uid, a.target, false);
         case 'attack': {
           enterCombat(s);
@@ -733,6 +736,13 @@
             if (r) { s.objs[r].used.reaction = true; tookAction(s, r, 'reaction'); }
           }
           const d = def(s, a.uid);
+          if (d.type === 'Hero') { // a Hero played like a Trap comes into play
+            moveTo(s, a.uid, 'party'); s.objs[a.uid].entered = s.turn;
+            log(s, `${pname(s, q)} springs ${d.name} into play.`, q);
+            draw(s, q, 1);
+            if (d.effects['On Play']) runOnPlay(s, a.uid);
+            return;
+          }
           log(s, `${pname(s, q)} springs ${d.name}. ${d.effects['On Play'] || ''} (resolve by hand)`, q);
           exhaustCard(s, a.uid, 'Trap sprung');
           return;
@@ -743,6 +753,14 @@
           return;
         }
       }
+    }
+    // Worm the Avarice (2.3): "You may play this card like it's a Trap card."
+    function playsAsTrap(d) { return /play this card like it.s a Trap/i.test((d.effects && d.effects.Passive) || ''); }
+    function setAsTrap(s, uid) {
+      const p = s.active, P = s.players[p];
+      s.flags.played.Trap = (s.flags.played.Trap || 0) + 1; // counts as your 1 Trap, not your Hero (R35 check)
+      moveTo(s, uid, 'traps'); s.flags.trapsPlaced++;
+      log(s, `${P.name} sets a Trap face down.`, p);
     }
     function playCard(s, uid, target, fromHand) {
       const p = s.active, P = s.players[p], d = def(s, uid);

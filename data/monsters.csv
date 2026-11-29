@@ -3,19 +3,19 @@ Mattress Goblin,Lightfist Inn,1,5,2,5,2,,enc-lightfist-inn
 Drunken Witch,Fireforge Tavern,1,5,2,5,2,,enc-fireforge-tavern
 Infected Guard,Stockade,1,5,2,5,2,,enc-stockade
 Goblin,Ambush at the Inn,2,3,1,6,2,,enc-ambush-at-the-inn
-Orc Brute,Ambush at the Inn,1,10,2,10,2,,enc-ambush-at-the-inn
-Zombie,Local Graveyard,3,5,1,15,3,Bonus 1 loot if all die in one turn.,enc-local-graveyard
-Orc,Watch House on Fire,2,7,2,14,4,Bonus 2 loot if both die in one turn.,enc-watch-house-on-fire
-Ogre,The Dark Gates,1,15,3,15,3,,enc-the-dark-gates
-Worg,Castle Courtyard,3,5,1,15,3,Bonus 1 loot if all die in one turn.,enc-castle-courtyard
-Succubus,"Lillith, the Succubus",1,30,5,30,5,Also remove all damage from one Hero.,enc-lillith-the-succubus
-Floating Eye,Madman's Pathway,1,5,1,5,1,Also draw a card and you may stash it.,enc-madman-s-pathway
+Orc Brute,Ambush at the Inn,1,10,4,10,4,,enc-ambush-at-the-inn
+Zombie,Local Graveyard,3,5,2,15,6,Bonus 1 loot if all die in one turn.,enc-local-graveyard
+Orc,Watch House on Fire,2,7,3,14,6,Bonus 2 loot if both die in one turn.,enc-watch-house-on-fire
+Ogre,The Dark Gates,1,15,6,15,6,,enc-the-dark-gates
+Worg,Castle Courtyard,3,5,2,15,6,Bonus 1 loot if all die in one turn.,enc-castle-courtyard
+Succubus,"Lillith, the Succubus",1,30,12,30,12,Also remove all damage from one Hero.,enc-lillith-the-succubus
+Floating Eye,Madman's Pathway,1,5,2,5,2,Also draw a card and you may stash it.,enc-madman-s-pathway
 Skeleton,Den of Scattered Bones,10,1,0,10,0,2 loot to whoever slays the last Skeleton.,enc-den-of-scattered-bones
-Gelatinous Cube,Oozing Hallway,1,15,2,15,2,Also 1 Hero and 1 Item from Exhausted to hand.,enc-oozing-hallway
-Ritual Chalice,Ritual Chamber,1,10,3,10,3,Defeating it heals all Heroes to full.,enc-ritual-chamber
-Ritual Knife,Ritual Chamber,1,10,3,10,3,Defeating it lets both players play a Hero.,enc-ritual-chamber
-Chain Devil,Slave Pens,1,10,2,10,2,,enc-slave-pens
+Gelatinous Cube,Oozing Hallway,1,15,6,15,6,Also 1 Hero and 1 Item from Exhausted to hand.,enc-oozing-hallway
+Ritual Chalice,Ritual Chamber,1,10,4,10,4,Defeating it heals all Heroes to full.,enc-ritual-chamber
+Ritual Knife,Ritual Chamber,1,10,4,10,4,Defeating it lets both players play a Hero.,enc-ritual-chamber
+Chain Devil,Slave Pens,1,10,4,10,4,,enc-slave-pens
 Imp,Slave Pens,3,2,0,6,0,Final blow plays 2 Human Soldiers.,enc-slave-pens
 The Loot Goblin,The Loot Goblin,1,50,0,50,0,Hero hits give 1 loot each.,enc-the-loot-goblin
-Cave Troll,Bellowing Pit,2,20,4,40,8,,enc-bellowing-pit
+Cave Troll,Bellowing Pit,2,20,8,40,16,,enc-bellowing-pit
 Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and draws 3.,enc-zayvrot-the-red-death

@@ -297,7 +297,7 @@
       <label class="check" for="bot"><input id="bot" type="checkbox" ${app.bot ? 'checked' : ''}> <span>Bot plays Player 2</span></label>
       <label class="field" for="bottype">Bot type<select id="bottype"><option value="test" ${app.botType !== 'random' ? 'selected' : ''}>Test bot (plays to win, uses only automated cards)</option><option value="random" ${app.botType === 'random' ? 'selected' : ''}>Random bot (clicks any legal move)</option></select></label>
       <div class="acts"><button class="btn primary" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner ? '<button class="btn" data-ui="close">Back to game</button>' : ''}</div>
-      <h2>Rules flags</h2><p>Every default matches the 2.2 doc. Settled rulings stay as switches so you can compare. The sim-test group holds Mitch's balance tests, which are not rules.</p><div>`;
+      <h2>Rules flags</h2><p>Every default matches the 2.3 doc. Settled rulings stay as switches so you can compare. The sim-test group holds Mitch's balance tests, which are not rules.</p><div>`;
     Object.entries(groups).forEach(([g, fl]) => {
       h += `<details ${g !== 'Doc is silent' ? 'open' : ''}><summary class="zone-l">${esc(g)} (${fl.length})</summary>`;
       fl.forEach(f => {
@@ -307,7 +307,7 @@
       });
       h += '</details>';
     });
-    h += `</div><button class="btn small" data-ui="resetflags">Reset flags to 2.2 defaults</button>
+    h += `</div><button class="btn small" data-ui="resetflags">Reset flags to 2.3 defaults</button>
       <h2>Card data</h2><p>To test fresh edits from the Greed workbook, download the Cards, Encounters and Monsters tabs as CSV (File, Download, CSV) and pick all three here. Files are matched by name.</p>
       <input id="csvfiles" type="file" accept=".csv,text/csv" multiple>
       </div></div>`;
