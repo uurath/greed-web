@@ -8,7 +8,7 @@ const path = require('path');
   const browser = await chromium.launch();
   const errors = [];
   for (const [name, vp] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
-    const page = await browser.newPage({ viewport: vp });
+    const page = await browser.newPage(name === 'phone' ? { viewport: vp, isMobile: true, hasTouch: true } : { viewport: vp });
     page.on('pageerror', e => errors.push(name + ': ' + e.message));
     page.on('console', m => { if (m.type() === 'error' && !/fonts|ERR_/.test(m.text())) errors.push(name + ' console: ' + m.text()); });
     await page.goto('file://' + path.join(__dirname, '..', 'dist', 'index.html'));
@@ -19,9 +19,10 @@ const path = require('path');
     let clicks = 0;
     for (let i = 0; i < 160; i++) {
       if (await page.$('.win')) break;
-      const can = await page.$$('.card.can');
-      if (can.length && Math.random() < 0.5) await can[Math.floor(Math.random() * can.length)].click();
-      const btns = await page.$$('.dock [data-act]');
+      if (await page.$('.scrim .inspect')) { await page.click('.x-close'); continue; }
+      const can = await page.$$('.hcard.can, .unit.can, .mon.can, .tgt');
+      if (can.length && Math.random() < 0.5) { await can[Math.floor(Math.random() * can.length)].click(); continue; }
+      const btns = await page.$$('[data-act]');
       if (!btns.length) { await page.waitForTimeout(50); continue; }
       await btns[Math.floor(Math.random() * btns.length)].click(); clicks++;
       if (i === 12) await page.screenshot({ path: `${out}/${name}-midgame.png` });
