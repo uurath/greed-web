@@ -117,12 +117,24 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 - `node tests/cards.js`: rules checks for the placeholder cards, Guard, Hide, Gutsmack, Werebat, class Spells, Rusty Bear Trap and the End Phase preview (the preview must match the real End Phase in 400 bot turns).
 - `node tests/ui-undo.js`: hot-seat check that Undo can't cross a hand-off, plus the end-turn confirm.
 - GitHub Actions (`.github/workflows/tests.yml`) runs sim.js, cards.js and checks dist/ is rebuilt on every push and pull request.
+- `node tests/ai.js 40`: Play vs AI checks. Fair play first (Hard must pick the same move when the hidden cards are swapped around), then Easy, Hard and Random against Normal with seats swapped every game. Prints win rate, game length and ms per move. Exits non-zero on a stuck game or a fair-play miss. `node tests/ai.js 200 hard normal` runs one pairing.
+- `node tests/ui-ai.js`: headless Play vs AI check at desktop and phone size (mode picker, no hand-off screen, the AI's hand stays hidden, Hot-seat still starts), with screenshots.
 - `node tests/ui-smoke.js`: opens the built page in a headless browser at desktop and phone size, clicks random moves, takes screenshots.
+
+## Play vs AI (`src/ai.js`)
+
+- Setup screen: pick Hot-seat or Play vs AI, then an AI level. The AI always sits in Player 2's seat. Vs AI there is no pass-the-device screen and the AI's hand is never shown; Undo steps back to your last move.
+- Every AI move is one of `engine.legalActions(state)`, so it plays by the same rules and flags as you, open rulings included.
+- **Easy**: the test bot playing a PvE game (rarely attacks your Heroes, keeps a bigger loot reserve), with a loose move about 1 in 4 times. It never Flees or exhausts cards on a loose move.
+- **Normal**: the test bot (`src/smartbot.js`) as is.
+- **Hard**: look-ahead. For each legal move it plays the rest of the round out (its turn, then yours) with the test bot on both sides, 4 times, and keeps the move with the best average position. Position = loot difference plus Heroes on the field (Health, Attack, Armor, Gear, death swing), cards in hand, Traps, Rewards still in your room and closeness to the win.
+- Fair play: before each look-ahead Hard reshuffles everything it can't see: your hand and deck (and which cards your face-down Traps are), its own deck order, both Encounter decks' order and the dice. The shuffle starts from a sorted list, so its guess is the same whatever your real cards are; `tests/ai.js` checks this.
+- Speed: about 50 ms a move on a laptop. In the browser Hard stops after 600 ms of thinking (at least 2 look-aheads per move), so slow phones stay responsive.
 
 ## Next milestones
 
 1. Jacob playtests hot-seat, logs bugs with Copy replay.
 2. Automate the manual list card by card as rulings land (R11 first).
 3. Deck builder (pick 4 starters, 36 cards, Encounter deck) instead of random test decks.
-4. AI opponent on the same engine (it only needs legalActions and a way to score a state).
+4. Play vs AI is in (see above). Next for the AI: let it build its own deck once the deck builder exists.
 5. Online play: send actions, not states, between two browsers. Then itch.io, then play.uurath.com.

@@ -1,6 +1,6 @@
 # Greed (browser build)
 
-Hot-seat playtest build of Greed, rules 2.3. Dark card-table UI: real card frames, a fanned hand carousel, tap to aim, attack arrows.
+Playtest build of Greed, rules 2.3. Hot-seat (two players, one screen) or Play vs AI (Easy, Normal, Hard). Dark card-table UI: real card frames, a fanned hand carousel, tap to aim, attack arrows.
 
 ## Play
 
@@ -19,6 +19,6 @@ Drop images into `art/` named by card or Encounter ID (`gutsmack.png`), then run
 
 - `src/engine.js` rules, `src/effects.js` card and Encounter handlers by ID, `src/config.js` rules numbers and open-ruling switches, `src/ui.js` screen.
 - `python3 build.py` bundles everything into `dist/index.html` (itch.io, play.uurath.com) and `dist/greed-artifact.html`.
-- `node tests/sim.js 300` runs bot-vs-bot crash checks. `node tests/balance.js 400 base` runs balance sims with the test bot. `node tests/ui-smoke.js` runs a headless browser check.
+- `node tests/sim.js 300` runs bot-vs-bot crash checks. `node tests/balance.js 400 base` runs balance sims with the test bot. `node tests/ai.js 40` checks the AI levels (fair play, win rates). `node tests/ui-smoke.js` and `node tests/ui-ai.js` run headless browser checks.
 
 See `docs/DESIGN.md` for how it fits together.
