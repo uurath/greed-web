@@ -1,12 +1,12 @@
-// Headless check of Play vs AI. Picks the mode and a level on the setup screen, plays your
+// Headless check of Play vs AI. Picks the mode on the setup screen (one AI level), plays your
 // side with random taps, and checks the AI takes its own turns, never shows its hand or the
 // pass-the-device screen, and that Hot-seat still starts as before.
-// Run: node tests/ui-ai.js [shots dir] [level]
+// Run: node tests/ui-ai.js [shots dir]
 const { chromium } = require('playwright');
 const path = require('path');
 (async () => {
   const out = process.argv[2] || path.join(__dirname, '..', 'shots');
-  const level = process.argv[3] || 'hard';
+  const level = 'default';
   require('fs').mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
   const fails = [], errors = [];
@@ -20,11 +20,9 @@ const path = require('path');
     page.on('pageerror', e => errors.push(name + ': ' + e.message));
     await page.goto('file://' + path.join(__dirname, '..', 'dist', 'index.html'));
     await page.waitForSelector('[data-ui=start]');
-    check(!(await page.isVisible('.levels')), `${name}: AI levels hidden in Hot-seat`);
     check(await page.isVisible('#n1'), `${name}: Player 2 name shown in Hot-seat`);
     await page.click('.mode:has(input[value=ai])');
-    await page.click(`.level:has(input[value=${level}])`);
-    check(await page.isVisible('.levels'), `${name}: AI levels shown after picking Play vs AI`);
+    check(!(await page.$('input[name=level]')), `${name}: no AI level picker (one default level)`);
     check(!(await page.isVisible('#n1')), `${name}: Player 2 name hidden vs AI`);
     await page.screenshot({ path: `${out}/ai-${name}-setup.png` });
     await page.fill('#seed', '42');

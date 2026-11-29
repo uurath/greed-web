@@ -20,7 +20,7 @@ jobs:
           python-version: '3.12'
       - name: Bot games
         run: node tests/sim.js 300
-      - name: AI levels (fair play, no stuck games)
+      - name: AI (fair play, no stuck games)
         run: node tests/ai.js 12
       - name: Card rules checks
         run: node tests/cards.js

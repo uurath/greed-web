@@ -1,5 +1,9 @@
-// AI opponent for "Play vs AI". Three levels, all driven by the same engine and
-// rules flags as a human player: every move is one of engine.legalActions(state).
+// AI opponent for "Play vs AI". Every level is driven by the same engine and rules flags
+// as a human player: every move is one of engine.legalActions(state).
+// The game offers one level for now, 'default' (between Normal and Hard). The other levels
+// stay here for sims and tests, and for when the card pool is big enough to tune them.
+//   default: hard with 2 look-ahead samples, and 65% of the time it just plays the test
+//            bot's pick. Wins about 79% vs Normal and 18% vs Hard.
 //   easy   : the test bot playing a cautious dungeon game, with some loose moves
 //   normal : the test bot (src/smartbot.js) as is
 //   hard   : looks ahead. For each legal move it plays the rest of the round out a few
@@ -8,7 +12,9 @@
 // your deck, your face-down Traps, both decks' order, both Encounter decks' order and
 // the dice), so it never peeks at hidden cards or future rolls.
 (function (G) {
+  G.AI_DEFAULT = 'default';
   G.AI_LEVELS = [
+    { id: 'default', name: 'AI', note: 'Between Normal and Hard: thinks ahead on some moves.' },
     { id: 'easy', name: 'Easy', note: 'Plays its own dungeon, rarely hunts your Heroes, makes loose moves.' },
     { id: 'normal', name: 'Normal', note: 'The test bot: plays to win with simple rules of thumb.' },
     { id: 'hard', name: 'Hard', note: 'Thinks ahead: tries each move a few times against a fair guess of your hand.' },
@@ -54,7 +60,8 @@
 
   // ---------- hard ----------
   function makeHard(engine, opts) {
-    opts = Object.assign({ samples: 4, maxCands: 14, seed: 11, timeMs: 0 }, opts || {});
+    // trust: chance to play the test bot's pick without looking ahead (0 = always look ahead)
+    opts = Object.assign({ samples: 4, maxCands: 14, seed: 11, timeMs: 0, trust: 0 }, opts || {});
     const A = engine.api, cfg = engine.cfg;
     const policy = [G.makeSmartBot(engine, {}), G.makeSmartBot(engine, {})];
     const rnd = seeded(opts.seed);
@@ -144,6 +151,7 @@
       const me = engine.actor(s);
       const guess = policy[me](s);
       if (acts.length === 1 || s.phase === 'setup') return guess;
+      if (opts.trust && rnd() < opts.trust) return guess;
       let cands = candidates(s);
       if (guess && !cands.some(a => keyOf(a) === keyOf(guess))) cands = cands.concat([guess]);
       const totals = cands.map(() => 0), counts = cands.map(() => 0);
@@ -176,12 +184,13 @@
   // whatever the difficulty menu offers.
   G.makeLookahead = makeHard;
 
-  // level: 'easy' | 'normal' | 'hard' | 'random' (random = the old click-anything bot)
+  // level: 'default' | 'easy' | 'normal' | 'hard' | 'random' (random = the old click-anything bot)
   G.makeAI = function (engine, level, opts) {
     opts = opts || {};
     if (level === 'random') { const rnd = seeded(opts.seed || 3); return s => G.randomBot(engine, s, rnd); }
     if (level === 'easy') return makeEasy(engine, opts);
     if (level === 'hard') return makeHard(engine, opts);
+    if (level === 'default') return makeHard(engine, Object.assign({ samples: 2, trust: 0.65 }, opts));
     return G.makeSmartBot(engine, opts);
   };
 })(globalThis.Greed = globalThis.Greed || {});

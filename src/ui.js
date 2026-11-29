@@ -15,7 +15,7 @@
 
   const app = {
     texts: null, db: null, engine: null, state: null, history: [], actions: [], startOpts: null,
-    config: null, solo: true, bot: false, botType: 'normal', sel: null, inspect: null, drawer: null, tgtFilter: null,
+    config: null, solo: true, bot: false, botType: 'default', sel: null, inspect: null, drawer: null, tgtFilter: null,
     shownActor: null, overlay: 'setup', botTimer: null, scroll: {},
     reveal: null, hints: true, hint: null, hintTimer: null,
   };
@@ -177,9 +177,10 @@
   // ---------- helpers ----------
   const E = () => app.engine, S = () => app.state;
   const isObj = id => !!(id && S().objs[id]);
-  // Play vs AI: the AI is always Player 2. 'test' is the old name for Normal (saves from before levels).
-  function aiLevel(t) { return t === 'test' || !t ? 'normal' : t; }
-  function aiName() { const L = (G.AI_LEVELS || []).find(l => l.id === app.botType); return L ? L.name + ' AI' : 'Random bot'; }
+  // Play vs AI: the AI is always Player 2. One level for now: saves and settings from when
+  // there were levels (or the old 'test' bot) all play on with the default AI.
+  function aiLevel() { return G.AI_DEFAULT || 'normal'; }
+  function aiName() { return 'AI'; }
   function viewer() { return app.solo ? null : E().actor(S()); }
   function canSeeHand(p) { if (app.solo) return true; if (app.bot) return p === 0; return viewer() === p; }
   function bottomPlayer() {
@@ -608,9 +609,6 @@
         <label class="mode"><input type="radio" name="mode" value="hotseat" ${app.bot ? '' : 'checked'}><span><b>Hot-seat</b><small>2 players, 1 screen</small></span></label>
         <label class="mode"><input type="radio" name="mode" value="ai" ${app.bot ? 'checked' : ''}><span><b>Play vs AI</b><small>You against the computer</small></span></label>
       </div>
-      <fieldset class="ai-only levels"><legend>AI level</legend>
-        ${(G.AI_LEVELS || []).concat([{ id: 'random', name: 'Random', note: 'Testing only: clicks any legal move.' }]).map(L => `<label class="level"><input type="radio" name="level" value="${L.id}" ${app.botType === L.id ? 'checked' : ''}><span><b>${esc(L.name)}</b><small>${esc(L.note)}</small></span></label>`).join('')}
-      </fieldset>
       <div class="grid2">
         <label class="field" for="n0">Player 1<input id="n0" type="text" value="${esc((app.startOpts && app.startOpts.names[0]) || 'Jacob')}"></label>
         <label class="field hotseat-only" for="n1">Player 2<input id="n1" type="text" value="${esc((app.startOpts && !app.bot && app.startOpts.names[1]) || 'Mitch')}"></label>
@@ -969,12 +967,12 @@
     if (!app.bot || s.winner || E().actor(s) !== 1) return;
     app.botTimer = setTimeout(() => {
       if (!app.ai || app.ai.engine !== E() || app.ai.level !== app.botType) {
-        // timeMs caps how long Hard thinks per move, so slow phones stay responsive
+        // timeMs caps how long the AI thinks per move, so slow phones stay responsive
         app.ai = { engine: E(), level: app.botType, fn: G.makeAI(E(), app.botType, { seed: (S().seed ^ 0x5bd1e995) >>> 0, timeMs: 600 }) };
       }
       const a = app.ai.fn(S());
       if (a) act(a);
-    }, app.botType === 'hard' ? 250 : 550);
+    }, 450);
   }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); flash('Copied.'); }
@@ -1014,7 +1012,7 @@
     if (u === 'start') {
       app.config = readFlags();
       app.bot = (document.querySelector('input[name=mode]:checked') || {}).value === 'ai';
-      app.botType = aiLevel((document.querySelector('input[name=level]:checked') || {}).value);
+      app.botType = aiLevel();
       app.solo = !app.bot && $('#solo').checked; // vs AI never shows the AI's hand
       store.set('mode', { bot: app.bot, botType: app.botType });
       const f = $('#first').value;

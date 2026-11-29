@@ -1,7 +1,8 @@
 // AI opponent check. Run: node tests/ai.js [games] [levelA] [levelB]
 // Plays levelA against levelB with seats swapped every game (so going first evens out)
 // and prints levelA's win rate, game length and how long the AI takes per move.
-// With no levels it runs the standard ladder: easy, hard and random against normal (the test bot).
+// With no levels it runs the standard ladder: the in-game AI (default) against Normal (the test
+// bot) and Hard, and Normal against Random.
 // Exits non-zero on a crash, an illegal move or a stuck game.
 const path = require('path');
 const root = path.join(__dirname, '..');
@@ -81,7 +82,7 @@ module.exports = { match, line, fairness };
 if (require.main === module) {
   const N = parseInt(process.argv[2] || '40', 10);
   const pairs = process.argv[3] ? [[process.argv[3], process.argv[4] || 'normal']]
-    : [['easy', 'normal'], ['hard', 'normal'], ['normal', 'random']];
+    : [['default', 'normal'], ['default', 'hard'], ['normal', 'random']];
   let bad = 0;
   if (!process.argv[3]) {
     const f = fairness(Math.max(4, Math.round(N / 10)));
