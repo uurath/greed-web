@@ -1,6 +1,6 @@
 # Greed browser build: technical design (milestone 1)
 
-Rules version: 2.2 (Greed v2.2 doc, Nov 28 2026). Build: plain HTML and JavaScript, no engine, no install. Runs from one file.
+Rules version: 2.3 (Greed v2.3 doc, Nov 28 2026). Build: plain HTML and JavaScript, no engine, no install. Runs from one file.
 
 ## Why plain JS and not Godot
 
@@ -54,14 +54,18 @@ Settled in 2.2 (Mitch, Nov 28 2026):
 - R31 "Main Action, Melee": Heroes and Companions get 1 Main Action each. A new Hero only loses its Main Action on the turn it comes in (flag `R31_entryBlocksMainOnly`). Heroic Class and Subclass cards don't count as new Heroes.
 - R32 Heroic Class revert: damage carries over, set to 1 Health if lethal (default now on).
 
-Still open: R28 Zed's On Play and Banshee's Charm, R33 Familiar details (no Familiar cards yet, so not built), R34 follow-ups (does springing a Trap use a creature's Reaction, flag `R29_springUsesReaction`, default off; starting Heroes on turn 1; where a 5th Hero goes), R11 older Heroes' Action (manual).
+Settled in 2.3: monster Rewards are 2 loot per 5 Health (in monsters.csv), Hero death swing is 2, Rogue/Priest/Wizard Heroes have 10 Health (Werebat 6), Banshee's Charm fixed, Zed's On Play confirmed, springing a Trap isn't tied to a creature, a 5th Hero fizzles into the Exhausted pile (Ritual Chamber return checks this), Familiar rules done (no Familiar cards yet, so not built).
+
+New card: Worm the Avarice. "Play this card like it's a Trap" is automated: set it face down as your 1 Trap, spring it in your opponent's Reaction Phase (not with 4 Heroes out), it comes into play, you draw 1, On Play is shown to resolve by hand. Its Attack Action and On Death are manual until R35 is answered.
+
+Still open: R34 starting Heroes on turn 1, R35 Worm questions, R11 older Heroes' Action (manual).
 
 ## Sim tests (not rules)
 
 - `monsterLootPer5Health`: 0 uses the card's Reward. 2 pays 2 loot per 5 Health, rounded, for monsters whose card gives a base loot Reward. Bonus Reward text (all die in one turn, last Skeleton, Zayvrot) is unchanged.
 - `heroKillGain` / `heroDeathLoss`: the Hero death swing, 3 in the doc.
 - `suspendedCards`: card IDs kept out of random test decks, for outliers like `beastman` while cards are still being made. Mitch's call: suspend, don't nerf, until the game works.
-- `node tests/balance.js 1000 mitch` runs Mitch's 3 tests with Beastman suspended.
+- `node tests/balance.js 1000 current` runs the doc as is (Beastman suspended): a mirror match and hunter vs fighter in both seats. Mitch's 2.2 tests are recorded in greed-2.2-sims.md; 2.3 adopted test 3.
 
 ## Gaps the doc doesn't answer (candidates for new rulings)
 

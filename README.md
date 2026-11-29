@@ -1,6 +1,6 @@
 # Greed (browser build)
 
-Hot-seat playtest build of Greed, rules 2.2.
+Hot-seat playtest build of Greed, rules 2.3.
 
 ## Play
 

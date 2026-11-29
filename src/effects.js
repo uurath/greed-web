@@ -204,6 +204,9 @@
     a.ask(s, p, 'Ritual Chamber: choose a Hero from your Exhausted pile to return to your Party Zone.', cardOpts(s, a, back), 'ritualReturn', {});
   };
   H.choices.ritualReturn = (s, a, ctx, id, p) => {
+    if (a.heroes(s, p).length >= a.cfg.maxHeroes) { // 2.3: a 5th Hero fizzles and stays Exhausted
+      a.log(s, `${a.nameOf(s, id)} can't come into play with 4 Heroes out. It stays Exhausted.`, p); return;
+    }
     a.moveTo(s, id, 'party');
     s.objs[id].entered = s.turn; // cannot act until your next turn
     a.log(s, `${a.nameOf(s, id)} returns to the Party Zone. It cannot act until next turn.`, p);
