@@ -725,6 +725,19 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tut-cta b { font-family: var(--f-title); font-size: 16px; color: var(--gold-hi); }
 .tut-cta small { color: var(--ink-dim); font-size: 13px; line-height: 1.3; }
 .tut-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.tut-cta.lessons { flex-direction: column; align-items: stretch; gap: 8px; }
+.tut-cta.lessons > span:first-child { flex: none; }
+.lesson-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lesson-btn { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--gold-lo); background: rgba(20,15,12,.55); color: var(--ink); font: inherit; }
+.lesson-btn:hover, .lesson-btn:focus-visible { border-color: var(--gold); background: rgba(61,45,20,.6); }
+.lesson-btn .ln { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+  background: var(--gold); color: #1c140e; }
+.lesson-btn.done .ln { background: var(--mint, #7fd1a8); }
+.lesson-btn .lt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tut-cta .lesson-btn b { font-size: 15px; }
+.lesson-intro .li-meta { text-align: center; color: var(--ink-dim); font-size: 13px; margin: 0; }
+.lesson-intro .li-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
 .coach { flex: none; position: relative; z-index: 5; border: 1px solid var(--gold); border-radius: 12px; padding: 8px 12px 10px;
   background: linear-gradient(rgba(48,36,18,.97), rgba(28,21,16,.98)); box-shadow: 0 0 0 1px rgba(212,166,74,.15), 0 8px 22px rgba(0,0,0,.5);
   font-size: 14px; line-height: 1.35; animation: coach-in .3s ease-out both; }

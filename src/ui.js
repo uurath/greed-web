@@ -74,7 +74,7 @@
     app.startOpts = opts;
     app.state = app.engine.newGame(opts);
     app.history = []; app.actions = []; clearSel(); app.shownActor = null; app.drawer = null;
-    app.overlay = null; app.reveal = 'pending'; app.hint = null; app.fxState = null; app.seen = { 0: 0, 1: 0 };
+    app.overlay = null; app.reveal = opts.scenario ? 'done' : 'pending'; app.hint = null; app.fxState = null; app.seen = { 0: 0, 1: 0 }; // a lesson that starts mid-game has no room reveal
     save(); render();
   }
   function clearSel() { app.sel = null; app.inspect = null; app.tgtFilter = null; }
@@ -89,7 +89,7 @@
       const who = app.engine.actor(app.state), before = app.state;
       if (who === 0 || who === 1) app.seen[who] = app.state.log.length; // what follows this move still makes the recap
       app.state = app.engine.apply(app.state, a);
-      if (app.tut && who === 0) app.tut.i = G.tutorial.after(app.tut.i, a, before, app.engine, app.state);
+      if (app.tut && who === 0) app.tut.i = TUT().after(app.tut.i, a, before, app.engine, app.state);
       if (a.type !== 'manual' && G.sfx && !(app.bot && who === 1) && !remote) G.sfx.play('tap');
       app.actions.push(a);
       if (!remote) { app.inspect = null; app.tgtFilter = null; }
@@ -112,7 +112,7 @@
     if (a && a.type === 'dungeon' && a.mode === 'flip' && !(app.bot && E().actor(S()) === 1) && E().aliveMonsters(S(), S().active).length) {
       app.confirm = { action: a, flee: true }; render(); return;
     }
-    if (a && (a.type === 'endTurn' || a.type === 'doneAttacking') && !(app.bot && E().actor(S()) === 1)) {
+    if (a && (a.type === 'endTurn' || a.type === 'doneAttacking') && !(app.bot && E().actor(S()) === 1) && !(app.tut && app.tutShow)) {
       const idle = idleAttackers();
       if (idle.length) { app.confirm = { action: a, idle }; render(); return; }
     }
@@ -148,7 +148,7 @@
   function save() {
     if (!app.state || isGuest()) return; // the guest only holds a view; the host keeps the game
     const rec = { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType };
-    if (app.tut) { store.set('tutsave', Object.assign(rec, { tut: { i: app.tut.i } })); return; } // never over your real game
+    if (app.tut) { store.set('tutsave', Object.assign(rec, { tut: { i: app.tut.i, lesson: app.tut.lesson } })); return; } // never over your real game
     if (app.net) { store.set('netsave', Object.assign(rec, { code: app.net.code, gameId: app.net.gameId })); netRemember(); netPush(); return; }
     store.set('save', rec);
   }
@@ -166,7 +166,7 @@
     }
     app.state = s; app.actions = done; app.overlay = null; app.shownActor = app.engine.actor(s);
     app.reveal = 'done'; app.hint = null; app.fxState = null; app.seen = { 0: s.log.length, 1: s.log.length };
-    app.tut = saved.tut ? { i: saved.tut.i || 0 } : null;
+    app.tut = saved.tut ? { i: saved.tut.i || 0, lesson: saved.tut.lesson || 'basics' } : null;
     if (tutStep() && tutStep().ui === 'revealdone') app.reveal = 'pending'; // stopped on the room reveal
     render();
   }
@@ -546,13 +546,14 @@
   // A guided game vs the AI (src/tutorial.js has the decks, the AI's script and the lesson).
   // While a step shows, only the move it teaches can be made: that card glows and gets the hint
   // star, and the coach box says what to tap. Undo, Fixes and Hints are hidden until it ends.
-  const TUT = () => G.tutorial;
+  // Lessons: 'basics' (src/tutorial.js) and 'drain' (src/lesson-drain.js, from Jacob's game).
+  const TUT = () => (G.lessons && G.lessons[(app.tut && app.tut.lesson) || 'basics']) || G.tutorial;
   function tutStep() { return app.tut && TUT() ? TUT().steps[app.tut.i] || null : null; }
-  function startTutorial() {
+  function startTutorial(lesson) {
     if (app.net) netLeave();
     app.pickOnline = false;
     app.config = G.defaultConfig(); app.bot = true; app.botType = aiLevel(); app.solo = false;
-    app.tut = { i: 0 };
+    app.tut = { i: 0, lesson: lesson || 'basics' };
     const n = $('#n0');
     newGame(TUT().startOpts((n && n.value.trim()) || 'You'));
   }
@@ -567,7 +568,7 @@
     const st = tutStep();
     if (!st || !S()) return '';
     const s = S(), e = E();
-    const n = `<span class="co-n">Tutorial · ${Math.min(app.tut.i + 1, TUT().count)} of ${TUT().count}</span>`;
+    const n = `<span class="co-n">${esc(TUT().label || 'Tutorial')} · ${Math.min(app.tut.i + 1, TUT().count)} of ${TUT().count}</span>`;
     const skip = '<button class="btn ghost small" data-ui="tutskip">Skip</button>';
     if (!app.tutShow) {
       if (where === 'board' && e.actor(s) === 1) return `<div class="coach quiet" role="status"><div class="co-head">${n}${skip}</div><p>${esc(s.players[1].name)} is taking its turn. Watch the board.</p></div>`;
@@ -577,7 +578,10 @@
     }
     let btns = '';
     if (st.kind === 'info') btns = '<button class="btn gold" data-ui="tutnext">Next</button>';
-    if (st.kind === 'end') btns = '<button class="btn gold" data-ui="tutend">Keep playing vs the AI</button><button class="btn" data-ui="tutmenu">Back to menu</button>';
+    if (st.kind === 'end') { // the last page: on to the next lesson (its intro page), keep playing, or the menu
+      const nx = nextLesson(), keep = `<button class="btn${nx ? '' : ' gold'}" data-ui="tutend">${s.winner ? 'See the result' : 'Keep playing vs the AI'}</button>`;
+      btns = `${nx ? `<button class="btn gold" data-ui="lessonnext">Next: ${esc(nx.label)}</button>` : ''}${keep}<button class="btn" data-ui="tutmenu">Back to menu</button>`;
+    }
     // a choice: two real options, each says what it leads to. Tap one here, or make the move on the board.
     const picks = st.kind === 'choice' ? `<div class="co-picks" role="group" aria-label="${esc(st.title)}">${st.options.map((o, k) =>
       `<button class="co-pick" data-ui="tutpick" data-k="${k}"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></button>`).join('')}</div>` : '';
@@ -587,6 +591,39 @@
     return `<div class="coach${st.kind === 'do' ? ' doing' : st.kind === 'choice' ? ' choosing' : ''}" role="status" aria-live="polite" data-step="${esc(st.id)}">
       <div class="co-head">${n}${raceMini()}${st.kind === 'end' ? '' : skip}</div>
       <b class="co-title">${esc(st.title)}</b><p>${esc(TUT().text(st, e, s))}</p>${ul}${picks}${tip ? `<p class="co-tip"><b>Why it matters:</b> ${esc(tip)}</p>` : ''}${btns ? `<div class="co-acts">${btns}</div>` : ''}</div>`;
+  }
+  // ---------- the lessons list ----------
+  const lessonList = () => (G.LESSONS || ['basics']).map(id => G.lessons && G.lessons[id]).filter(Boolean);
+  function nextLesson() {
+    const ls = lessonList(), k = ls.indexOf(TUT());
+    return k >= 0 ? ls[k + 1] || null : null;
+  }
+  // a lesson counts as done once you reach its last page
+  function markLessonDone() {
+    const st = tutStep();
+    if (!st || st.kind !== 'end') return;
+    const d = store.get('lessonsDone') || {};
+    d[TUT().id] = true; store.set('lessonsDone', d);
+  }
+  // the page between lessons: what the next one is about, then start it or go back to the menu
+  function lessonIntroHTML(id) {
+    const ls = lessonList(), L = G.lessons[id];
+    return `<div class="scrim center"><div class="win-box confirm-box goal-box lesson-intro" role="dialog" aria-label="${esc(L.label)}: ${esc(L.title)}">
+      <p class="li-meta">${esc(L.label)} of ${ls.length} · about ${L.minutes} minutes</p>
+      <h2>${esc(L.title)}</h2>
+      <p>${esc(L.blurb)}</p>
+      <h3>You'll learn</h3><ul>${(L.learn || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="li-acts"><button class="btn" data-ui="tutmenu">Back to menu</button><button class="btn gold" data-ui="lesson" data-lesson="${esc(L.id)}">Start ${esc(L.label)}</button></div>
+      </div></div>`;
+  }
+  // the menu: every lesson, in order, to play or replay
+  function lessonsHTML() {
+    const done = store.get('lessonsDone') || {}, saved = (store.get('tutsave') || {}).tut;
+    const sl = saved && G.lessons && G.lessons[saved.lesson || 'basics'];
+    return `<div class="tut-cta lessons"><span><b>Learn to play</b><small>Short guided games against the AI. Play them in order, or replay any lesson.</small></span>
+      <ol class="lesson-list">${lessonList().map((L, k) => `<li><button class="lesson-btn${done[L.id] ? ' done' : ''}" data-ui="${k ? 'lesson' : 'tutorial'}" data-lesson="${esc(L.id)}">
+        <span class="ln" aria-hidden="true">${done[L.id] ? '✓' : k + 1}</span><span class="lt"><b>${esc(L.label)}: ${esc(L.title)}</b><small>${esc(L.blurb)} About ${L.minutes} min${done[L.id] ? ' · done' : ''}.</small></span></button></li>`).join('')}</ol>
+      ${sl ? `<button class="btn" data-ui="tutresume">Resume ${esc(sl.label)}</button>` : ''}</div>`;
   }
   // the race in the coach's corner: your loot and theirs against the goal
   function raceMini() {
@@ -1105,6 +1142,7 @@
     const c = app.confirm;
     if (!c) return '';
     if (c.goal) return goalHTML();
+    if (c.lesson) return lessonIntroHTML(c.lesson);
     if (c.tutskip) {
       return `<div class="scrim center"><div class="win-box confirm-box" role="dialog" aria-label="Skip the tutorial?">
         <h2>Skip the tutorial?</h2>
@@ -1128,7 +1166,7 @@
   }
   function winHTML() {
     const s = S();
-    if (!s.winner || app.hideWin) return '';
+    if (!s.winner || app.hideWin || (app.tut && app.tutShow)) return ''; // a lesson's last pages come first
     return `<div class="scrim center"><div class="win-box" role="dialog" aria-label="Game over"><div class="win">${esc(s.players[s.winner.player].name)} wins</div>
       <p>${esc(s.winReason)}. Turn ${s.turn}.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${app.net
@@ -1143,8 +1181,7 @@
     const saved = store.get('save');
     const mode = app.net || app.pickOnline ? 'online' : app.bot ? 'ai' : 'hotseat';
     let h = `<div class="menu"><div class="box"><h1>Greed</h1><div class="tagline">A dungeon-crawl card game · rules ${esc(G.RULES_VERSION)}</div>
-      <div class="tut-cta"><span><b>New to Greed?</b><small>Learn to play in a guided game against the AI. About 5 minutes.</small></span>
-        <span class="tut-btns"><button class="btn gold" data-ui="tutorial">Play the tutorial</button>${(store.get('tutsave') || {}).tut ? '<button class="btn" data-ui="tutresume">Resume tutorial</button>' : ''}</span></div>
+      ${lessonsHTML()}
       ${G.collection ? `<div class="menu-links"><button class="btn" data-ui="collection">${ic('deck')}<span>Card collection<small>Every card and Encounter, with search and filters</small></span></button></div>` : ''}
       <div class="card-panel">
       <div class="modes" role="radiogroup" aria-label="Mode">
@@ -1316,7 +1353,7 @@
           ${plateHTML(topP, true)}
           ${roomHTML(topP)}${partyHTML(topP)}
         </section>
-        ${midbarHTML()}${coachHTML('board')}
+        ${midbarHTML()}${tutStep() && tutStep().modal && app.tutShow ? '' : coachHTML('board')}
         <section class="half bot bio-${bioOf(botP)}" aria-label="${esc(s.players[botP].name)}">
           <div class="shroud" aria-hidden="true"></div>
           ${partyHTML(botP)}${roomHTML(botP)}${plateHTML(botP, false)}
@@ -1326,7 +1363,7 @@
       ${canSeeHand(handOwner()) ? handHTML(handOwner()) : ''}
     </div>
     <svg id="arrows" aria-hidden="true"></svg><div class="preview" hidden></div><div class="peek" hidden></div>
-    ${bannerHTML()}${drawerHTML()}${inspectHTML()}${winHTML()}${confirmHTML()}${netLostHTML()}<div id="fx" aria-hidden="true"></div>`;
+    ${bannerHTML()}${drawerHTML()}${inspectHTML()}${winHTML()}${coachModal()}${confirmHTML()}${netLostHTML()}<div id="fx" aria-hidden="true"></div>`;
     postRender();
     runFx(rects);
     scheduleBot();
@@ -1638,7 +1675,7 @@
         // timeMs caps how long the AI thinks per move, so slow phones stay responsive
         app.ai = { engine: E(), level: app.botType, fn: G.makeAI(E(), app.botType, { seed: (S().seed ^ 0x5bd1e995) >>> 0, timeMs: 600 }) };
       }
-      const a = (app.tut && G.tutorial.aiMove(E(), S())) || app.ai.fn(S()); // the lesson's AI follows a script
+      const a = (app.tut && TUT().aiMove(E(), S())) || app.ai.fn(S()); // the lesson's AI follows a script
       if (a) act(a);
     }, 450);
   }
@@ -1696,6 +1733,8 @@
       newGame({ seed: +$('#seed').value || 1, names: [$('#n0').value || 'Player 1', app.bot ? aiName() : ($('#n1').value || 'Player 2')], first: f === 'roll' ? undefined : +f });
     }
     if (u === 'tutorial') startTutorial();
+    if (u === 'lesson') { markLessonDone(); app.confirm = null; startTutorial(t.dataset.lesson); }
+    if (u === 'lessonnext') { const nx = nextLesson(); markLessonDone(); if (nx) { app.confirm = { lesson: nx.id }; render(); } }
     if (u === 'collection') openCollection();
     if (u === 'chat' && G.chatUI) G.chatUI.toggle();
     if (u === 'tutresume') { if (app.net) netLeave(); app.pickOnline = false; replay(store.get('tutsave')); }
@@ -1703,8 +1742,8 @@
     if (u === 'tutpick') tutPick(+t.dataset.k);
     if (u === 'goal') { app.confirm = { goal: true }; render(); }
     if (u === 'tutskip') { app.confirm = { tutskip: true }; render(); }
-    if (u === 'tutend') endTutorial();
-    if (u === 'tutmenu') { app.confirm = null; app.overlay = 'setup'; render(); }
+    if (u === 'tutend') { markLessonDone(); endTutorial(); }
+    if (u === 'tutmenu') { const last = tutStep() && tutStep().kind === 'end'; markLessonDone(); app.confirm = null; if (last) endTutorial(); app.overlay = 'setup'; render(); }
     if (u === 'resume') { if (app.net) netLeave(); app.pickOnline = false; replay(store.get('save')); }
     if (u === 'close') { if (!app.net && !app.tut) app.config = readFlags(); app.overlay = null; render(); }
     if (u && u.startsWith('net')) netClick(u, t);

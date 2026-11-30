@@ -49,15 +49,17 @@
   const cid = (s, u) => { const o = u && s.objs[u]; return o ? (o.kind === 'monster' ? o.base : o.id) : null; };
   const is = (s, u, id) => cid(s, u) === id || (!!u && !!s.objs[u] && s.objs[u].kind === 'monster' && s.objs[u].name === id);
   // a move matcher: { type, mode, uid, target, id } where uid/target/id are card ids or monster names
+  // a raw object id (u47) matches only that object: for lessons with two copies of a card on the table
+  const raw = x => typeof x === 'string' && /^u\d+$/.test(x);
+  const same = (s, u, id) => raw(id) ? u === id : is(s, u, id);
   function matches(m, a, s) {
     if (m.type && a.type !== m.type) return false;
     if (m.mode && a.mode !== m.mode) return false;
-    if (m.uid && !is(s, a.uid, m.uid)) return false;
-    if (m.target && !is(s, a.target, m.target)) return false;
-    if (m.id && !(a.id === m.id || is(s, a.id, m.id))) return false;
+    if (m.uid && !same(s, a.uid, m.uid)) return false;
+    if (m.target && !(a.target === m.target || same(s, a.target, m.target))) return false;
+    if (m.id && !(a.id === m.id || same(s, a.id, m.id))) return false;
     return true;
   }
-  T.matches = matches;
 
   // ---------- the AI's script (rounds 1 and 2) ----------
   // Returns the AI's move, or null to let the normal AI decide.
@@ -202,54 +204,71 @@
     { id: 'win', kind: 'info', when: (e, s) => s.turn >= 5 || !!s.winner, point: '.race', title: 'How to win',
       text: (e, s) => `End your turn with ${e.cfg.winLoot} loot to win: you need ${Math.max(0, e.cfg.winLoot - loot(s, 0))} more. Or drain the AI: kill its Heroes (-2 each), then hit its Stash (-3 a hit) until it starts a turn with 0. Keep some loot back yourself.` },
     { id: 'end', kind: 'end', when: (e, s) => s.turn >= 5 || !!s.winner, title: 'You know the basics',
-      text: 'Finish this game against the AI, or head back to the menu. Hold or hover any card to read it. Hints star a good move and say why.' },
+      text: 'Next, Lesson 2 shows the other way to win. Or finish this game against the AI. Hold or hover any card to read it. Hints star a good move and say why.' },
   ];
-  T.count = T.steps.length;
-  T.index = id => T.steps.findIndex(st => st.id === id);
+  T.id = 'basics'; T.label = 'Lesson 1'; T.title = 'The basics'; T.minutes = 5;
+  T.blurb = 'How to win, the turn phases, attacking, Counterattacks and Traps, in a guided game against the AI.';
+  T.learn = ['Both ways to win: race to the loot goal, or drain the other player to 0.', 'What each phase of a turn is for.', 'When to spend loot and when to save it.'];
+  makeLesson(T);
 
-  const moveOf = (m, s) => typeof m === 'function' ? m(s) : m;
-  // the moves a step allows
-  T.moves = function (step, s) {
-    if (!step) return [];
-    if (step.kind === 'do') return [moveOf(step.move, s)];
-    if (step.kind === 'choice') return step.options.filter(o => o.move).map(o => moveOf(o.move, s));
-    return [];
-  };
-  // Is this step on screen now?
-  T.showing = function (step, e, s) {
-    if (!step) return false;
-    if (step.when) return !!step.when(e, s);
-    if (step.kind === 'do' || step.kind === 'choice') {
-      if (!youAct(e, s)) return false;
-      const ms = T.moves(step, s), A = e.legalActions(s);
-      return ms.some(m => A.some(a => matches(m, a, s)));
+  // ---------- any lesson: the step machinery ----------
+  // A lesson is { id, label, steps, startOpts(name), aiMove(e, s) } plus these, added by G.makeLesson.
+  // A 'do' step's move may be a function of the state, and `repeat(e, s)` keeps the step up
+  // after its move while there is more of the same to do. src/lesson-drain.js is Lesson 2.
+  function makeLesson(L) {
+    L.count = L.steps.length;
+    L.index = id => L.steps.findIndex(st => st.id === id);
+    L.matches = matches;
+    const moveOf = (m, s) => typeof m === 'function' ? m(s) : m;
+    // the moves a step allows
+    L.moves = function (step, s) {
+      if (!step) return [];
+      if (step.kind === 'do') return [moveOf(step.move, s)];
+      if (step.kind === 'choice') return step.options.filter(o => o.move).map(o => moveOf(o.move, s));
+      return [];
+    };
+    // Is this step on screen now?
+    L.showing = function (step, e, s) {
+      if (!step) return false;
+      if (step.when) return !!step.when(e, s);
+      if (step.kind === 'do' || step.kind === 'choice') {
+        if (!youAct(e, s)) return false;
+        const ms = L.moves(step, s), A = e.legalActions(s);
+        return ms.some(m => A.some(a => matches(m, a, s)));
+      }
+      return youAct(e, s);
+    };
+    const val = (v, e, s) => typeof v === 'function' ? v(e, s) : v;
+    L.text = (step, e, s) => val(step.text, e, s);
+    L.tip = (step, e, s) => val(step.tip, e, s) || '';
+    L.list = (step, e, s) => val(step.list, e, s) || [];
+    // While a lesson step shows, only its move(s) may be made (none for a page you read).
+    L.filter = function (step, acts, s) {
+      if (!step) return acts;
+      const ms = L.moves(step, s);
+      return acts.filter(a => ms.some(m => matches(m, a, s)));
+    };
+    // Which option of a choice step a move is (-1: none).
+    L.option = (step, a, s) => !step || step.kind !== 'choice' ? -1 : step.options.findIndex(o => o.move && matches(moveOf(o.move, s), a, s));
+    // Steps that don't fit the path you took are passed over.
+    function settle(i, e, s) {
+      while (e && s && L.steps[i] && L.steps[i].skip && L.steps[i].skip(e, s)) i++;
+      return i;
     }
-    return youAct(e, s);
-  };
-  const val = (v, e, s) => typeof v === 'function' ? v(e, s) : v;
-  T.text = (step, e, s) => val(step.text, e, s);
-  T.tip = (step, e, s) => val(step.tip, e, s) || '';
-  T.list = (step, e, s) => val(step.list, e, s) || [];
-  // While a lesson step shows, only its move(s) may be made (none for a page you read).
-  T.filter = function (step, acts, s) {
-    if (!step) return acts;
-    const ms = T.moves(step, s);
-    return acts.filter(a => ms.some(m => matches(m, a, s)));
-  };
-  // Which option of a choice step a move is (-1: none).
-  T.option = (step, a, s) => !step || step.kind !== 'choice' ? -1 : step.options.findIndex(o => o.move && matches(moveOf(o.move, s), a, s));
-  // Steps that don't fit the path you took are passed over.
-  function settle(i, e, s) {
-    while (e && s && T.steps[i] && T.steps[i].skip && T.steps[i].skip(e, s)) i++;
-    return i;
+    // After a move: move to the next step if this one was it. e and s1 (the state after the move)
+    // let it pass over steps that don't fit what you picked.
+    L.after = function (i, a, s0, e, s1) {
+      const step = L.steps[i];
+      if (!step || !L.moves(step, s0).some(m => matches(m, a, s0))) return i;
+      if (step.repeat && step.repeat(e, s1)) return i; // a step made of several moves (attack with each Hero)
+      return settle(i + 1, e, s1);
+    };
+    // Next (an info page), the reveal button, or a choice's option that makes no move.
+    L.pass = (i, e, s) => settle(i + 1, e, s);
+    return L;
   }
-  // After a move: move to the next step if this one was it. e and s1 (the state after the move)
-  // let it pass over steps that don't fit what you picked.
-  T.after = function (i, a, s0, e, s1) {
-    const step = T.steps[i];
-    if (!step || !T.moves(step, s0).some(m => matches(m, a, s0))) return i;
-    return settle(i + 1, e, s1);
-  };
-  // Next (an info page), the reveal button, or a choice's option that makes no move.
-  T.pass = (i, e, s) => settle(i + 1, e, s);
+  G.makeLesson = makeLesson;
+  G.lessons = G.lessons || {};
+  G.lessons.basics = T;
+  G.LESSONS = ['basics']; // the menu's order. Later lessons add themselves.
 })(globalThis.Greed = globalThis.Greed || {});
