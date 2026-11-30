@@ -225,11 +225,20 @@ if (require.main === module) {
     r2_lean_cost0_rev3_lim1: [Object.assign({}, S, { costPlus: 0, reviveCost: 3, reviveLimit: 1 }), [B, B], { decks: ['lean4', 'lean4'] }],
     r2_aggroVsPve: [S, [{ style: 'aggro' }, { style: 'pve' }]], r2_pveVsAggro: [S, [{ style: 'pve' }, { style: 'aggro' }]],
   };
-  Object.assign(sets, mitch, setup, mulligan, round2);
-  const groups = { current: mitch, setup, mulligan, round2 };
+  // Guild hotfix (from Mitch, Nov 29 2026): 1 extra loot per 2 Guild Heroes in the Start Phase (new)
+  // against the 2.3 rule, 1 loot per different Guild race at the end of the turn (old). Run: node tests/balance.js 400 guild
+  const GO = Object.assign({}, S, { guildPerHeroes: 0 });
+  const guild = {
+    guild_old_random: [GO, [B, B]], guild_new_random: [S, [B, B]],
+    guild_old_mirror: [GO, [B, B], { decks: ['guild', 'guild'] }], guild_new_mirror: [S, [B, B], { decks: ['guild', 'guild'] }],
+    guild_old_vsWarrior: [GO, [B, B], { decks: ['guild', 'warrior'] }], guild_new_vsWarrior: [S, [B, B], { decks: ['guild', 'warrior'] }],
+    guild_old_warriorVs: [GO, [B, B], { decks: ['warrior', 'guild'] }], guild_new_warriorVs: [S, [B, B], { decks: ['warrior', 'guild'] }],
+  };
+  Object.assign(sets, mitch, setup, mulligan, round2, guild);
+  const groups = { current: mitch, setup, mulligan, round2, guild };
   Object.entries(sets).forEach(([k, [cfg, bo, variant]]) => {
     if (groups[sc] ? !(k in groups[sc]) : (sc !== 'all' && sc !== k)) return;
-    if (sc === 'all' && (k in mitch || k in setup || k in mulligan || k in round2)) return;
+    if (sc === 'all' && (k in mitch || k in setup || k in mulligan || k in round2 || k in guild)) return;
     console.log(report(runSet(k, cfg, bo, N, 77000, variant && variant.decks, variant)));
   });
 }

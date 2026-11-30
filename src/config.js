@@ -20,6 +20,8 @@
     ['reviveHealthPct', 50, 'A saved Hero keeps this % of its max Health (rounded up)', 'Proposed 2.4', ''],
     ['costPlus', 1, 'Every non-Hero card costs this much more to play (exhausting still pays half the printed cost)', 'Proposed 2.4', 'Mitch, Nov 29 2026: cards cost more, so each turn is a real choice. Jacob, Nov 29 2026: try +1 on every card except Heroes. 0 = printed costs'],
     ['skipEmptyReaction', true, 'Skip the Reaction Phase (and its hand-off) when the defender has no Reaction they could use', 'Proposed 2.4', 'Jacob, Nov 29 2026. Shows the attacker that the defender had nothing to react with'],
+    ['guildPerHeroes', 2, 'Guild: in your Start Phase, gain 1 extra loot for every this many Guild Heroes in your Party Zone (0 = the 2.3 rule: 1 loot per different Guild race at the end of your turn)', 'Proposed 2.4', 'From Mitch, Nov 29 2026 (hotfix). Counts Guild Heroes only, not Guild Companions, and two of the same race both count'],
+    ['roomNewAfterDraw', true, 'With rooms flipped before the draw, your Chapter 1 New Encounter resolves on your 1st turn, right after your Draw Phase', 'Proposed 2.4', 'From Mitch, Nov 29 2026: the look at the top 3 should happen after you have seen your hand. Off = it resolves at setup, before your opening hand'],
     ['mulliganByChoice', true, 'Mulligan: also allow 1 mulligan by choice when your hand has a Hero (the opponent still draws the extra card)', 'Proposed 2.4', 'Jacob, Nov 29 2026: on. Not in Pokemon (forced only)'],
     ['startHand', 7, 'Opening hand size', 'Rules 2.3', 'Setting up'],
     ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.3', 'Decks and zones'],
@@ -53,7 +55,7 @@
     ['gap_usedItemsExhaust', true, 'Gap: non-Gear Items are Exhausted after use (off = Stash)', 'Doc is silent', ''],
   ];
   // A save from before a switch existed replays with the rule it was played under.
-  G.LEGACY_DEFAULTS = { startingHeroes: 4, mulligan: false, mulliganByChoice: false, roomsBeforeDraw: false, lastHeroRevive: false, costPlus: 0, skipEmptyReaction: false, mulliganCancel: true };
+  G.LEGACY_DEFAULTS = { startingHeroes: 4, mulligan: false, mulliganByChoice: false, roomsBeforeDraw: false, lastHeroRevive: false, costPlus: 0, skipEmptyReaction: false, mulliganCancel: true, guildPerHeroes: 0, roomNewAfterDraw: false };
   G.CONFIG_FLAGS = FLAGS.map(([key, def, label, group, note]) => ({ key, def, label, group, note }));
   G.defaultConfig = function () {
     const c = { rulesVersion: G.RULES_VERSION };
