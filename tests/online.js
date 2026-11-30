@@ -139,6 +139,59 @@ function match(seed, opts) {
     setTimeout(() => { if (!finished) { res.timeout = true; finish(); } }, 60000);
   });
 }
+// ---------- 3. room chat ----------
+// The host stamps every message and sends it to both screens; the guest gets the whole list again
+// when it comes back; a flood from the guest is cut off; a reloaded host keeps the conversation.
+function chatChecks() {
+  return new Promise(resolve => {
+    const mem = G.net.memory();
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const hostGot = [], guestGot = [], logs = [], flashes = [];
+    const rate = G.online.CHAT_RATE; G.online.CHAT_RATE = { n: rate.n, ms: 300 }; // a short window so the test doesn't wait 8 s
+    const host = G.online.host({ code: 'CHAT1', transport: mem, hostName: 'Jacob', timing: T, chat: [{ t: 'chat', id: 3, from: 0, name: 'Jacob', text: 'from before the reload', at: 1 }] }, { onChat: m => hostGot.push(m) });
+    const hooks = { onChat: m => guestGot.push(m), onChatLog: l => logs.push(l), onFlash: m => flashes.push(m) };
+    let guest = G.online.guest({ code: 'CHAT1', transport: mem, name: 'Mitch', token: 'chat-tok', timing: T }, hooks);
+    (async () => {
+      await wait(80);
+      check(logs.length === 1 && logs[0].length === 1 && logs[0][0].text === 'from before the reload', 'chat: guest gets the saved list when it joins');
+      check(guest.chat('  hello\n there  '), 'chat: guest send reports success while connected');
+      await wait(40);
+      check(hostGot.length === 1 && hostGot[0].text === 'hello there' && hostGot[0].from === 1 && hostGot[0].name === 'Mitch', 'chat: host gets the guest message, cleaned and stamped');
+      check(guestGot.length === 1 && guestGot[0].id === hostGot[0].id, 'chat: guest sees its own message come back with the same id');
+      check(hostGot[0].id === 4, 'chat: ids carry on after the saved list (' + hostGot[0].id + ')');
+      const hm = host.chat('gl hf');
+      await wait(40);
+      check(hm && hm.from === 0 && guestGot.some(m => m.id === hm.id && m.text === 'gl hf'), 'chat: guest gets the host message');
+      check(host.chat('   ') === null && !guest.chat(''), 'chat: empty messages are not sent');
+      const long = 'x'.repeat(500);
+      guest.chat(long); await wait(40);
+      check(hostGot[hostGot.length - 1].text.length === G.online.CHAT_MAX, 'chat: long messages are cut to ' + G.online.CHAT_MAX);
+      const before = hostGot.length;
+      for (let i = 0; i < 12; i++) guest.chat('spam ' + i);
+      await wait(60);
+      const through = hostGot.length - before;
+      check(through < 12 && through <= G.online.CHAT_RATE.n && flashes.some(f => f.chat), `chat: a flood is cut off (${through} of 12 went through) and the guest is told`);
+      await wait(320); // the flood window passes
+      check(guest.chat('<b>hi</b>'), 'chat: html-looking text can be sent');
+      await wait(40);
+      check(hostGot[hostGot.length - 1].text === '<b>hi</b>', 'chat: text is kept as typed (escaped only when drawn)');
+      // the guest drops and comes back: it gets the full list again
+      const n = host.chatLog().length;
+      guest.close(); await wait(30);
+      check(!guest.chat('while gone'), 'chat: sending while disconnected reports failure');
+      guest = G.online.guest({ code: 'CHAT1', transport: mem, name: 'Mitch', token: 'chat-tok', timing: T }, hooks);
+      await wait(80);
+      const last = logs[logs.length - 1];
+      check(logs.length === 2 && last.length === n && last[last.length - 1].text === '<b>hi</b>', 'chat: a guest that comes back gets the whole list again');
+      check(host.chatLog().length <= G.online.CHAT_KEEP, 'chat: the host keeps at most ' + G.online.CHAT_KEEP);
+      check(G.online.cleanChat('a\u0000b\tc') === 'a b c', 'chat: control characters are removed');
+      guest.close(); host.close(); G.online.CHAT_RATE = rate;
+      await wait(400);
+      console.log('chat: ' + host.chatLog().length + ' messages in the room log, all chat checks run');
+      resolve();
+    })();
+  });
+}
 (async () => {
   const M = Math.max(3, Math.min(8, Math.ceil(N / 10)));
   for (let i = 0; i < M; i++) {
@@ -154,6 +207,7 @@ function match(seed, opts) {
     if (i % 2 === 1) check(r.left && r.rejoins >= 2, `${tag}: guest did not come back after leaving`);
     console.log(`${tag}: turn ${r.turns}, host ${r.hostMoves} moves, guest ${r.guestMoves} moves, ${r.rejoins} rejoins, ${r.views} views${r.left ? ', left and came back' : ''}`);
   }
+  await chatChecks();
   // the framer cuts big messages into pieces and puts them back together
   const got = [];
   const f = G.net._framer(raw => f.feed(raw), o => got.push(o));

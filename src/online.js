@@ -6,7 +6,14 @@
 // (The host's own browser does hold everything, the same as a dealer. Fine between friends.)
 (function (G) {
   const online = G.online = G.online || {};
-  online.PROTO = 1;
+  online.PROTO = 2; // 2: room chat
+  // Chat: the host keeps the room's messages (the last CHAT_KEEP), stamps each one with who sent
+  // it and when, and sends it to both screens, so both see the same list in the same order. A
+  // guest that comes back gets the whole list again. Plain text only, CHAT_MAX characters.
+  online.CHAT_MAX = 200;
+  online.CHAT_KEEP = 80;
+  online.CHAT_RATE = { n: 6, ms: 8000 }; // more than n messages in ms from the guest are dropped
+  online.cleanChat = t => String(t === null || t === undefined ? '' : t).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, online.CHAT_MAX);
   online.T = { ping: 2000, dead: 9000, backoff: [800, 1500, 2500, 4000] }; // ms; tests shorten these
 
   // ---------- what one seat may see ----------
@@ -52,7 +59,8 @@
 
   // ---------- host ----------
   // hooks: onReady(), onStatus(kind, detail), onError(msg), onGuest(info), onGuestGone(why),
-  //        onAction(action, n), onHints(on)
+  //        onAction(action, n), onHints(on), onChat(msg)
+  // opts.chat: messages from before a reload of the host's tab, to carry on with
   online.host = function (opts, hooks) {
     const T = Object.assign({}, online.T, opts.timing || {});
     const tr = opts.transport || G.net.transport();
@@ -60,6 +68,13 @@
     let guest = opts.guest ? { token: opts.guest.token, name: opts.guest.name, link: null, alive: false } : null;
     let closed = false;
     const H = (k, ...a) => hooks[k] && hooks[k](...a);
+    const chat = (opts.chat || []).slice(-online.CHAT_KEEP);
+    let chatN = chat.reduce((n, m) => Math.max(n, m.id || 0), 0), recent = [];
+    function addChat(from, name, text) {
+      const m = { t: 'chat', id: ++chatN, from, name, text, at: Date.now() };
+      chat.push(m); if (chat.length > online.CHAT_KEEP) chat.shift();
+      return m;
+    }
     const room = tr.listen(opts.code, {
       onReady: () => H('onReady'), onStatus: (k, d) => H('onStatus', k, d), onError: m => H('onError', m),
       onLink: link => {
@@ -79,12 +94,22 @@
             link.send({ t: 'welcome', seat: 1, hostName: opts.hostName, code: opts.code });
             if (cache.start) { link.send(cache.start); if (cache.state) link.send(cache.state); if (cache.hint) link.send(cache.hint); }
             else if (cache.lobby) link.send(cache.lobby);
+            link.send({ t: 'chatlog', list: chat });
             H('onGuest', { name: guest.name, token: guest.token, rejoin, hints: guest.hints });
             return;
           }
           if (!bound) return;
           if (m.t === 'act') H('onAction', m.a, m.n);
           else if (m.t === 'hints') { guest.hints = !!m.on; H('onHints', guest.hints); }
+          else if (m.t === 'chat') {
+            const text = online.cleanChat(m.text), now = Date.now();
+            recent = recent.filter(t => now - t < online.CHAT_RATE.ms);
+            if (!text) return;
+            if (recent.length >= online.CHAT_RATE.n) { link.send({ t: 'flash', msg: 'Slow down a little: chat waits a few seconds.', chat: true }); return; }
+            recent.push(now);
+            const c = addChat(1, guest.name, text);
+            link.send(c); H('onChat', c);
+          }
           else if (m.t === 'sync') { if (cache.start) { link.send(cache.start); if (cache.state) link.send(cache.state); } else if (cache.lobby) link.send(cache.lobby); }
           else if (m.t === 'bye') { guest.alive = false; guest.link = null; link.onclose = null; link.close(); H('onGuestGone', 'left'); }
         };
@@ -106,6 +131,14 @@
         if (live()) guest.link.send(msg);
       },
       say(msg) { if (live()) guest.link.send(msg); }, // not kept for a rejoin
+      chat(text) { // the host's own message; returns it (or null if empty)
+        const t = online.cleanChat(text);
+        if (!t) return null;
+        const c = addChat(0, opts.hostName || 'Host', t);
+        if (live()) guest.link.send(c);
+        return c;
+      },
+      chatLog: () => chat.slice(),
       guest: () => (guest ? { name: guest.name, token: guest.token, online: !!live(), hints: !!guest.hints } : null),
       close() {
         closed = true;
@@ -117,7 +150,8 @@
 
   // ---------- guest ----------
   // hooks: onStatus(kind)  'connecting' | 'connected' | 'lost' | 'no-room' | 'server'
-  //        onWelcome(m), onReject(why), onLobby(m), onStart(m), onState(m), onHint(m), onFlash(m), onBye(m)
+  //        onWelcome(m), onReject(why), onLobby(m), onStart(m), onState(m), onHint(m), onFlash(m), onBye(m),
+  //        onChat(m), onChatLog(list)
   online.guest = function (opts, hooks) {
     const T = Object.assign({}, online.T, opts.timing || {});
     const tr = opts.transport || G.net.transport();
@@ -138,7 +172,8 @@
             if (m.t === 'welcome') { tries = 0; H('onStatus', 'connected'); H('onWelcome', m); return; }
             if (m.t === 'reject') { stopped = true; H('onReject', m.why); l.onclose = null; l.close(); return; }
             if (m.t === 'bye') { stopped = true; l.onclose = null; l.close(); H('onBye', m); return; }
-            const k = { lobby: 'onLobby', start: 'onStart', state: 'onState', hint: 'onHint', flash: 'onFlash' }[m.t];
+            if (m.t === 'chatlog') { H('onChatLog', Array.isArray(m.list) ? m.list : []); return; }
+            const k = { lobby: 'onLobby', start: 'onStart', state: 'onState', hint: 'onHint', flash: 'onFlash', chat: 'onChat' }[m.t];
             if (k) H(k, m);
           };
           l.onclose = () => { clearInterval(beat); if (link === l) link = null; H('onStatus', 'lost', tries + 1); again(); };
@@ -164,6 +199,7 @@
     return {
       send,
       act: (a, n) => send({ t: 'act', a, n }),
+      chat(text) { const t = online.cleanChat(text); return !!t && send({ t: 'chat', text: t }); }, // false: not connected right now
       setHints(on) { hints = !!on; send({ t: 'hints', on: hints }); },
       sync: () => send({ t: 'sync' }),
       connected: () => !!(link && link.open),

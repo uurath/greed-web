@@ -32,6 +32,8 @@ jobs:
         run: node tests/cards.js
       - name: Tutorial plays through
         run: node tests/tutorial.js
+      - name: Card collection (search, filters, links)
+        run: node tests/collection.js
       - name: Build the single-file game
         run: |
           python3 build.py
