@@ -126,21 +126,40 @@
   // device was passed to you, so you never see (or rewind) the other player's hidden cards and moves.
   // Against the bot it steps back past the bot's moves to your last one. Solo test mode and a
   // finished game can undo anything.
-  function undoSteps() {
+  // Undo also never steps back past something new coming out: a card drawn or looked at, a room
+  // flipped, a shuffle or a roll (any of them moves a deck or the dice), or a move by the other
+  // player or the AI. Otherwise you could draw, see the card, undo and pick differently.
+  function undoSteps() { return undoCheck().n; }
+  // blocked for a reason (a new card came out, the AI moved): dimmed, but a tap says why
+  function undoAttr() { const c = undoCheck(); return c.n ? '' : c.why ? 'aria-disabled="true" data-why="1"' : 'disabled'; }
+  function undoCheck() {
     const h = app.history, s = S();
-    if (!h.length || app.net) return 0; // online: no take-backs (a move can reveal a card or a roll)
-    if (app.solo || (s && s.winner)) return 1;
+    if (!h.length || app.net) return { n: 0 }; // online: no take-backs (a move can reveal a card or a roll)
+    if (app.solo || (s && s.winner)) return { n: 1 };
     const actorOf = st => app.engine.actor(st);
+    let n = 0;
     if (app.bot) {
-      for (let i = h.length - 1; i >= 0; i--) if (actorOf(h[i]) === 0) return h.length - i;
-      return 0;
+      for (let i = h.length - 1; i >= 0; i--) if (actorOf(h[i]) === 0) { n = h.length - i; break; }
+      if (n && h.slice(h.length - n + 1).some(st => actorOf(st) !== 0)) return { n: 0, why: 'ai' };
+    } else {
+      n = actorOf(h[h.length - 1]) === actorOf(s) ? 1 : 0;
     }
-    const me = actorOf(s);
-    return actorOf(h[h.length - 1]) === me ? 1 : 0;
+    if (!n) return { n: 0 };
+    if (revealedSince(h[h.length - n], s)) return { n: 0, why: 'reveal' };
+    return { n };
+  }
+  function revealedSince(a, b) {
+    if (a.rng !== b.rng) return true; // a shuffle, a roll or a random pick
+    const same = (x, y) => x.length === y.length && x.every((u, i) => u === y[i]);
+    return a.players.some((P, p) => !same(P.deck, b.players[p].deck) || !same(P.encDeck, b.players[p].encDeck));
   }
   function undo() {
-    const n = undoSteps();
-    if (!n) { flash('Nothing of yours to undo since the hand-off.'); return; }
+    const { n, why } = undoCheck();
+    if (!n) {
+      flash(why === 'reveal' ? 'Can\'t undo that: it showed a new card, a room or a roll.'
+        : why === 'ai' ? 'Can\'t undo past the AI\'s move.' : 'Nothing of yours to undo since the hand-off.');
+      return;
+    }
     for (let i = 0; i < n; i++) { app.state = app.history.pop(); app.actions.pop(); }
     clearSel(); app.confirm = null; app.shownActor = app.engine.actor(app.state); app.fxState = null;
     save(); render();
@@ -683,6 +702,8 @@
   function aiLevel() { return G.AI_DEFAULT || 'normal'; }
   function aiName() { return 'AI'; }
   function viewer() { if (app.net) return app.net.seat; return app.solo ? null : E().actor(S()); }
+  // A log line marked private (a look at your own deck) reads in full only for its owner.
+  function logText(l) { return l.only === 0 || l.only === 1 ? (canSeeHand(l.only) ? l.text : (l.pub || '')) : l.text; }
   function canSeeHand(p) { if (app.net) return p === app.net.seat; if (app.solo) return true; if (app.bot) return p === 0; return viewer() === p; }
   function bottomPlayer() {
     if (app.net) return app.net.seat;
@@ -916,7 +937,7 @@
     else if (alarm) msg = `<span class="warn">${incoming} attack${incoming === 1 ? '' : 's'} incoming.</span> <b>${esc(s.players[actor].name)}</b>, react or pass.`;
     else {
       const last = [...s.log].reverse().find(l => !l.text.startsWith('---'));
-      msg = `<b>${esc(s.players[actor].name)}</b> to act. ${last ? esc(last.text) : ''}`;
+      msg = `<b>${esc(s.players[actor].name)}</b> to act. ${last ? esc(logText(last)) : ''}`;
     }
     const pv = (!botTurn && !s.winner) ? previewNow() : null;
     const pvLine = pv ? `<div class="mid-pv" title="What the rest of this turn does if nobody reacts">${ic('skull')}<span><b>End Phase:</b> ${esc(previewText(pv, true))}</span></div>` : '';
@@ -1085,7 +1106,7 @@
         <p class="note">${s.seed === null ? 'Online game (the seed stays with the host)' : 'Seed ' + s.seed} · ${esc(s.players[s.first].name)} went first · newest first</p>
         <div class="log">${s.log.slice(-400).reverse().map(l => {
           const c = l.text.startsWith('---') ? 'turn' : l.text.startsWith('[manual]') ? 'man' : (l.p === 0 ? 'p0' : l.p === 1 ? 'p1' : '');
-          return `<div class="${c}">${esc(l.text)}</div>`;
+          return `<div class="${c}">${esc(logText(l))}</div>`;
         }).join('')}</div>`;
     } else if (d === 'fixes') {
       title = 'Manual fixes';
@@ -1229,7 +1250,7 @@
     return `<div class="picker"><header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>
-        ${netPill()}${app.tut ? '' : `${hintBtn()}${app.net ? '' : `<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>`}`}
+        ${netPill()}${app.tut ? '' : `${hintBtn()}${app.net ? '' : `<button class="btn small" data-ui="undo" ${undoAttr()} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>`}`}
       </header>
       <div class="pk-body"><h2>${esc(pd.prompt)}</h2>
         <p class="pk-hint">${botPick ? esc(P.name) + (app.bot ? ' is picking its starting Hero.' : ' is picking their starting Hero. You see it when setup ends.') : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). ${s.setup && s.setup.stacked ? 'You' : 'The rest of your deck is shuffled and you'} draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
@@ -1343,7 +1364,7 @@
       <header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>${netPill()}
-        ${soundBtn()}${app.tut ? '' : `${hintBtn()}${app.net ? '' : `<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>`}
+        ${soundBtn()}${app.tut ? '' : `${hintBtn()}${app.net ? '' : `<button class="btn small" data-ui="undo" ${undoAttr()} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>`}
         <button class="btn small" data-ui="drawer" data-d="fixes" aria-label="Manual fixes">${ic('wrench')}<span class="lbl">Fixes</span></button>`}
         <button class="btn small" data-ui="drawer" data-d="log" aria-label="Game log">${ic('scroll')}<span class="lbl">Log</span></button>
       </header>
@@ -1769,7 +1790,7 @@
       const d = `pile:${t.dataset.zone}:${p}`;
       app.drawer = app.drawer === d ? null : d; render();
     }
-    if (u === 'copylog') copy(S().log.map(l => (l.text.startsWith('---') ? '\n' : '') + l.text).join('\n'));
+    if (u === 'copylog') copy(S().log.map(l => (l.text.startsWith('---') ? '\n' : '') + logText(l)).join('\n'));
     if (u === 'copyreplay') copy(JSON.stringify({ greedReplay: 1, rules: G.RULES_VERSION, startOpts: app.startOpts, config: app.config, actions: app.actions }));
   }
   function onKey(ev) {
@@ -1818,6 +1839,6 @@
     window.addEventListener('hashchange', () => { if (G.collection && !G.collection.isOpen() && /^#collection/.test(location.hash)) openCollection(); });
   };
   G._app = app;
-  G._ui = { render, act }; // for tests
+  G._ui = { render, act, undoCheck }; // for tests
   G.cardUI = { cardFace, encFace, typeLine }; // card faces for the collection
 })(globalThis.Greed = globalThis.Greed || {});

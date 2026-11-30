@@ -169,7 +169,7 @@
       return out;
     }
 
-    const keyOf = a => JSON.stringify([a.type, a.mode || null, a.uid || null, a.target || null, a.id === undefined ? null : a.id]);
+    const keyOf = G.moveKey; // engine.js
 
     const bot = function (s) {
       const acts = engine.legalActions(s);

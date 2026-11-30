@@ -1,0 +1,48 @@
+name: Latest build
+
+# After every merge to main, build the single-file game and put it on the "Latest build"
+# release page: https://github.com/uurath/greed-web/releases/tag/latest
+# Anyone can download from there, no GitHub account needed:
+#   greed.html        the whole game in one file (open it in any browser)
+#   greed-itch.zip    the same file as index.html in a zip, ready for itch.io
+#   greed-artifact.html  the version for the claude.ai playable link
+# GitHub Pages (https://uurath.github.io/greed-web/) doesn't need this: it runs from src/ and data/.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: latest-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build
+        run: |
+          python3 build.py
+          mkdir -p upload
+          cp dist/index.html upload/greed.html
+          cp dist/greed-artifact.html upload/greed-artifact.html
+          (cd dist && zip -q ../upload/greed-itch.zip index.html)
+      - name: Publish to the Latest build release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Built from main at ${GITHUB_SHA::7} on $(date -u '+%b %d %Y, %H:%M UTC'). greed.html is the whole game in one file. greed-itch.zip is for itch.io (upload it as an HTML game). greed-artifact.html is for the claude.ai playable link."
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --title "Latest build" --notes "$notes"
+          else
+            gh release create latest --title "Latest build" --notes "$notes" --target "$GITHUB_SHA" --prerelease
+          fi
+          gh release upload latest upload/greed.html upload/greed-itch.zip upload/greed-artifact.html --clobber

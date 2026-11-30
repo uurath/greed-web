@@ -7,6 +7,15 @@
     precombat: 'Pre-Combat', combat: 'Combat', reaction: 'Reaction', end: 'End', over: 'Game over' };
   const END_STEPS = ['encOwn', 'encOpp', 'rewards', 'deaths', 'guild', 'win', 'next'];
 
+  // A move's identity: two legal moves never share a key (tests/sim.js checks this), so a tapped
+  // move, a saved replay, the AI's pick and the hint star all find the same move in the list.
+  // asTrap tells "set Worm face down" from "play Worm as a Hero" (same card, no target).
+  G.moveKey = a => {
+    const k = [a.type, a.mode || null, a.uid || null, a.target || null, a.id === undefined ? null : a.id];
+    if (a.asTrap) k.push('asTrap'); // only added when set, so every other move keeps its old key
+    return JSON.stringify(k);
+  };
+
   G.createEngine = function (db, config) {
     const cfg = Object.assign(G.defaultConfig(), config || {});
     const H = () => G.handlers; // card + encounter handlers (effects.js)
@@ -28,6 +37,9 @@
     }
     const opp = p => 1 - p;
     function log(s, text, p) { s.log.push({ turn: s.turn, p: p === undefined ? null : p, text }); }
+    // A line only player `p` may read (a look at their own deck). Everyone else sees `pub`.
+    // The screen and online.viewFor show `pub` to anyone but `p`.
+    function logPrivate(s, text, pub, p) { s.log.push({ turn: s.turn, p, text, only: p, pub }); }
     const obj = (s, uid) => s.objs[uid];
     function def(s, uid) {
       const o = s.objs[uid];
@@ -144,11 +156,13 @@
       const disarmed = hasCond(o, 'Disarmed');
       const sub = o.subclass ? def(s, o.subclass) : null;
       const berserk = sub && sub.id === 'berserker';
-      if (!disarmed) (o.gear || []).forEach(g => {
+      // Disarmed (doc 2.1+): "attached Items have no effect. Disarmed does not affect Armor."
+      // So a Disarmed Hero loses its Gear's Attack and Ranged but keeps its Gear's Armor.
+      (o.gear || []).forEach(g => {
         const gd = def(s, g);
-        atk += gd.attack || 0;
+        if (!disarmed) atk += gd.attack || 0;
         if (!berserk) arm += gd.armor || 0;
-        if (gd.ranged) ranged = true;
+        if (gd.ranged && !disarmed) ranged = true;
       });
       (o.mods || []).forEach(m => { atk += m.attack || 0; arm += m.armor || 0; });
       const st = { maxHealth: hp, attack: atk, armorMax: arm, ranged };
@@ -847,7 +861,7 @@
     }
 
     // ---------- applying actions ----------
-    const keyOf = a => JSON.stringify([a.type, a.mode || null, a.uid || null, a.target || null, a.id === undefined ? null : a.id]);
+    const keyOf = G.moveKey;
     function apply(state, action) {
       const s = clone(state);
       if (action.type === 'manual') { manual(s, action); run(s); return s; }
@@ -1143,7 +1157,7 @@
       return { hits, loot, lootNow: s.players.map(P => P.loot), wins, stopped, stoppedBy, lines: s.log.map(l => l.text) };
     }
 
-    const api = { enterCombat, db, cfg, rand, randInt, pick, shuffle, log, obj, def, nameOf, pname, newObj, creatureInit, gainLoot, loseLoot,
+    const api = { enterCombat, db, cfg, rand, randInt, pick, shuffle, log, logPrivate, obj, def, nameOf, pname, newObj, creatureInit, gainLoot, loseLoot,
       stealLoot, moveTo, removeFromZones, draw, stashCard, exhaustCard, isHero, partyCreatures, heroes, heroClass, hasCond, addCond,
       untilEndOfThisTurn, untilStartOfNext, untilEndOfNext, stats, health, armorNow, alive, damage, heal, monstersOf,
       aliveMonsters, encDef, flipEncounter, ask, opp, zoneOf, cost, actor };
