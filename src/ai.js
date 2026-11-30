@@ -150,7 +150,7 @@
       if (!acts.length) return null;
       const me = engine.actor(s);
       const guess = policy[me](s);
-      if (acts.length === 1 || s.phase === 'setup') return guess;
+      if (acts.length === 1 || s.phase === 'setup' || (guess && guess.urgent)) return guess; // urgent: e.g. Flee a room that would kill the last Hero
       if (opts.trust && rnd() < opts.trust) return guess;
       let cands = candidates(s);
       if (guess && !cands.some(a => keyOf(a) === keyOf(guess))) cands = cands.concat([guess]);

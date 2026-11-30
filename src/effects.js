@@ -199,7 +199,7 @@
     endPhase(s, a, owner, v) {
       const alive = a.aliveMonsters(s, owner).map(m => s.objs[m].base);
       if (alive.includes('Ritual Chalice')) [0, 1].forEach(q => liveHeroes(s, a, q).forEach(u => a.damage(s, u, 2, 'lose', null, 'Ritual Chalice')));
-      if (alive.includes('Ritual Knife')) a.log(s, 'Ritual Knife: both players may exhaust up to 2 Companions; for each not exhausted the other player gains 2 loot. (Resolve by hand.)');
+      if (alive.includes('Ritual Knife')) knifeNext(s, a, { order: [s.active, a.opp(s.active)], i: 0, n: 0 });
     },
     onRewards(s, a, owner, dead) {
       dead.forEach(m => {
@@ -207,6 +207,39 @@
         if (s.objs[m].base === 'Ritual Knife') a.log(s, 'Knife defeated: both players may play a Hero card from any zone. (Resolve by hand with Manual > Move to party.)');
       });
     },
+  };
+  // Ritual Knife End Phase: each player in turn (active player first) may exhaust up to 2
+  // Companions, one at a time. For each Companion they keep, the other player gains 2 loot.
+  const KNIFE_MAX = 2, KNIFE_LOOT = 2;
+  function knifeComps(s, a, q) { return a.partyCreatures(s, q).filter(u => !a.isHero(s, u) && a.alive(s, u)); }
+  function knifeNext(s, a, ctx) {
+    while (ctx.i < ctx.order.length) {
+      const q = ctx.order[ctx.i], comps = knifeComps(s, a, q);
+      if (comps.length && ctx.n < KNIFE_MAX) {
+        const k = comps.length, left = KNIFE_MAX - ctx.n;
+        const opts = cardOpts(s, a, comps).map(o => ({ id: o.id, label: `Exhaust ${o.label}` }))
+          .concat([{ id: 'keep', label: `Keep ${k === 1 ? 'it' : 'all ' + k} (${a.pname(s, a.opp(q))} gains ${k * KNIFE_LOOT} loot)` }]);
+        a.ask(s, q, `Ritual Knife: ${a.pname(s, q)}, exhaust up to ${left}${ctx.n ? ' more' : ''} Companion${left > 1 ? 's' : ''}? For each Companion you keep, ${a.pname(s, a.opp(q))} gains ${KNIFE_LOOT} loot.`, opts, 'knifeExhaust', ctx);
+        return;
+      }
+      knifeSettle(s, a, q, comps.length);
+      ctx.i++; ctx.n = 0;
+    }
+  }
+  function knifeSettle(s, a, q, kept) {
+    if (kept) a.gainLoot(s, a.opp(q), kept * KNIFE_LOOT, `Ritual Knife: ${a.pname(s, q)} kept ${kept} Companion${kept > 1 ? 's' : ''}`);
+    else a.log(s, `Ritual Knife: ${a.pname(s, q)} has no Companions in play.`, q);
+  }
+  H.choices.knifeExhaust = (s, a, ctx, id, p) => {
+    ctx = { order: ctx.order, i: ctx.i, n: ctx.n };
+    if (id === 'keep') { knifeSettle(s, a, p, knifeComps(s, a, p).length); ctx.i++; ctx.n = 0; }
+    else {
+      const o = s.objs[id];
+      (o.gear || []).forEach(g => a.exhaustCard(s, g, 'Ritual Knife'));
+      a.exhaustCard(s, id, 'Ritual Knife');
+      ctx.n++;
+    }
+    knifeNext(s, a, ctx);
   };
   H.choices.ritualExhaust = (s, a, ctx, id, p) => {
     const o = s.objs[id];

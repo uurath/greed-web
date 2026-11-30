@@ -18,6 +18,7 @@
     config: null, solo: true, bot: false, botType: 'default', sel: null, inspect: null, drawer: null, tgtFilter: null,
     shownActor: null, overlay: 'setup', botTimer: null, scroll: {},
     reveal: null, hints: true, hint: null, hintTimer: null, fxState: null, seen: { 0: 0, 1: 0 },
+    tut: null, // tutorial in progress: { i: step index } (src/tutorial.js)
     net: null, // online room: { role: 'host' | 'guest', seat, code, sess, ... } (see "online" below)
   };
 
@@ -84,9 +85,10 @@
     try {
       app.history.push(app.state);
       if (app.history.length > 300) app.history.shift();
-      const who = app.engine.actor(app.state);
+      const who = app.engine.actor(app.state), before = app.state;
       if (who === 0 || who === 1) app.seen[who] = app.state.log.length; // what follows this move still makes the recap
       app.state = app.engine.apply(app.state, a);
+      if (app.tut && who === 0) app.tut.i = G.tutorial.after(app.tut.i, a, before);
       if (a.type !== 'manual' && G.sfx && !(app.bot && who === 1) && !remote) G.sfx.play('tap');
       app.actions.push(a);
       if (!remote) { app.inspect = null; app.tgtFilter = null; }
@@ -145,6 +147,7 @@
   function save() {
     if (!app.state || isGuest()) return; // the guest only holds a view; the host keeps the game
     const rec = { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType };
+    if (app.tut) { store.set('tutsave', Object.assign(rec, { tut: { i: app.tut.i } })); return; } // never over your real game
     if (app.net) { store.set('netsave', Object.assign(rec, { code: app.net.code, gameId: app.net.gameId })); netRemember(); netPush(); return; }
     store.set('save', rec);
   }
@@ -162,6 +165,8 @@
     }
     app.state = s; app.actions = done; app.overlay = null; app.shownActor = app.engine.actor(s);
     app.reveal = 'done'; app.hint = null; app.fxState = null; app.seen = { 0: s.log.length, 1: s.log.length };
+    app.tut = saved.tut ? { i: saved.tut.i || 0 } : null;
+    if (tutStep() && tutStep().ui === 'revealdone') app.reveal = 'pending'; // stopped on the room reveal
     render();
   }
   let flashTimer = null;
@@ -511,6 +516,65 @@
       <div style="display:flex;gap:8px;justify-content:center"><button class="btn ghost" data-ui="netleave">Leave room</button></div></div></div>`;
   }
 
+  // ---------- tutorial ----------
+  // A guided game vs the AI (src/tutorial.js has the decks, the AI's script and the lesson).
+  // While a step shows, only the move it teaches can be made: that card glows and gets the hint
+  // star, and the coach box says what to tap. Undo, Fixes and Hints are hidden until it ends.
+  const TUT = () => G.tutorial;
+  function tutStep() { return app.tut && TUT() ? TUT().steps[app.tut.i] || null : null; }
+  function startTutorial() {
+    if (app.net) netLeave();
+    app.pickOnline = false;
+    app.config = G.defaultConfig(); app.bot = true; app.botType = aiLevel(); app.solo = false;
+    app.tut = { i: 0 };
+    const n = $('#n0');
+    newGame(TUT().startOpts((n && n.value.trim()) || 'You'));
+  }
+  // The lesson is over (finished or skipped): the same game goes on as a normal game vs the AI.
+  function endTutorial() {
+    app.tut = null; app.confirm = null; app.hint = null;
+    store.set('tutsave', null);
+    app.seen = { 0: S().log.length, 1: S().log.length };
+    save(); render();
+  }
+  function coachHTML(where) {
+    const st = tutStep();
+    if (!st || !S()) return '';
+    const s = S(), e = E();
+    const n = `<span class="co-n">Tutorial · ${Math.min(app.tut.i + 1, TUT().count)} of ${TUT().count}</span>`;
+    const skip = '<button class="btn ghost small" data-ui="tutskip">Skip</button>';
+    if (!app.tutShow) {
+      if (where === 'board' && e.actor(s) === 1) return `<div class="coach quiet" role="status"><div class="co-head">${n}${skip}</div><p>${esc(s.players[1].name)} is taking its turn. Watch the board.</p></div>`;
+      if (where === 'board' && e.actor(s) === 0) return `<div class="coach quiet" role="status"><div class="co-head">${n}${skip}</div><p>The lesson lost its place. Finish this game on your own, or go back to the menu.</p>
+        <div class="co-acts"><button class="btn gold" data-ui="tutend">Keep playing</button></div></div>`;
+      return '';
+    }
+    let btns = '';
+    if (st.kind === 'info') btns = '<button class="btn gold" data-ui="tutnext">Next</button>';
+    if (st.kind === 'end') btns = '<button class="btn gold" data-ui="tutend">Keep playing vs the AI</button><button class="btn" data-ui="tutmenu">Back to menu</button>';
+    return `<div class="coach${st.kind === 'do' ? ' doing' : ''}" role="status" aria-live="polite" data-step="${esc(st.id)}">
+      <div class="co-head">${n}${st.kind === 'end' ? '' : skip}</div>
+      <b class="co-title">${esc(st.title)}</b><p>${esc(TUT().text(st, e, s))}</p>${btns ? `<div class="co-acts">${btns}</div>` : ''}</div>`;
+  }
+  // the welcome page sits over the Hero picker as a dialog
+  function coachModal() {
+    const st = tutStep();
+    if (!st || !st.modal || !app.tutShow) return '';
+    return `<div class="scrim center tut-scrim"><div class="win-box confirm-box coach-box">${coachHTML('modal')}</div></div>`;
+  }
+  // the coach's move gets the hint star and halo, like a move hint
+  function tutHint() {
+    const st = tutStep();
+    const a = app.tutShow && st && st.kind === 'do' && app.actions_now.length ? app.actions_now[0] : null;
+    app.hint = a ? { state: S(), h: { action: a, margin: null }, tut: true } : null;
+    applyHint();
+  }
+  function tutSpot() {
+    document.querySelectorAll('.tut-spot').forEach(el => el.classList.remove('tut-spot'));
+    const st = tutStep();
+    if (st && st.point && app.tutShow) document.querySelectorAll(st.point).forEach(el => el.classList.add('tut-spot'));
+  }
+
   // ---------- art ----------
   // Art is keyed by card or Encounter ID: art/<id>.png. The built single file
   // embeds whatever is in art/ (see build.py); missing art shows a placeholder sigil.
@@ -763,7 +827,7 @@
     const alarm = s.phase === 'reaction' && !botTurn;
     let msg;
     if (s.winner) msg = `<b>${esc(s.players[s.winner.player].name)} wins.</b> ${esc(s.winReason)}`;
-    else if (botTurn) msg = waitMsg(actor);
+    else if (botTurn) msg = app.tut && app.tutShow ? `<b>${esc(s.players[1].name)}</b> waits while you read.` : waitMsg(actor);
     else if (alarm) msg = `<span class="warn">${incoming} attack${incoming === 1 ? '' : 's'} incoming.</span> <b>${esc(s.players[actor].name)}</b>, react or pass.`;
     else {
       const last = [...s.log].reverse().find(l => !l.text.startsWith('---'));
@@ -952,6 +1016,12 @@
   function confirmHTML() {
     const c = app.confirm;
     if (!c) return '';
+    if (c.tutskip) {
+      return `<div class="scrim center"><div class="win-box confirm-box" role="dialog" aria-label="Skip the tutorial?">
+        <h2>Skip the tutorial?</h2>
+        <p>You can finish this game against the AI without the coach, or go back to the menu and pick the lesson up later.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn" data-ui="confirmno">Stay in the lesson</button><button class="btn" data-ui="tutmenu">Back to menu</button><button class="btn gold" data-ui="tutend">Keep playing</button></div></div></div>`;
+    }
     if (c.flee) {
       const s = S(), mons = E().aliveMonsters(s, s.active);
       return `<div class="scrim center"><div class="win-box confirm-box" role="dialog" aria-label="Flee?">
@@ -984,6 +1054,8 @@
     const saved = store.get('save');
     const mode = app.net || app.pickOnline ? 'online' : app.bot ? 'ai' : 'hotseat';
     let h = `<div class="menu"><div class="box"><h1>Greed</h1><div class="tagline">A dungeon-crawl card game · rules ${esc(G.RULES_VERSION)}</div>
+      <div class="tut-cta"><span><b>New to Greed?</b><small>Learn to play in a guided game against the AI. About 5 minutes.</small></span>
+        <span class="tut-btns"><button class="btn gold" data-ui="tutorial">Play the tutorial</button>${(store.get('tutsave') || {}).tut ? '<button class="btn" data-ui="tutresume">Resume tutorial</button>' : ''}</span></div>
       <div class="card-panel">
       <div class="modes" role="radiogroup" aria-label="Mode">
         <label class="mode"><input type="radio" name="mode" value="hotseat" ${mode === 'hotseat' ? 'checked' : ''}><span><b>Hot-seat</b><small>2 players, 1 screen</small></span></label>
@@ -998,7 +1070,7 @@
         <label class="field" for="first">Who goes first<select id="first"><option value="roll">Roll a d6</option><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
       </div>
       <label class="check hotseat-only local-only" for="solo"><input id="solo" type="checkbox" ${app.solo ? 'checked' : ''}> <span>Solo test mode: show both hands, no pass-the-device screen</span></label>
-      <div class="start-acts local-only"><button class="btn gold" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner && !app.net ? '<button class="btn" data-ui="close">Back to game</button>' : ''}</div>
+      <div class="start-acts local-only"><button class="btn gold" data-ui="start">Start game</button>${saved && saved.actions ? '<button class="btn" data-ui="resume">Resume last game</button>' : ''}${app.state && !app.state.winner && !app.net ? `<button class="btn" data-ui="close">${app.tut ? 'Back to the tutorial' : 'Back to game'}</button>` : ''}</div>
       </div>
       <p class="note">Playtest build. Hot-seat is two players on one screen; Play vs AI puts the computer in Player 2's seat, using the same rules and flags. Online: one player makes a room, the other joins with its code; the host's rules flags and card data are used. Decks are random test decks built from the playable cards in the workbook. Data: ${app.db.counts.cards} cards (${app.db.counts.playable} playable), ${app.db.counts.encounters} Encounters.${app.db.warnings.length ? ' Warnings: ' + esc(app.db.warnings.join('; ')) : ''}</p>
       <h2>Rules flags</h2><p>Every default matches the ${esc(G.RULES_VERSION)} doc, except the Proposed 2.4 group (agreed by Jacob and Mitch, not in the doc yet). Settled rulings stay as switches so you can compare. The sim-test group holds balance tests, which are not rules.</p><div class="card-panel" style="gap:4px">`;
@@ -1030,10 +1102,10 @@
     return `<div class="picker"><header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>
-        ${netPill()}${hintBtn()}${app.net ? '' : `<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>`}
+        ${netPill()}${app.tut ? '' : `${hintBtn()}${app.net ? '' : `<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>`}`}
       </header>
       <div class="pk-body"><h2>${esc(pd.prompt)}</h2>
-        <p class="pk-hint">${botPick ? esc(P.name) + (app.bot ? ' is picking its starting Hero.' : ' is picking their starting Hero. You see it when setup ends.') : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). The rest of your deck is shuffled and you draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
+        <p class="pk-hint">${botPick ? esc(P.name) + (app.bot ? ' is picking its starting Hero.' : ' is picking their starting Hero. You see it when setup ends.') : `It goes into your Party Zone face down and flips when setup ends (its On Play does not trigger). ${s.setup && s.setup.stacked ? 'You' : 'The rest of your deck is shuffled and you'} draw ${e.cfg.startHand}. Play more Heroes from your hand, 1 per turn, up to ${e.cfg.maxHeroes}. ${heroes} Heroes in your 40-card deck.`}</p>
         <p class="pk-hint zoom-hint">${botPick ? '' : '<span class="hov">Hover a card to read it.</span><span class="tch">Hold a card to read it, tap to pick it.</span>'}</p>
         <p class="pk-hint pk-sugg t-sugg" hidden></p>
         <div class="pk-grid">${cards}</div></div></div>`;
@@ -1096,6 +1168,11 @@
   }
 
   // ---------- render ----------
+  // full-screen setup pages: the coach goes at the top of the page, under the bar
+  function withCoach(html) {
+    if (!app.tut || (tutStep() && tutStep().modal)) return html;
+    return html.replace('<div class="pk-body">', `<div class="pk-body">${coachHTML('page')}`);
+  }
   function saveScroll() {
     const h = $('.hand'), b = $('.board');
     if (h) app.scroll.hand = { p: h.dataset.handp, x: h.scrollLeft };
@@ -1108,34 +1185,37 @@
     if (app.overlay === 'setup' || !app.state) { root.innerHTML = setupHTML(); return; }
     const s = S(), e = E();
     app.actions_now = legalNow();
+    const tst = tutStep();
+    app.tutShow = !!(tst && TUT().showing(tst, e, s));
+    if (app.tutShow) app.actions_now = TUT().filter(tst, app.actions_now, s);
     if (app.sel && !isObj(app.sel) && !String(app.sel).startsWith('enc')) app.sel = null;
     computeInteraction();
     const actor = e.actor(s);
     const picking = s.phase === 'setup' && s.pending && s.pending.handler === 'pickStarter';
     if (app.reveal === 'pending' && !picking && !s.winner) { // public: no hand-off needed
-      root.innerHTML = revealHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>'; return;
+      root.innerHTML = withCoach(revealHTML()) + '<div class="preview" hidden></div><div class="peek" hidden></div>' + confirmHTML(); tutSpot(); return;
     }
     if (!app.solo && !app.bot && !app.net && actor !== null && app.shownActor !== actor && !s.winner) { // vs AI there is only one human: no hand-off
       root.innerHTML = curtainHTML(actor); return;
     }
     if (s.phase === 'setup' && s.pending && s.pending.handler === 'pickStarter') {
-      root.innerHTML = pickerHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>' + netLostHTML();
+      root.innerHTML = withCoach(pickerHTML()) + '<div class="preview" hidden></div><div class="peek" hidden></div>' + netLostHTML() + coachModal() + confirmHTML();
       scheduleBot(); scheduleHint(); return;
     }
     if (s.phase === 'setup' && s.pending && s.pending.handler === 'mulligan') {
-      root.innerHTML = mulliganHTML() + '<div class="preview" hidden></div><div class="peek" hidden></div>' + netLostHTML();
-      scheduleBot(); return;
+      root.innerHTML = withCoach(mulliganHTML()) + '<div class="preview" hidden></div><div class="peek" hidden></div>' + netLostHTML() + confirmHTML();
+      scheduleBot(); scheduleHint(); return;
     }
     if (!s.winner) app.hideWin = false;
     saveScroll();
     const rects = captureRects();
     const botP = bottomPlayer(), topP = 1 - botP;
-    root.innerHTML = `<div class="table">
+    root.innerHTML = `<div class="table${app.tut ? ' tut' : ''}">
       <header class="topbar">
         <button class="btn small" data-ui="setup" aria-label="Menu">${ic('menu')}<span class="lbl">Menu</span></button>
         <span class="logo">Greed</span><span class="sp"></span>${netPill()}
-        ${soundBtn()}${hintBtn()}${app.net ? '' : `<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>`}
-        <button class="btn small" data-ui="drawer" data-d="fixes" aria-label="Manual fixes">${ic('wrench')}<span class="lbl">Fixes</span></button>
+        ${soundBtn()}${app.tut ? '' : `${hintBtn()}${app.net ? '' : `<button class="btn small" data-ui="undo" ${undoSteps() ? '' : 'disabled'} aria-label="Undo">${ic('undo')}<span class="lbl">Undo</span></button>`}
+        <button class="btn small" data-ui="drawer" data-d="fixes" aria-label="Manual fixes">${ic('wrench')}<span class="lbl">Fixes</span></button>`}
         <button class="btn small" data-ui="drawer" data-d="log" aria-label="Game log">${ic('scroll')}<span class="lbl">Log</span></button>
       </header>
       <main class="board">
@@ -1144,7 +1224,7 @@
           ${plateHTML(topP, true)}
           ${roomHTML(topP)}${partyHTML(topP)}
         </section>
-        ${midbarHTML()}
+        ${midbarHTML()}${coachHTML('board')}
         <section class="half bot bio-${bioOf(botP)}" aria-label="${esc(s.players[botP].name)}">
           <div class="shroud" aria-hidden="true"></div>
           ${partyHTML(botP)}${roomHTML(botP)}${plateHTML(botP, false)}
@@ -1172,6 +1252,7 @@
   const BANNER_RE = / plays | declares | takes \d+ .*damage| dies\.| flips | Flees | springs | is saved with |Counterattack|Reaction Phase: .* skipped|draws \d+ extra/;
   function bannerHTML() {
     const s = S(), v = bannerViewer();
+    if (app.tut) return ''; // the coach tells you what the AI did
     if (v === null || s.winner || s.phase === 'setup' || s.phase === 'reaction') return ''; // during a Reaction the attack itself is on screen
     if (remoteTurn(E().actor(s))) return '';
     // their latest turn, from where you last looked (you may have acted in its Reaction Phase)
@@ -1269,6 +1350,7 @@
     }
     drawArrows();
     scheduleHint();
+    tutSpot();
   }
   // ---------- move hints ----------
   // Worked out a moment after the screen draws (it plays each move out a few times), then the
@@ -1284,6 +1366,7 @@
   }
   function scheduleHint() {
     clearTimeout(app.hintTimer);
+    if (app.tut) { tutHint(); return; }
     if (!hintWanted()) return;
     if (app.hint && app.hint.state === S()) { applyHint(); return; }
     if (isGuest()) return; // the host works the guest's hints out and sends them (see onHint)
@@ -1308,7 +1391,8 @@
     const hh = app.hint && app.hint.state === S() ? app.hint.h : null;
     document.querySelectorAll('.hint, .hinted, .hinted-tgt').forEach(el => el.classList.remove('hint', 'hinted', 'hinted-tgt'));
     const sg = $('.t-sugg');
-    if (!hh || !app.hints) { if (sg) sg.hidden = true; return; }
+    const tutor = !!(app.hint && app.hint.tut);
+    if (!hh || (!app.hints && !tutor)) { if (sg) sg.hidden = true; return; }
     const i = app.actions_now.findIndex(a => G.moveKey(a) === G.moveKey(hh.action));
     if (i < 0) return;
     const a = app.actions_now[i];
@@ -1330,6 +1414,7 @@
     }
     if (a.target && (app.sel === a.source || !a.source)) mark(a.target, 'hinted-tgt');
     if (a.type === 'choose' && isObj(a.id)) mark(a.id, 'hinted');
+    if (tutor) return; // the coach box does the talking
     if (sg) { sg.textContent = hintText(hh); sg.hidden = false; }
     const pb = $('.pk-sugg'); if (pb) { pb.textContent = hintText(hh); pb.hidden = false; }
   }
@@ -1454,12 +1539,13 @@
     clearTimeout(app.botTimer);
     const s = S();
     if (!app.bot || s.winner || E().actor(s) !== 1) return;
+    if (app.tut && app.tutShow) return; // waits while you read the coach
     app.botTimer = setTimeout(() => {
       if (!app.ai || app.ai.engine !== E() || app.ai.level !== app.botType) {
         // timeMs caps how long the AI thinks per move, so slow phones stay responsive
         app.ai = { engine: E(), level: app.botType, fn: G.makeAI(E(), app.botType, { seed: (S().seed ^ 0x5bd1e995) >>> 0, timeMs: 600 }) };
       }
-      const a = app.ai.fn(S());
+      const a = (app.tut && G.tutorial.aiMove(E(), S())) || app.ai.fn(S()); // the lesson's AI follows a script
       if (a) act(a);
     }, 450);
   }
@@ -1499,6 +1585,7 @@
     }
     const u = t.dataset.ui;
     if (u === 'start') {
+      app.tut = null;
       if (app.net) netLeave();
       app.pickOnline = false;
       app.config = readFlags();
@@ -1509,8 +1596,14 @@
       const f = $('#first').value;
       newGame({ seed: +$('#seed').value || 1, names: [$('#n0').value || 'Player 1', app.bot ? aiName() : ($('#n1').value || 'Player 2')], first: f === 'roll' ? undefined : +f });
     }
+    if (u === 'tutorial') startTutorial();
+    if (u === 'tutresume') { if (app.net) netLeave(); app.pickOnline = false; replay(store.get('tutsave')); }
+    if (u === 'tutnext') { app.tut.i++; save(); render(); }
+    if (u === 'tutskip') { app.confirm = { tutskip: true }; render(); }
+    if (u === 'tutend') endTutorial();
+    if (u === 'tutmenu') { app.confirm = null; app.overlay = 'setup'; render(); }
     if (u === 'resume') { if (app.net) netLeave(); app.pickOnline = false; replay(store.get('save')); }
-    if (u === 'close') { if (!app.net) app.config = readFlags(); app.overlay = null; render(); }
+    if (u === 'close') { if (!app.net && !app.tut) app.config = readFlags(); app.overlay = null; render(); }
     if (u && u.startsWith('net')) netClick(u, t);
     if (u === 'setup') { app.overlay = 'setup'; render(); }
     if (u === 'resetflags') { app.config = G.defaultConfig(); render(); }
@@ -1518,7 +1611,7 @@
     if (u === 'confirmyes') { const a = app.confirm && app.confirm.action; app.confirm = null; act(a); }
     if (u === 'confirmno') { app.confirm = null; render(); }
     if (u === 'reveal') { app.shownActor = E().actor(S()); render(); }
-    if (u === 'revealdone') { app.reveal = 'done'; render(); }
+    if (u === 'revealdone') { app.reveal = 'done'; if (tutStep() && tutStep().ui === 'revealdone') { app.tut.i++; save(); } render(); }
     if (u === 'sound') { G.sfx.on = !G.sfx.on; store.set('sound', G.sfx.on); render(); }
     if (u === 'banner') { app.banner = null; app.seen[bannerViewer()] = S().log.length; render(); }
     if (u === 'hints') { app.hints = !app.hints; store.set('hints', app.hints); if (!app.hints) app.hint = null; if (isGuest() && app.net.sess) app.net.sess.setHints(app.hints); render(); }
@@ -1573,7 +1666,7 @@
     app.hints = store.get('hints') !== false;
     const m = store.get('mode'); if (m) { app.bot = !!m.bot; app.botType = aiLevel(m.botType); }
     const hot = globalThis.claude && globalThis.claude.hot;
-    if (hot && hot.snapshot) hot.snapshot(() => ({ save: app.state ? { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType } : null }));
+    if (hot && hot.snapshot) hot.snapshot(() => ({ save: app.state ? { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType, tut: app.tut } : null }));
     document.addEventListener('input', ev => { if (ev.target.id === 'netcode') { const c = G.net.cleanCode(ev.target.value); if (c !== ev.target.value) ev.target.value = c; } });
     document.addEventListener('change', ev => { if (ev.target.name === 'mode') app.pickOnline = ev.target.value === 'online'; });
     if (netBoot()) return; // an online room to open again or join (?host= / ?room= in the address)

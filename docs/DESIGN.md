@@ -108,7 +108,7 @@ The engine needed an answer for these. Each is a flag or a noted default, and no
 7. Lillith's forced attack happens when that player enters Combat (or ends Pre-Combat).
 8. Loot Goblin's New Encounter: every Hero on both sides hits it once, automatically, without using its action.
 9. Bellowing Pit: the opponent picks among the victim's creatures, 2 different creatures per Troll.
-10. Ritual Knife End Phase and Reward: wording is ambiguous, left to resolve by hand.
+10. Ritual Knife End Phase: automated (Jacob, Nov 29 2026, so the AI side gets resolved too). The active player answers first, then the other player: exhaust up to 2 of your Companions one at a time, or keep the rest. Every Companion you keep in play counts, so with 3 Companions you can't keep the other player from gaining at least 2. The Knife's Reward (both players may play a Hero from any zone) is still resolved by hand.
 11. Attack Spells (Fireball): the doc says Combat starts when you declare an attack spell and all damage lands after Reactions, so a Fireball target is declared, the Reaction Phase runs, and the damage lands with combat. Open bits: can the caster be Counterattacked (default: no, Counterattack only targets melee attackers), and do Hide or Zed's evade reduce it (default: no, they aren't automated for Spells).
 
 Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a single target) is answered automatically and logged as "Only one choice". Setup Hero picks always ask. Same-name options get the owner and Health added to their buttons.
@@ -129,6 +129,7 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 - `node tests/ui-round2.js`: biome shroud, keyword tooltips, turn recap banner, combat effects and sound events, Flee confirm and the Sound button, desktop and phone, with screenshots.
 - `node tests/ui-ai.js`: headless Play vs AI check at desktop and phone size (mode picker, no hand-off screen, the AI's hand stays hidden, Hot-seat still starts), with screenshots.
 - `node tests/online.js 60` and `node tests/ui-online.js`: online play (see Online play below).
+- `node tests/replays.js`: real games kept as regression tests (`tests/replays/`). Jacob's vs AI game from Nov 29 2026 plays back to turn 10, then checks the Ritual Knife prompt (keep or exhaust, both players, the 2-exhaust cap) and that the AI Flees Den of Scattered Bones on turn 7 instead of losing its last Hero. His second game plays back to the win, including the AI's 4 Cave Troll picks.
 - `node tests/ui-smoke.js`: opens the built page in a headless browser at desktop and phone size, clicks random moves, takes screenshots.
 
 ## Play vs AI (`src/ai.js`)
@@ -139,6 +140,7 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 - The levels below are kept in the code for sims and tests, and for a difficulty setting later.
 - **Easy**: the test bot playing a PvE game (rarely attacks your Heroes, keeps a bigger loot reserve), with a loose move about 1 in 4 times. It never Flees or exhausts cards on a loose move.
 - **Normal**: the test bot (`src/smartbot.js`) as is.
+- Every level (through the test bot) Flees its room when that room's End Phase would kill all its Heroes left, unless the Flee would drop it to 0 loot. The look-ahead never overrides that move. Ritual Knife: it exhausts a Companion worth 2 or less (Attack plus Armor, 1 loot = 1 point) instead of giving away 2 loot, and keeps the rest.
 - **Hard**: look-ahead. For each legal move it plays the rest of the round out (its turn, then yours) with the test bot on both sides, 4 times, and keeps the move with the best average position. Position = loot difference plus Heroes on the field (Health, Attack, Armor, Gear, death swing), cards in hand, Traps, Rewards still in your room and closeness to the win.
 - Fair play: before each look-ahead Hard reshuffles everything it can't see: your hand and deck (and which cards your face-down Traps are), its own deck order, both Encounter decks' order and the dice. The shuffle starts from a sorted list, so its guess is the same whatever your real cards are; `tests/ai.js` checks this.
 - Speed: the in-game AI takes about 10 ms a move on a laptop, Hard about 50 ms. In the browser the AI stops after 600 ms of thinking (at least 2 look-aheads per move), so slow phones stay responsive.
@@ -169,6 +171,16 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 - **Online differences.** No Undo (a move can reveal a card or a roll). No pass-the-device screen. Hints on the guest's side come from the host. Copy replay is host only. The connection pill in the top bar shows the other player and turns red when they drop.
 - **Testing alone.** `?net=local` swaps WebRTC for BroadcastChannel, so two tabs of one browser can play each other. `?peer=host:port` points at your own PeerJS server.
 - **Tests.** `node tests/online.js 60`: redaction checked over every few states of 60 bot games for both seats, then host and guest over an in-memory network (a dropped link mid-game, a stale move, a third player, leaving and coming back, Keep or Mulligan over the network). `node tests/ui-online.js`: desktop host and phone guest in separate browsers over real WebRTC with a local PeerJS server (`npm i peer`; falls back to `?net=local` without it), including both tabs reloading mid-game.
+
+## Tutorial (`src/tutorial.js`)
+"Play the tutorial" on the menu starts a guided game against the AI (about 5 minutes, 28 short steps).
+- Stacked decks: `engine.newGame({ stacked: true })` keeps each Main deck in the listed order (top first, starting Heroes at the bottom) and the Encounter deck in the listed order. Nothing is shuffled at setup, the AI goes first and the seed is fixed, so the lesson plays the same every time.
+- The AI follows a script for rounds 1 and 2 (`T.aiMove`): it picks Gutsmack, keeps, plays Beastman on turn 1 without attacking, attacks your Heroes on turn 3 and never reacts. After that the normal AI takes over.
+- Each step is `info` (read, Next), `do` (only the taught move is legal on screen; it gets the hint star and halo, and its target the red ring) or `end`. The coach box sits between the two halves of the table (top of the page on the setup screens). Undo, Fixes and Hints are hidden; the AI waits while a page is up.
+- Covers: Hero pick, the first room and New Encounter, mulligan, the table, turn phases, Draw Phase stash, the Stash and Stash Actions, Dungeon Update (stay or Flee), playing cards (1 of each type, Heroes free and draw 1), On Play and Equip (X), Traps, attacking, Main Actions, Reactions, Counterattack, springing a Trap, Armor and Armor Up, a forced flip, card costs (+1 Proposed 2.4), killing a Hero, Rewards, the End Phase and its preview, how to win.
+- Open rulings it steers around: nobody attacks on turn 1 (R34), no Fili (R23), Worm (R35), older Heroes' Action lines (R11) or positive conditions (R07).
+- Skip ends the lesson and the game carries on as a normal game vs the AI (or go to the menu). Progress saves to `greed.tutsave` (never over your real game), so "Resume tutorial" picks up at the same step after a reload.
+- `node tests/tutorial.js` plays it through headless and checks the facts the text quotes (who attacks whom, Armor numbers, costs). If card or Encounter data changes break the lesson, this test fails in CI. `node tests/ui-tutorial.js` taps through it in a browser on desktop and phone.
 
 ## Next milestones
 

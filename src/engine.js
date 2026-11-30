@@ -380,7 +380,12 @@
           party: [], traps: [], encDeck: [], encounter: null, ch1: deck.ch1, heroesReward: false, deckList: deck, startPicks: 0 };
         s.players.push(P);
         const picks = pickMode(deck);
-        if (picks) {
+        if (picks && opts.stacked) {
+          // Stacked deck (the tutorial): the Main deck stays in the listed order, top first, with
+          // the listed starting Heroes at the bottom. Nothing is shuffled at setup.
+          deck.main.concat(deck.start).forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
+          P.startPicks = picks;
+        } else if (picks) {
           deck.start.concat(deck.main).forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
           P.startPicks = picks;
         } else {
@@ -388,17 +393,17 @@
           deck.main.forEach(id => P.deck.push(newObj(s, { kind: 'card', id, owner: p })));
           shuffle(s, P.deck); // same order as 2.3, so old replays still play back
         }
-        P.encDeck = shuffle(s, deck.mids.slice()).concat([deck.boss]);
+        P.encDeck = (opts.stacked ? deck.mids.slice() : shuffle(s, deck.mids.slice())).concat([deck.boss]);
         P.encDeck.unshift(deck.ch1);
       }
-      s.setup = { first: opts.first, picks: s.players.some(P => P.startPicks) };
+      s.setup = { first: opts.first, picks: s.players.some(P => P.startPicks), stacked: !!opts.stacked };
       log(s, `New game. Rules ${cfg.rulesVersion}. Seed ${seed}.`);
       if (s.players.some(P => P.startPicks)) log(s, `Setup: each player picks ${cfg.startingHeroes} starting Hero${cfg.startingHeroes > 1 ? 'es' : ''} from their deck, face down. More Heroes come in from your hand, 1 per turn, up to ${cfg.maxHeroes}.`);
       if (!askStarter(s)) finishSetup(s);
       return s;
     }
     function finishSetup(s) {
-      for (let p = 0; p < 2; p++) if (s.setup.picks) shuffle(s, s.players[p].deck); // picked from the open deck list, then shuffle
+      for (let p = 0; p < 2; p++) if (s.setup.picks && !s.setup.stacked) shuffle(s, s.players[p].deck); // picked from the open deck list, then shuffle
       // Proposed 2.4 (Jacob, Nov 29 2026): flip your Chapter 1 Encounter and resolve it before you draw
       // Proposed 2.4 (from Mitch, Nov 29 2026): the room's New Encounter waits for your 1st turn, after your Draw Phase
       if (cfg.roomsBeforeDraw) { for (let p = 0; p < 2; p++) flipEncounter(s, p, { deferNew: !!cfg.roomNewAfterDraw }); s.setup.flipped = true; }
