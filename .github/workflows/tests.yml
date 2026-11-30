@@ -1,7 +1,9 @@
 name: Tests
 
 # Runs on every push and pull request: bot games (no crashes, no lost cards), the card
-# rules checks, and a check that dist/ was rebuilt from the current source.
+# rules checks, online play and the tutorial. Then it builds the single-file game (dist/)
+# and keeps it as a download on the run's page ("greed-single-file" under Artifacts).
+# dist/ is not stored in the repo any more (Nov 30 2026): it's rebuilt here every time.
 on:
   push:
   pull_request:
@@ -30,7 +32,16 @@ jobs:
         run: node tests/cards.js
       - name: Tutorial plays through
         run: node tests/tutorial.js
-      - name: dist/ matches the source
+      - name: Build the single-file game
         run: |
           python3 build.py
-          git diff --exit-code --stat -- dist/ || (echo "dist/ is out of date. Run python3 build.py and commit it." && exit 1)
+          mkdir -p upload
+          cp dist/index.html upload/greed.html
+          cp dist/greed-artifact.html upload/greed-artifact.html
+          (cd dist && zip -q ../upload/greed-itch.zip index.html)
+      - name: Keep it as a download on this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: greed-single-file
+          path: upload/
+          retention-days: 90

@@ -33,6 +33,8 @@ function checkView(engine, s, seat, tag) {
   check(!leak.length, `${tag} seat ${seat}: hidden cards in view: ${leak.slice(0, 4).join(', ')}`);
   check(v.rng === undefined && v.seed === null, `${tag} seat ${seat}: seed or dice state in view`);
   check(!v.log.some(l => /Seed \d/.test(l.text)), `${tag} seat ${seat}: seed in log`);
+  check(!v.log.some((l, i) => l.only === other && l.text !== l.pub), `${tag} seat ${seat}: the other player's private look in the log`);
+  check(v.log.length === s.log.length, `${tag} seat ${seat}: log lines dropped`);
   check(!v.players[other].deckList, `${tag} seat ${seat}: other deck list in view`);
   check(v.players.every((P, p) => P.encDeck.every(x => x === null) && P.encDeck.length === s.players[p].encDeck.length), `${tag}: Encounter deck order in view`);
   check(v.players.every((P, p) => P.deck.length === s.players[p].deck.length && P.hand.length === s.players[p].hand.length), `${tag}: pile counts differ`);
