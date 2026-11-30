@@ -117,6 +117,20 @@
       v += Math.max(0, P.loot - cfg.winLoot * 0.7) * 0.5;
       return v;
     }
+    // The same position, split into the parts a person can read (used by move hints to say why).
+    // Not used to pick moves, so the AI plays exactly as before.
+    function parts(s, p) {
+      const q = 1 - p, party = x => A.partyCreatures(s, x).filter(u => A.alive(s, u));
+      const heroesOf = x => party(x).filter(u => A.isHero(s, u)).length;
+      const room = A.aliveMonsters(s, p);
+      return {
+        win: s.winner ? (s.winner.player === p ? 1 : -1) : 0,
+        loot: s.players[p].loot, theirLoot: s.players[q].loot,
+        party: party(p).reduce((v, u) => v + creatureValue(s, u), 0), theirParty: party(q).reduce((v, u) => v + creatureValue(s, u), 0),
+        heroes: heroesOf(p), theirHeroes: heroesOf(q),
+        room: room.reduce((v, m) => v + A.health(s, m), 0), cards: s.players[p].hand.length + s.players[p].stash.length,
+      };
+    }
     function value(s, p) {
       if (s.winner) return s.winner.player === p ? 1000 - s.turn : -1000 + s.turn;
       return side(s, p) - side(s, 1 - p);
@@ -140,7 +154,19 @@
       const acts = engine.legalActions(s);
       // the order of attacks doesn't matter and the same attack shows up once per target,
       // so cap the list. The test bot's pick is always kept.
-      return acts.length > opts.maxCands ? acts.slice(0, opts.maxCands) : acts;
+      if (acts.length <= opts.maxCands) return acts;
+      if (!opts.spread) return acts.slice(0, opts.maxCands);
+      // spread: take moves of every kind in turn (plays, attacks, end turn...), so a long list of
+      // plays can't push every attack off the end. Move hints use this.
+      const groups = {};
+      acts.forEach(a => { const k = a.type + (a.mode || ''); (groups[k] = groups[k] || []).push(a); });
+      const lists = Object.values(groups), out = [];
+      for (let r = 0; out.length < opts.maxCands; r++) {
+        let any = false;
+        lists.forEach(l => { if (r < l.length && out.length < opts.maxCands) { out.push(l[r]); any = true; } });
+        if (!any) break;
+      }
+      return out;
     }
 
     const keyOf = a => JSON.stringify([a.type, a.mode || null, a.uid || null, a.target || null, a.id === undefined ? null : a.id]);
@@ -154,14 +180,15 @@
       if (opts.trust && rnd() < opts.trust) return guess;
       let cands = candidates(s);
       if (guess && !cands.some(a => keyOf(a) === keyOf(guess))) cands = cands.concat([guess]);
-      const totals = cands.map(() => 0), counts = cands.map(() => 0);
+      const totals = cands.map(() => 0), counts = cands.map(() => 0), sums = cands.map(() => null);
       const t0 = Date.now();
       for (let k = 0; k < opts.samples; k++) {
         const base = determinize(s, me);
         cands.forEach((a, i) => {
-          let v;
-          try { v = value(rollout(engine.apply(base, a), me), me); } catch (e) { return; }
+          let v, end;
+          try { end = rollout(engine.apply(base, a), me); v = value(end, me); } catch (e) { return; }
           totals[i] += v; counts[i]++;
+          if (opts.explain) { const pt = parts(end, me); sums[i] = sums[i] || {}; Object.keys(pt).forEach(k => { sums[i][k] = (sums[i][k] || 0) + pt[k]; }); }
         });
         if (opts.timeMs && Date.now() - t0 > opts.timeMs && k >= 1) break;
       }
@@ -172,7 +199,8 @@
         const v = totals[i] / counts[i] + (guess && keyOf(a) === keyOf(guess) ? 0.3 : 0);
         if (v > bv) { bv = v; best = a; }
       });
-      const ranked = cands.map((a, i) => ({ a, v: counts[i] ? totals[i] / counts[i] : -Infinity })).sort((x, y) => y.v - x.v);
+      const avg = i => { if (!sums[i] || !counts[i]) return null; const o = {}; Object.keys(sums[i]).forEach(k => { o[k] = sums[i][k] / counts[i]; }); return o; };
+      const ranked = cands.map((a, i) => ({ a, v: counts[i] ? totals[i] / counts[i] : -Infinity, parts: avg(i) })).sort((x, y) => y.v - x.v);
       bot.last = { ms: Date.now() - t0, cands: cands.length, value: bv, ranked, guess };
       return best;
     };

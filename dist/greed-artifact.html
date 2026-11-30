@@ -330,7 +330,7 @@ button.pile:hover { border-color: var(--line); color: var(--ink); }
 .hand-label { position: absolute; left: 14px; bottom: calc(var(--h-h) * var(--show) + 2px); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); z-index: 1; pointer-events: none; }
 
 /* ---------- center bar (phase + main buttons) ---------- */
-.midbar { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin: 2px 0; border-radius: 12px; min-height: 52px;
+.midbar { flex: none; position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin: 2px 0; border-radius: 12px; min-height: 52px;
   background: linear-gradient(90deg, transparent, rgba(0,0,0,.35) 12%, rgba(0,0,0,.35) 88%, transparent); border-block: 1px solid var(--line-soft); }
 .midbar.alarm { border-color: rgba(224,103,92,.55); background: linear-gradient(90deg, transparent, rgba(77,21,21,.55) 12%, rgba(77,21,21,.55) 88%, transparent); }
 .phases { display: flex; align-items: center; gap: 3px; flex: none; }
@@ -354,6 +354,31 @@ button.pile:hover { border-color: var(--line); color: var(--ink); }
   .mid-msg { order: 3; flex-basis: 100%; font-size: 12.5px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .mid-acts { margin-left: auto; } .mid-acts .btn { min-height: 38px; padding: 6px 11px; font-size: 14px; }
 }
+
+/* ---------- the race to the win (every game) ---------- */
+.race { order: 5; flex-basis: 100%; display: flex; align-items: center; gap: 10px; padding: 3px 4px 1px; margin: 0; background: none; border: 0;
+  border-top: 1px solid var(--line-soft); color: var(--ink-dim); font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
+.race:hover .rc-q, .race:focus-visible .rc-q { border-color: var(--gold); color: var(--gold-hi); }
+.race .rc-l { flex: none; display: flex; align-items: center; gap: 4px; font-family: var(--f-title); font-size: 12px; letter-spacing: .04em; color: var(--gold); white-space: nowrap; }
+.race .rc-l b { color: var(--gold-hi); }
+.race .ic { width: 15px; height: 15px; fill: var(--gold); }
+.race .lane { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.race .ln-name { flex: 0 1 auto; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race .ln-bar { flex: 1 1 40px; height: 7px; border-radius: 4px; background: rgba(0,0,0,.45); box-shadow: inset 0 0 0 1px var(--line-soft); overflow: hidden; }
+.race .ln-bar i { display: block; height: 100%; border-radius: 4px; transition: width .5s ease-out; }
+.race .me .ln-bar i { background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
+.race .them .ln-bar i { background: linear-gradient(90deg, var(--blood-lo), var(--blood-hi)); }
+.race .lane b { flex: none; min-width: 1.6em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.race .me b { color: var(--gold-hi); }
+.race .rc-q { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+@media (max-width: 700px) { .race { gap: 7px; font-size: 12px; } .race .rc-l > span { display: none; } .race .ln-name { max-width: 5.5em; } }
+@media (prefers-reduced-motion: reduce) { .race .ln-bar i { transition: none; } }
+.goal-box { align-items: stretch; gap: 6px; text-align: left; max-width: min(92vw, 520px); max-height: 86vh; overflow-y: auto; }
+.goal-box h2, .goal-box h3 { text-align: center; } .goal-box p, .goal-box ul, .goal-box li { text-align: left; }
+.goal-box h3 { margin: 10px 0 2px; font-family: var(--f-title); font-size: 15px; color: var(--gold-hi); }
+.goal-box ul { margin: 0; padding-left: 18px; } .goal-box li { margin: 3px 0; font-size: 14px; line-height: 1.35; }
+.goal-box li b, .goal-lead b { color: var(--gold-hi); }
+.goal-lead { font-size: 15px; }
 
 /* ---------- tray: what the selected card can do, prompts, hints ---------- */
 .tray { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px max(12px, 1.2vw); min-height: 52px; border-top: 1px solid var(--line-soft);
@@ -734,6 +759,22 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tut-scrim, .picker ~ .scrim { z-index: 90; }
 .table.tut .tray.idle { display: none; } /* the coach says what to do */
 .coach-box { text-align: left; }
+.coach .co-race { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; color: var(--ink-dim); white-space: nowrap; }
+.coach .co-race b { color: var(--gold-hi); } .coach .co-race small { color: var(--ink-faint); font-size: 11px; }
+.coach .co-race .ic { width: 14px; height: 14px; fill: var(--gold); }
+.coach .co-tip { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--line); color: var(--ink-dim); font-size: 13px; }
+.coach .co-tip b { color: var(--gold); font-weight: 700; }
+.coach .co-list { margin: 6px 0 0; padding-left: 18px; } .coach .co-list li { margin: 2px 0; }
+.coach .co-list li b { color: var(--gold-hi); }
+.coach .co-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.coach .co-pick { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 7px 10px; border-radius: 10px; cursor: pointer; font: inherit; color: var(--ink);
+  border: 1px solid var(--gold); background: linear-gradient(rgba(61,45,20,.9), rgba(35,27,20,.95)); }
+.coach .co-pick:hover, .coach .co-pick:focus-visible { border-color: var(--gold-hi); box-shadow: 0 0 0 2px rgba(241,210,138,.25); }
+.coach .co-pick b { font-family: var(--f-title); font-size: 14px; color: var(--gold-hi); line-height: 1.2; }
+.coach .co-pick small { font-size: 12.5px; color: var(--ink-dim); line-height: 1.3; }
+.coach.choosing { border-color: var(--gold-hi); }
+.coach.choosing .co-title::before { content: "⚖ "; color: var(--gold-hi); }
+@media (max-width: 700px) { .coach .co-tip { font-size: 12.5px; } .coach .co-pick { padding: 6px 8px; } .coach .co-pick small { font-size: 12px; } }
 
 </style>
 <script type="text/csv" id="csv-cards">
@@ -3287,6 +3328,20 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       v += Math.max(0, P.loot - cfg.winLoot * 0.7) * 0.5;
       return v;
     }
+    // The same position, split into the parts a person can read (used by move hints to say why).
+    // Not used to pick moves, so the AI plays exactly as before.
+    function parts(s, p) {
+      const q = 1 - p, party = x => A.partyCreatures(s, x).filter(u => A.alive(s, u));
+      const heroesOf = x => party(x).filter(u => A.isHero(s, u)).length;
+      const room = A.aliveMonsters(s, p);
+      return {
+        win: s.winner ? (s.winner.player === p ? 1 : -1) : 0,
+        loot: s.players[p].loot, theirLoot: s.players[q].loot,
+        party: party(p).reduce((v, u) => v + creatureValue(s, u), 0), theirParty: party(q).reduce((v, u) => v + creatureValue(s, u), 0),
+        heroes: heroesOf(p), theirHeroes: heroesOf(q),
+        room: room.reduce((v, m) => v + A.health(s, m), 0), cards: s.players[p].hand.length + s.players[p].stash.length,
+      };
+    }
     function value(s, p) {
       if (s.winner) return s.winner.player === p ? 1000 - s.turn : -1000 + s.turn;
       return side(s, p) - side(s, 1 - p);
@@ -3310,7 +3365,19 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       const acts = engine.legalActions(s);
       // the order of attacks doesn't matter and the same attack shows up once per target,
       // so cap the list. The test bot's pick is always kept.
-      return acts.length > opts.maxCands ? acts.slice(0, opts.maxCands) : acts;
+      if (acts.length <= opts.maxCands) return acts;
+      if (!opts.spread) return acts.slice(0, opts.maxCands);
+      // spread: take moves of every kind in turn (plays, attacks, end turn...), so a long list of
+      // plays can't push every attack off the end. Move hints use this.
+      const groups = {};
+      acts.forEach(a => { const k = a.type + (a.mode || ''); (groups[k] = groups[k] || []).push(a); });
+      const lists = Object.values(groups), out = [];
+      for (let r = 0; out.length < opts.maxCands; r++) {
+        let any = false;
+        lists.forEach(l => { if (r < l.length && out.length < opts.maxCands) { out.push(l[r]); any = true; } });
+        if (!any) break;
+      }
+      return out;
     }
 
     const keyOf = a => JSON.stringify([a.type, a.mode || null, a.uid || null, a.target || null, a.id === undefined ? null : a.id]);
@@ -3324,14 +3391,15 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       if (opts.trust && rnd() < opts.trust) return guess;
       let cands = candidates(s);
       if (guess && !cands.some(a => keyOf(a) === keyOf(guess))) cands = cands.concat([guess]);
-      const totals = cands.map(() => 0), counts = cands.map(() => 0);
+      const totals = cands.map(() => 0), counts = cands.map(() => 0), sums = cands.map(() => null);
       const t0 = Date.now();
       for (let k = 0; k < opts.samples; k++) {
         const base = determinize(s, me);
         cands.forEach((a, i) => {
-          let v;
-          try { v = value(rollout(engine.apply(base, a), me), me); } catch (e) { return; }
+          let v, end;
+          try { end = rollout(engine.apply(base, a), me); v = value(end, me); } catch (e) { return; }
           totals[i] += v; counts[i]++;
+          if (opts.explain) { const pt = parts(end, me); sums[i] = sums[i] || {}; Object.keys(pt).forEach(k => { sums[i][k] = (sums[i][k] || 0) + pt[k]; }); }
         });
         if (opts.timeMs && Date.now() - t0 > opts.timeMs && k >= 1) break;
       }
@@ -3342,7 +3410,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         const v = totals[i] / counts[i] + (guess && keyOf(a) === keyOf(guess) ? 0.3 : 0);
         if (v > bv) { bv = v; best = a; }
       });
-      const ranked = cands.map((a, i) => ({ a, v: counts[i] ? totals[i] / counts[i] : -Infinity })).sort((x, y) => y.v - x.v);
+      const avg = i => { if (!sums[i] || !counts[i]) return null; const o = {}; Object.keys(sums[i]).forEach(k => { o[k] = sums[i][k] / counts[i]; }); return o; };
+      const ranked = cands.map((a, i) => ({ a, v: counts[i] ? totals[i] / counts[i] : -Infinity, parts: avg(i) })).sort((x, y) => y.v - x.v);
       bot.last = { ms: Date.now() - t0, cands: cands.length, value: bv, ranked, guess };
       return best;
     };
@@ -3376,8 +3445,10 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
   const keyOf = a => JSON.stringify([a.type, a.mode || null, a.uid || null, a.target || null, a.id === undefined ? null : a.id]);
   G.moveKey = keyOf;
 
-  // Returns { action, index, margin, alts } or null when there is nothing worth hinting.
+  // Returns { action, index, margin, alts, why } or null when there is nothing worth hinting.
   // margin = how much better (in loot) the hint scored than the next best move.
+  // why = one plain sentence: what the hinted move does better than the next best one by the
+  // start of your next turn (loot, their loot, Heroes, room), from the same look-ahead.
   G.makeHinter = function (engine, opts) {
     opts = Object.assign({ samples: 4, maxCands: 40, timeMs: 400 }, opts || {});
     return function hint(s) {
@@ -3386,17 +3457,77 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       if (acts.length < 2) return null;
       // same state, same hint: seed the guesses from the state itself
       const seed = ((s.rng >>> 0) ^ Math.imul(s.turn + 1, 0x9e3779b1) ^ (s.log ? s.log.length : 0)) >>> 0;
-      const look = G.makeLookahead(engine, { samples: opts.samples, maxCands: opts.maxCands, seed, timeMs: opts.timeMs });
+      const look = G.makeLookahead(engine, { samples: opts.samples, maxCands: opts.maxCands, seed, timeMs: opts.timeMs, spread: true, explain: true });
       const best = look(s);
       if (!best) return null;
       const index = acts.findIndex(a => keyOf(a) === keyOf(best));
       if (index < 0) return null;
       const r = (look.last && look.last.ranked) || [];
       const mine = r.find(x => keyOf(x.a) === keyOf(best));
-      const next = r.filter(x => keyOf(x.a) !== keyOf(best) && isFinite(x.v))[0];
+      const said = x => moveText(engine, s, x.a);
+      // the runner-up: the best other move that reads differently (two copies of the same attack aren't a choice)
+      const next = r.filter(x => keyOf(x.a) !== keyOf(best) && isFinite(x.v) && said(x) !== said(mine || { a: best }))[0];
       const margin = mine && next && isFinite(mine.v) ? mine.v - next.v : null;
-      return { action: acts[index], index, margin, alts: r.length, ms: look.last ? look.last.ms : 0 };
+      const me = engine.actor(s);
+      const why = mine && next ? G.hintWhy(mine.parts, next.parts, said(next), s.players[1 - me].name, G.hintPlain(engine, s, best)) : '';
+      return { action: acts[index], index, margin, alts: r.length, ms: look.last ? look.last.ms : 0, why, vs: next ? said(next) : '' };
     };
+  };
+  function moveText(engine, s, a) {
+    const who = a.source && s.objs[a.source] ? engine.nameOf(s, a.source) + ': ' : '';
+    return who + (a.label || a.type);
+  }
+  G.hintMoveText = moveText;
+
+  // Plain words for "why this move": compares the average end of the look-ahead (start of your
+  // next turn) after the hinted move (b) and after the runner-up (n). Parts come from src/ai.js.
+  // What a kind of move is for, in a few words: said when the look-ahead finds it only a little better.
+  G.hintPlain = function (engine, s, a) {
+    const c = engine.cfg, t = a.target && a.target !== 'stash' ? s.objs[a.target] : null;
+    switch (a.type) {
+      case 'attack':
+        if (a.target === 'stash') return `their Stash is open (no Heroes left), and each hit costs them ${c.stashHitLoss} loot`;
+        if (t && t.kind === 'monster') return t.owner === s.active ? 'monsters in your room pay their Reward when they die, and a cleared room stops hurting you'
+          : 'their monster pays you its Reward if it dies, but their room hits you in your End Phase';
+        return engine.api.isHero(s, a.target) ? `hurting their Heroes sets up kills: +${c.heroKillGain} for you, -${c.heroDeathLoss} for them` : 'it thins out their attackers';
+      case 'counter': return 'hitting back sets up a kill and makes attacking you cost them';
+      case 'spring': return 'the Trap stops damage before it lands';
+      case 'doneReacting': return 'saving your loot is worth more than any Reaction here';
+      case 'draw': return a.mode === 'stash' ? 'a stashed card stays face up, ready for later' : a.mode === 'exhaust' ? 'it turns a card you won\'t use into loot' : 'every card in your hand is worth keeping';
+      case 'dungeon': return a.mode === 'stay' ? 'your Heroes can earn this room\'s Rewards' : 'this room costs more than it pays';
+      case 'play': case 'stashPlay': {
+        const d = engine.def(s, a.uid) || {};
+        if (d.type === 'Hero') return 'another Hero is another attack every turn';
+        if (d.type === 'Companion') return 'a Companion adds an attacker for its cost';
+        if (d.isGear) return 'Gear makes a Hero hit harder or last longer for the rest of the game';
+        return 'its effect is worth its cost right now';
+      }
+      case 'endTurn': case 'doneAttacking': return 'no attack left is worth what it risks';
+      case 'choose': return '';
+      default: return '';
+    }
+  };
+
+  G.hintWhy = function (b, n, vsText, them, plain) {
+    if (!b || !n) return '';
+    const d = k => (b[k] || 0) - (n[k] || 0);
+    const num = x => { const v = Math.round(Math.abs(x)); return v < 1 ? 1 : v; };
+    const good = [];
+    if (b.win > 0.5 && d('win') > 0.3) good.push([100, 'you win the game']);
+    else if (n.win < -0.3 && d('win') > 0.3) good.push([90, 'you are less likely to lose']);
+    if (d('loot') >= 0.75) good.push([d('loot'), `you have about ${num(d('loot'))} more loot`]);
+    if (-d('theirLoot') >= 0.75) good.push([-d('theirLoot'), `${them} has about ${num(d('theirLoot'))} less`]);
+    if (d('heroes') >= 0.3) good.push([2 + d('heroes'), 'more of your Heroes are still alive']);
+    if (-d('theirHeroes') >= 0.3) good.push([2 - d('theirHeroes'), `${them} has fewer Heroes`]);
+    if (d('party') >= 1.5) good.push([d('party') / 2, 'your party is stronger']);
+    if (-d('theirParty') >= 1.5) good.push([-d('theirParty') / 2, `${them}'s party is weaker`]);
+    if (-d('room') >= 2) good.push([-d('room') / 4, 'your room is closer to cleared']);
+    if (d('cards') >= 0.75) good.push([d('cards') / 2, 'you keep more cards to use']);
+    good.sort((x, y) => y[0] - x[0]);
+    const top = good.slice(0, 2).map(x => x[1]);
+    if (!top.length) return plain ? `Why: ${plain}. A close call with ${vsText}.` : `Why: a close call with ${vsText}; this scores a little better over the next round.`;
+    const cost = d('loot') <= -0.75 && !good.some(x => /more loot/.test(x[1])) ? `you have about ${num(d('loot'))} less loot, but ` : '';
+    return `Why: compared with ${vsText}, by your next turn ${cost}${top.join(' and ')}.`;
   };
 })(globalThis.Greed = globalThis.Greed || {});
 
@@ -3491,42 +3622,78 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
 
   // ---------- the lesson ----------
   // kind 'info': read, then Next. kind 'do': only the matching move is allowed; the step is done
-  // when it's made. kind 'ui': a screen button (the room reveal). `when` says when the step shows
-  // (default: it's your move). `point` is a CSS selector to spotlight. Text is short for phones.
+  // when it's made. kind 'choice': two options, each a real move (or `skip`: carry on without one);
+  // the lesson goes on either way and later text follows what you picked. kind 'ui': a screen
+  // button (the room reveal). `when` says when the step shows (default: it's your move). `skip`
+  // drops a step that doesn't fit the path you took. `point` is a CSS selector to spotlight.
+  // `tip` is the strategy line (why it matters for the race to 75). Text is short for phones.
   const youAct = (e, s) => e.actor(s) === 0 && !s.winner;
+  const unit = (s, p, id) => s.players[p].party.find(u => s.objs[u] && s.objs[u].id === id);
+  const atk = (e, s, id) => { const u = unit(s, 0, id) || unit(s, 1, id); return u ? e.stats(s, u).attack : 0; };
+  const hp = (e, s, id) => { const u = unit(s, 0, id) || unit(s, 1, id); return u ? e.health(s, u) : 0; };
+  const inZone = (s, p, z, id) => s.players[p][z].some(u => s.objs[u] && s.objs[u].id === id);
+  // what you picked, read back from the game itself (so a reload or Resume needs no extra save)
+  const P = T.picked = {
+    exhausted: s => inZone(s, 0, 'exhausted', 'battle-axe'),
+    helmet: s => { const b = unit(s, 0, 'bonnie-big-back'); return !!b && (s.objs[b].gear || []).some(g => s.objs[g] && s.objs[g].id === 'helmet'); },
+    hunted: s => (s.attacks || []).some(a => a.target && s.objs[a.target] && s.objs[a.target].id === 'gutsmack') || inZone(s, 1, 'exhausted', 'gutsmack'),
+  };
+  const loot = (s, p) => s.players[p].loot;
   T.steps = [
     { id: 'welcome', kind: 'info', modal: true, title: 'Welcome to Greed',
-      text: 'You and the AI each crawl your own dungeon. Kill monsters and enemy Heroes for loot. End your turn with 75 loot to win. You start with 20.' },
+      text: (e, s) => `Greed is a race for loot. You and the AI both start with ${e.cfg.startingLoot}. The first player to end their own turn with ${e.cfg.winLoot} loot wins.`,
+      list: (e, s) => [
+        `Earn loot: kill monsters in your room for their Rewards, kill enemy Heroes (+${e.cfg.heroKillGain} for you, -${e.cfg.heroDeathLoss} for them), and get +1 every Start Phase.`,
+        'Spend loot: cards, Counterattacks and Traps cost loot. Spend it when it earns more back.',
+        'Lose: start your turn with 0 loot and you lose.'] },
     { id: 'pick', kind: 'do', move: { type: 'choose', id: 'bonnie-big-back' }, title: 'Pick a starting Hero',
-      text: 'Every game starts with 1 Hero from your deck in your Party Zone. Take Bonnie Big Back: 5 Attack, 3 Armor, 10 Health.' },
+      text: 'Every game starts with 1 Hero from your deck in your Party Zone. Take Bonnie Big Back: 5 Attack, 3 Armor, 10 Health.',
+      tip: 'Heroes earn your loot: they kill monsters and enemy Heroes. More Heroes in play means more attacks every turn.' },
     { id: 'reveal', kind: 'ui', ui: 'revealdone', title: 'Your first room',
-      text: 'Each player has their own Encounter deck. The top card is your room, full of monsters. Lightfist Inn\'s New Encounter (stash the Items from your top 3) waits for your first turn, after you draw.' },
+      text: 'Each player has their own Encounter deck. The top card is your room, full of monsters. Lightfist Inn\'s New Encounter (stash the Items from your top 3) waits for your first turn, after you draw.',
+      tip: 'Your room is your loot farm: each monster pays its Reward when it dies.' },
     { id: 'mull', kind: 'do', move: { type: 'choose', id: 'keep' }, title: 'Your opening hand',
-      text: 'You draw 7. A hand with no Hero must mulligan, and the AI draws 1 extra card for each one. Yours has Rix the Ready, so keep it.' },
+      text: 'You draw 7. A hand with no Hero must mulligan, and the AI draws 1 extra card for each one. Yours has Rix the Ready, so keep it.',
+      tip: 'A Hero in hand matters: only creatures in play can earn loot.' },
     { id: 'table', kind: 'info', point: '.half.top', title: 'The AI went first',
-      text: 'The AI is on top, you are at the bottom. It played a second Hero, Beastman. Its monster was still alive, so the End Phase hit Gutsmack for 3.' },
+      text: 'The AI is on top, you are at the bottom. It played a second Hero, Beastman. Its monster was still alive, so the End Phase hit Gutsmack for 3.',
+      tip: 'Monsters you leave alive hurt your Heroes every End Phase. Clearing your room protects them and pays Rewards.' },
+    { id: 'goal', kind: 'info', point: '.race', title: 'The race to 75',
+      text: (e, s) => `This bar is the race: you have ${loot(s, 0)}, the AI has ${loot(s, 1)}. Every Reward, Hero kill and card you buy moves it. Tap it any time to see how to win.` },
     { id: 'phases', kind: 'info', point: '.phases', title: 'Turn phases',
       text: 'Each turn runs Start, Draw, Dungeon Update, Pre-Combat, Combat, Reaction, End. Your Start Phase gave you 1 loot and refreshed your Armor (Armor Up).' },
-    { id: 'stash', kind: 'do', move: { type: 'draw', mode: 'stash', uid: 'battle-axe' }, title: 'Draw Phase',
-      text: 'Before you draw, you may Stash a card or Exhaust it for half its cost in loot. Tap Battle Axe, then Stash, then draw.' },
+    { id: 'stash', kind: 'choice', title: 'Draw Phase: card or loot?',
+      text: 'Before you draw, you may Stash a card from your hand (it waits face up to play later) or Exhaust it for half its cost in loot. Battle Axe: keep it, or cash it in?',
+      options: [
+        { label: 'Stash Battle Axe', note: 'Keep it for later. Bonnie gets +1 Attack (her Passive).', move: { type: 'draw', mode: 'stash', uid: 'battle-axe' } },
+        { label: 'Exhaust it for 1 loot', note: '+1 loot now. The card is gone for good.', move: { type: 'draw', mode: 'exhaust', uid: 'battle-axe' } }],
+      tip: 'Early on, cards that grow your party earn back more than they cost. Late in the race, cash in cards you won\'t use.' },
     { id: 'stash2', kind: 'info', point: '[data-plate="0"] [data-zone="stash"]', title: 'The Stash',
-      text: 'Stashed cards wait face up, out of play. Then Lightfist Inn looked at your top 3 and stashed One-Handed Sword. Stashing on your turn gave Bonnie +1 Attack each time (her Passive).' },
+      text: (e, s) => P.exhausted(s)
+        ? `Battle Axe is gone and you have ${loot(s, 0)} loot. Then Lightfist Inn looked at your top 3 and stashed One-Handed Sword. That gave Bonnie +1 Attack (her Passive): ${atk(e, s, 'bonnie-big-back')} now. Stashing the Axe would have made it ${atk(e, s, 'bonnie-big-back') + 1}.`
+        : `Battle Axe waits face up in your Stash. Then Lightfist Inn looked at your top 3 and stashed One-Handed Sword too. Each card stashed on your turn gave Bonnie +1 Attack (her Passive): ${atk(e, s, 'bonnie-big-back')} now.` },
     { id: 'stay', kind: 'do', move: { type: 'dungeon', mode: 'stay' }, title: 'Dungeon Update',
-      text: 'Your Mattress Goblin (5 Health, Reward 2 loot) is still alive. Stay and fight. Fleeing flips your next Encounter but costs 3 loot and pays no Rewards.' },
+      text: 'Your Mattress Goblin (5 Health, Reward 2 loot) is still alive. Stay and fight. Fleeing flips your next Encounter but costs 3 loot and pays no Rewards.',
+      tip: 'Stay when your Heroes can kill what is there: Rewards are free loot. Flee only when a room would cost you more than it pays.' },
     { id: 'hero', kind: 'do', move: { type: 'play', uid: 'rix-the-ready' }, title: 'Pre-Combat: play cards',
-      text: 'You may play 1 card of each type per turn, up to 4 Heroes. Heroes are free and draw you a card. Tap Rix the Ready, then Play Hero.' },
+      text: 'You may play 1 card of each type per turn, up to 4 Heroes. Heroes are free and draw you a card. Tap Rix the Ready, then Play Hero.',
+      tip: 'Get Heroes out early: each one is another attack every turn, and costs no loot.' },
     { id: 'onplay', kind: 'do', move: { type: 'choose', id: 'one-handed-sword' }, title: 'On Play',
       text: 'Rix\'s On Play: Equip (2), so a Gear from your Stash costs 2 less. One-Handed Sword costs 3, so you pay 1 loot for +2 Attack.' },
     { id: 'trap', kind: 'do', move: { type: 'play', uid: 'rusty-bear-trap' }, title: 'Set a Trap',
-      text: 'Traps go face down for free, 1 per turn. You pay the cost when you spring one in the AI\'s Reaction Phase. Tap Rusty Bear Trap and set it.' },
+      text: 'Traps go face down for free, 1 per turn. You pay the cost when you spring one in the AI\'s Reaction Phase. Tap Rusty Bear Trap and set it.',
+      tip: 'The AI can\'t see a face-down Trap. Spring it only when it saves you more loot than it costs.' },
     { id: 'attack', kind: 'do', move: { type: 'attack', uid: 'bonnie-big-back', target: 'Mattress Goblin' }, title: 'Attack',
-      text: 'Each creature has 1 Main Action per turn, like a Melee attack for its Attack. Tap Bonnie, then the red-ringed Mattress Goblin. Rix just came in, so he waits a turn.' },
+      text: 'Each creature has 1 Main Action per turn, like a Melee attack for its Attack. Tap Bonnie, then the red-ringed Mattress Goblin. Rix just came in, so he waits a turn.',
+      tip: 'Mattress Goblin\'s Reward (2 loot) pays in your End Phase, and an empty room deals no End Phase damage.' },
     { id: 'done1', kind: 'do', move: { type: 'doneAttacking' }, point: '.mid-pv', title: 'Combat',
       text: 'Damage doesn\'t land yet: the AI gets a Reaction Phase first. The skull line shows what the End Phase will do. Tap Done attacking.' },
     { id: 'attacked', kind: 'info', when: (e, s) => youAct(e, s) && s.phase === 'reaction', title: 'You\'re under attack',
-      text: 'Gutsmack attacks Bonnie and Beastman attacks Rix. In your Reaction Phase you answer first. Then all the damage lands at once.' },
+      text: 'Gutsmack attacks Bonnie and Beastman attacks Rix. In your Reaction Phase you answer first. Then all the damage lands at once.',
+      tip: 'The AI is hunting your Heroes: each kill is +2 loot for it and -2 for you.' },
     { id: 'counter', kind: 'do', move: { type: 'counter', uid: 'bonnie-big-back', target: 'gutsmack' }, title: 'Counterattack',
-      text: 'Each Hero can Counterattack once: pay 2 loot to hit an attacker back for its Attack. Tap Bonnie, then Gutsmack.' },
+      text: 'Each Hero can Counterattack once: pay 2 loot to hit an attacker back for its Attack. Tap Bonnie, then Gutsmack.',
+      tip: (e, s) => `2 loot is worth it when it sets up a kill. Bonnie hits for ${atk(e, s, 'bonnie-big-back')}, enough to break all 5 of Gutsmack's Armor.` },
     { id: 'spring', kind: 'do', move: { type: 'spring', uid: 'rusty-bear-trap' }, point: '[data-plate="0"] .traps', title: 'Spring your Trap',
       text: 'Tap your face-down Trap by your loot and spring it for 3 loot.' },
     { id: 'springt', kind: 'do', move: { type: 'choose', id: 'gutsmack' }, title: 'Rusty Bear Trap',
@@ -3534,46 +3701,92 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     { id: 'done2', kind: 'do', move: { type: 'doneReacting' }, title: 'Damage lands',
       text: 'Tap Done reacting and watch the Armor badges.' },
     { id: 'armor', kind: 'info', point: '.half.top .unit', title: 'Armor',
-      text: 'Damage hits Armor first, then Health. Bonnie\'s 3 Armor took Gutsmack\'s whole hit, and yours came back at your Start Phase. Gutsmack\'s Armor stays broken until the AI\'s turn: 2 Health, no Armor.' },
+      text: (e, s) => `Damage hits Armor first, then Health. Bonnie's 3 Armor took Gutsmack's whole hit, and yours came back at your Start Phase. Gutsmack's Armor stays broken until the AI's turn: ${hp(e, s, 'gutsmack')} Health, no Armor.`,
+      tip: 'Armor soaks combat hits and comes back every Start Phase. Encounter damage skips it.' },
     { id: 'draw', kind: 'do', move: { type: 'draw', mode: 'none' }, title: 'Draw',
       text: 'This time, just draw.' },
     { id: 'room', kind: 'do', move: { type: 'choose', id: 'rix-the-ready' }, title: 'A new room',
       text: 'Your room was cleared, so Dungeon Update flipped your next Encounter. Its New Encounter effect Slows a Hero this turn (no Quick Actions). Pick Rix.' },
-    { id: 'cost', kind: 'do', move: { type: 'play', uid: 'helmet', target: 'bonnie-big-back' }, title: 'Card costs',
-      text: 'The gold number on a card is its cost in loot. In this build every non-Hero card costs 1 more (a proposed rule). Equip Helmet to Bonnie for 2 loot: +1 Armor.' },
-    { id: 'kill', kind: 'do', move: { type: 'attack', uid: 'bonnie-big-back', target: 'gutsmack' }, title: 'Hit their Hero',
-      text: 'Killing an enemy Hero gains you 2 loot and costs its owner 2. Bonnie attacks Gutsmack.' },
-    { id: 'goblin', kind: 'do', move: { type: 'attack', uid: 'rix-the-ready', target: 'Goblin 1' }, title: 'Fight for Rewards',
-      text: 'Rix attacks a Goblin (3 Health, Reward 1 loot). Rewards pay out in the End Phase.' },
+    { id: 'cost', kind: 'choice', title: 'Spend or save?',
+      text: (e, s) => `A card's gold number is its cost in loot (+1 in this build, a test rule). Helmet gives Bonnie +1 Armor for 2 loot. You have ${loot(s, 0)}, and every loot you spend must be earned again on the way to ${e.cfg.winLoot}.`,
+      options: [
+        { label: 'Equip Helmet (2 loot)', note: 'Bonnie\'s Armor goes from 3 to 4: 1 less damage from every combat turn.', move: { type: 'play', uid: 'helmet', target: 'bonnie-big-back' } },
+        { label: 'Save the loot', note: 'Keep 2 loot toward the win. Bonnie stays at 3 Armor.', skip: true }],
+      tip: 'Spend when it pays back: Armor that keeps a Hero alive saves the 2 loot a Hero death costs.' },
+    { id: 'kill', kind: 'choice', title: 'Attack: hunt or farm?',
+      text: (e, s) => `Bonnie and Rix hit for 5 each. Hunt: Bonnie kills Gutsmack (${hp(e, s, 'gutsmack')} Health, no Armor) and Rix kills a Goblin. Farm: both hit the Orc Brute (10 Health, Reward 4) and kill it.`,
+      options: [
+        { label: 'Hunt: kill Gutsmack', note: 'You +3, the AI -2, and one less Hero attacks you. The Orc Brute lives and hits each of your creatures for 2.', move: { type: 'attack', uid: 'bonnie-big-back', target: 'gutsmack' } },
+        { label: 'Farm: kill the Orc Brute', note: 'You +4 and the room only hits for 1. Gutsmack lives and gets its Armor back.', move: { type: 'attack', uid: 'bonnie-big-back', target: 'Orc Brute' } }],
+      tip: 'A Hero kill moves the race twice: you gain and they lose. Rewards only move your side, but monsters can\'t hit back.' },
+    { id: 'goblin', kind: 'do', title: 'Rix attacks',
+      move: s => P.hunted(s) ? { type: 'attack', uid: 'rix-the-ready', target: 'Goblin 1' } : { type: 'attack', uid: 'rix-the-ready', target: 'Orc Brute' },
+      text: (e, s) => P.hunted(s)
+        ? 'Rix attacks Goblin 1 (3 Health, Reward 1 loot). Rewards pay out in the End Phase.'
+        : 'Rix adds his 5 to Bonnie\'s 5: exactly the Orc Brute\'s 10 Health. Rewards pay out in the End Phase.' },
     { id: 'done3', kind: 'do', move: { type: 'doneAttacking' }, point: '.mid-pv', title: 'End Phase',
-      text: 'Monsters left alive hit you in the End Phase, and Encounter damage skips Armor. The skull line shows the Orc Brute\'s hit. Tap Done attacking.' },
-    { id: 'win', kind: 'info', when: (e, s) => s.turn >= 5 || !!s.winner, point: '[data-plate="0"] .purse', title: 'How to win',
-      text: (e, s) => `End your turn with ${e.cfg.winLoot} loot to win. Start your turn with 0 loot and you lose. You have ${s.players[0].loot} now. Loot comes from Rewards, Hero kills and your Start Phase. You spend it on cards, Counterattacks and Traps.` },
+      text: (e, s) => `Monsters left alive hit you in the End Phase, and Encounter damage skips Armor. ${P.hunted(s) ? 'The Orc Brute is alive, so each of your creatures takes 2.' : 'The Orc Brute will be dead, so each of your creatures takes only 1.'} Tap Done attacking.` },
+    { id: 'result', kind: 'info', when: (e, s) => s.turn >= 5 || !!s.winner, point: '.race', title: 'What your choices did',
+      text: (e, s) => P.hunted(s)
+        ? `Gutsmack died: you +2, the AI -2, and it can't attack you again. Goblin 1 paid 1. The Orc Brute lived and hit each Hero for 2. Farming would have paid 4 but left Gutsmack alive.`
+        : `The Orc Brute paid 4 and the room only hit for 1. Gutsmack lived: the AI kept its 2 loot and gets its Armor back. Hunting would have been +3 for you and -2 for the AI.`,
+      list: (e, s) => [
+        P.exhausted(s) ? 'Draw Phase: you cashed in Battle Axe for 1 loot.' : 'Draw Phase: you kept Battle Axe. It waits in your Stash to equip later.',
+        P.helmet(s) ? 'Helmet: you spent 2 loot. Bonnie has 4 Armor when the AI attacks.' : 'Helmet: you saved 2 loot. Bonnie has 3 Armor when the AI attacks.',
+        `The race: you ${loot(s, 0)}, the AI ${loot(s, 1)}.`] },
+    { id: 'win', kind: 'info', when: (e, s) => s.turn >= 5 || !!s.winner, point: '.race', title: 'How to win',
+      text: (e, s) => `End your turn with ${e.cfg.winLoot} loot to win: you need ${Math.max(0, e.cfg.winLoot - loot(s, 0))} more. Tougher rooms pay bigger Rewards, and every Hero kill is a 4-loot swing. Keep some loot back: start a turn with 0 and you lose.` },
     { id: 'end', kind: 'end', when: (e, s) => s.turn >= 5 || !!s.winner, title: 'You know the basics',
-      text: 'Finish this game against the AI, or head back to the menu. Hold or hover any card to read it, and Hints star a good move.' },
+      text: 'Finish this game against the AI, or head back to the menu. Hold or hover any card to read it. Hints star a good move and say why.' },
   ];
   T.count = T.steps.length;
+  T.index = id => T.steps.findIndex(st => st.id === id);
 
+  const moveOf = (m, s) => typeof m === 'function' ? m(s) : m;
+  // the moves a step allows
+  T.moves = function (step, s) {
+    if (!step) return [];
+    if (step.kind === 'do') return [moveOf(step.move, s)];
+    if (step.kind === 'choice') return step.options.filter(o => o.move).map(o => moveOf(o.move, s));
+    return [];
+  };
   // Is this step on screen now?
   T.showing = function (step, e, s) {
     if (!step) return false;
     if (step.when) return !!step.when(e, s);
-    if (step.kind === 'do') return youAct(e, s) && e.legalActions(s).some(a => matches(step.move, a, s));
+    if (step.kind === 'do' || step.kind === 'choice') {
+      if (!youAct(e, s)) return false;
+      const ms = T.moves(step, s), A = e.legalActions(s);
+      return ms.some(m => A.some(a => matches(m, a, s)));
+    }
     return youAct(e, s);
   };
-  T.text = (step, e, s) => typeof step.text === 'function' ? step.text(e, s) : step.text;
-  // While a lesson step shows, only its move may be made (none for a page you read).
+  const val = (v, e, s) => typeof v === 'function' ? v(e, s) : v;
+  T.text = (step, e, s) => val(step.text, e, s);
+  T.tip = (step, e, s) => val(step.tip, e, s) || '';
+  T.list = (step, e, s) => val(step.list, e, s) || [];
+  // While a lesson step shows, only its move(s) may be made (none for a page you read).
   T.filter = function (step, acts, s) {
     if (!step) return acts;
-    if (step.kind === 'do') return acts.filter(a => matches(step.move, a, s));
-    return [];
+    const ms = T.moves(step, s);
+    return acts.filter(a => ms.some(m => matches(m, a, s)));
   };
-  // After a move: move to the next step if this one was it.
-  T.after = function (i, a, s0) {
-    const step = T.steps[i];
-    if (step && step.kind === 'do' && matches(step.move, a, s0)) return i + 1;
+  // Which option of a choice step a move is (-1: none).
+  T.option = (step, a, s) => !step || step.kind !== 'choice' ? -1 : step.options.findIndex(o => o.move && matches(moveOf(o.move, s), a, s));
+  // Steps that don't fit the path you took are passed over.
+  function settle(i, e, s) {
+    while (e && s && T.steps[i] && T.steps[i].skip && T.steps[i].skip(e, s)) i++;
     return i;
+  }
+  // After a move: move to the next step if this one was it. e and s1 (the state after the move)
+  // let it pass over steps that don't fit what you picked.
+  T.after = function (i, a, s0, e, s1) {
+    const step = T.steps[i];
+    if (!step || !T.moves(step, s0).some(m => matches(m, a, s0))) return i;
+    return settle(i + 1, e, s1);
   };
+  // Next (an info page), the reveal button, or a choice's option that makes no move.
+  T.pass = (i, e, s) => settle(i + 1, e, s);
 })(globalThis.Greed = globalThis.Greed || {});
 
 </script>
@@ -4032,6 +4245,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     undo: '<path d="M9.5 4.5L3 10l6.5 5.5V12c4.6 0 8 1.4 10.5 5.5C19.4 11.6 16.3 8 9.5 8z"/>',
     wrench: '<path d="M21 7.2a5.2 5.2 0 0 1-6.8 4.9l-8.1 8.1a2 2 0 0 1-2.9-2.9l8.1-8.1A5.2 5.2 0 0 1 16.8 3l-3 3 .9 3.2 3.2.9z"/>',
     eye: '<path fill-rule="evenodd" d="M12 5C6.5 5 2.6 9.8 1.5 12c1.1 2.2 5 7 10.5 7s9.4-4.8 10.5-7C21.4 9.8 17.5 5 12 5zm0 3.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/>',
+    coin: '<circle cx="12" cy="12" r="9.5"/><path fill="rgba(0,0,0,.35)" d="M12 5.8l1.8 4 4.4.4-3.3 2.9 1 4.3L12 15.1l-3.9 2.3 1-4.3-3.3-2.9 4.4-.4z"/>',
     x: '<path d="M5.6 4.2L12 10.6l6.4-6.4 1.4 1.4-6.4 6.4 6.4 6.4-1.4 1.4-6.4-6.4-6.4 6.4-1.4-1.4 6.4-6.4-6.4-6.4z"/>',
   };
   const ic = (n, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -4070,7 +4284,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       const who = app.engine.actor(app.state), before = app.state;
       if (who === 0 || who === 1) app.seen[who] = app.state.log.length; // what follows this move still makes the recap
       app.state = app.engine.apply(app.state, a);
-      if (app.tut && who === 0) app.tut.i = G.tutorial.after(app.tut.i, a, before);
+      if (app.tut && who === 0) app.tut.i = G.tutorial.after(app.tut.i, a, before, app.engine, app.state);
       if (a.type !== 'manual' && G.sfx && !(app.bot && who === 1) && !remote) G.sfx.play('tap');
       app.actions.push(a);
       if (!remote) { app.inspect = null; app.tgtFilter = null; }
@@ -4534,9 +4748,30 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     let btns = '';
     if (st.kind === 'info') btns = '<button class="btn gold" data-ui="tutnext">Next</button>';
     if (st.kind === 'end') btns = '<button class="btn gold" data-ui="tutend">Keep playing vs the AI</button><button class="btn" data-ui="tutmenu">Back to menu</button>';
-    return `<div class="coach${st.kind === 'do' ? ' doing' : ''}" role="status" aria-live="polite" data-step="${esc(st.id)}">
-      <div class="co-head">${n}${st.kind === 'end' ? '' : skip}</div>
-      <b class="co-title">${esc(st.title)}</b><p>${esc(TUT().text(st, e, s))}</p>${btns ? `<div class="co-acts">${btns}</div>` : ''}</div>`;
+    // a choice: two real options, each says what it leads to. Tap one here, or make the move on the board.
+    const picks = st.kind === 'choice' ? `<div class="co-picks" role="group" aria-label="${esc(st.title)}">${st.options.map((o, k) =>
+      `<button class="co-pick" data-ui="tutpick" data-k="${k}"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></button>`).join('')}</div>` : '';
+    const list = TUT().list(st, e, s);
+    const ul = list.length ? `<ul class="co-list">${list.map(x => { const c = x.indexOf(': '); return `<li>${c > 0 && c < 24 ? `<b>${esc(x.slice(0, c + 1))}</b>${esc(x.slice(c + 1))}` : esc(x)}</li>`; }).join('')}</ul>` : '';
+    const tip = TUT().tip(st, e, s);
+    return `<div class="coach${st.kind === 'do' ? ' doing' : st.kind === 'choice' ? ' choosing' : ''}" role="status" aria-live="polite" data-step="${esc(st.id)}">
+      <div class="co-head">${n}${raceMini()}${st.kind === 'end' ? '' : skip}</div>
+      <b class="co-title">${esc(st.title)}</b><p>${esc(TUT().text(st, e, s))}</p>${ul}${picks}${tip ? `<p class="co-tip"><b>Why it matters:</b> ${esc(tip)}</p>` : ''}${btns ? `<div class="co-acts">${btns}</div>` : ''}</div>`;
+  }
+  // the race in the coach's corner: your loot and theirs against the goal
+  function raceMini() {
+    const s = S(), e = E();
+    if (!s || s.phase === 'setup') return '';
+    return `<span class="co-race" title="First to end their turn with ${e.cfg.winLoot} loot wins">${ic('coin')}<b>${s.players[0].loot}</b> vs ${s.players[1].loot} <small>/ ${e.cfg.winLoot}</small></span>`;
+  }
+  // a choice step's option: make its move (or carry on, for an option that makes none)
+  function tutPick(k) {
+    const st = tutStep();
+    if (!st || st.kind !== 'choice' || !st.options[k]) return;
+    const o = st.options[k];
+    if (!o.move) { app.tut.i = TUT().pass(app.tut.i, E(), S()); save(); render(); return; }
+    const a = app.actions_now.find(x => TUT().option(st, x, S()) === k);
+    if (a) act(a);
   }
   // the welcome page sits over the Hero picker as a dialog
   function coachModal() {
@@ -4547,7 +4782,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
   // the coach's move gets the hint star and halo, like a move hint
   function tutHint() {
     const st = tutStep();
-    const a = app.tutShow && st && st.kind === 'do' && app.actions_now.length ? app.actions_now[0] : null;
+    const a = app.tutShow && st && st.kind === 'do' && app.actions_now.length ? app.actions_now[0] : null; // a choice is yours: no star
     app.hint = a ? { state: S(), h: { action: a, margin: null }, tut: true } : null;
     applyHint();
   }
@@ -4784,12 +5019,13 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
   }
 
   // ---------- center bar ----------
+  // what to do in each phase, and the strategy behind it (the race to the win)
   const HINTS = {
-    draw: 'Draw Phase. You may stash or exhaust a card from your hand first (tap it), then draw.',
-    dungeon: 'Monsters are still in your room. Stay and fight, or Flee to flip the next Encounter.',
-    precombat: 'Play cards (1 of each type), equip Gear, or tap a Hero to attack.',
+    draw: 'Draw Phase. You may stash or exhaust a card from your hand first (tap it), then draw. Stash what you\'ll play later; exhaust what you won\'t, for loot.',
+    dungeon: 'Monsters are still in your room. Stay and fight for their Rewards, or Flee to flip the next Encounter (it costs loot and pays nothing).',
+    precombat: 'Play cards (1 of each type), equip Gear, or tap a Hero to attack. Monsters pay Rewards; a Hero kill moves the race both ways.',
     combat: 'Declare more attacks, or finish. Damage lands after Reactions.',
-    reaction: 'Counterattack the attackers, spring Traps, or pass. Then all damage lands at once.',
+    reaction: 'Counterattack the attackers, spring Traps, or pass. Then all damage lands at once. Hit back when it sets up a kill.',
   };
   const PRIMARY = { endTurn: 1, doneAttacking: 1, doneReacting: 1 };
   function midbarHTML() {
@@ -4823,7 +5059,45 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       <div class="mid-msg" aria-live="polite">${msg}</div>
       ${pvLine}
       <div class="mid-acts">${acts}</div>
+      ${raceHTML()}
     </div>`;
+  }
+  // ---------- the race to the win ----------
+  // Greed is a race: first to end their own turn with winLoot loot wins. This bar keeps the goal
+  // on screen in every game (bottom lane = the player at the bottom of the table). Tap it for How to win.
+  function raceHTML() {
+    const s = S(), e = E(), win = e.cfg.winLoot;
+    const bot = bottomPlayer(), top = 1 - bot;
+    const lane = (p, cls) => {
+      const P = s.players[p], pct = Math.max(0, Math.min(100, 100 * P.loot / win));
+      return `<span class="lane ${cls}"><span class="ln-name">${esc(P.name)}</span><span class="ln-bar"><i style="width:${pct.toFixed(1)}%"></i></span><b>${P.loot}</b></span>`;
+    };
+    const need = p => Math.max(0, win - s.players[p].loot);
+    return `<button class="race" data-ui="goal" aria-label="Race to ${win} loot. ${esc(s.players[bot].name)} needs ${need(bot)} more, ${esc(s.players[top].name)} needs ${need(top)} more. Tap for how to win." title="First to end their own turn with ${win} loot wins. Tap for how to win.">
+      <span class="rc-l">${ic('coin')}<span>Race to <b>${win}</b></span></span>${lane(bot, 'me')}${lane(top, 'them')}<span class="rc-q" aria-hidden="true">?</span></button>`;
+  }
+  // How to win: the goal and every way loot moves, with this game's numbers (rules flags included)
+  function goalHTML() {
+    const c = E().cfg;
+    const li = (b, t) => `<li><b>${b}</b> ${t}</li>`;
+    return `<div class="scrim center"><div class="win-box confirm-box goal-box" role="dialog" aria-label="How to win">
+      <h2>How to win</h2>
+      <p class="goal-lead">Be the first to <b>end your own turn with ${c.winLoot} loot</b>. Everyone starts with ${c.startingLoot}. If you <b>start your turn with 0 loot</b>, you lose.</p>
+      <h3>Earn loot</h3><ul>
+        ${li('Rewards:', 'monsters pay their Reward in the End Phase when they die. Your own room is your farm. A monster in their room pays you too, but then their room hits you in your End Phase.')}
+        ${li('Hero kills:', `+${c.heroKillGain} for you, and the owner loses ${c.heroDeathLoss}. A ${c.heroKillGain + c.heroDeathLoss}-loot swing.`)}
+        ${li('Start Phase:', '+1 every turn' + (Number(c.guildPerHeroes) > 0 ? `, plus 1 for every ${c.guildPerHeroes} Guild Heroes you have.` : '.'))}
+        ${li('Draw Phase:', 'Exhaust a card from your hand for half its printed cost.')}
+      </ul>
+      <h3>Make them lose loot</h3><ul>
+        ${li('Kill their creatures:', `Heroes cost them ${c.heroDeathLoss}, Companions ${c.companionDeathLoss}.`)}
+        ${li('Hit their Stash:', `when they have no Heroes left, each hit on their Stash costs them ${c.stashHitLoss}.`)}
+      </ul>
+      <h3>Spend it wisely</h3><ul>
+        ${li('Costs:', `cards (the gold number${Number(c.costPlus) ? `, +${c.costPlus} in this build` : ''}), Counterattacks (${c.counterattackCost}), Traps when you spring them, Fleeing (${c.fleeLoss}).`)}
+        ${li('Rule of thumb:', 'spend loot when it wins back more: a kill, a Reward, or a Hero that stays alive.')}
+      </ul>
+      <div style="display:flex;justify-content:center"><button class="btn gold" data-ui="confirmno">Got it</button></div></div></div>`;
   }
 
   // ---------- tray ----------
@@ -4998,6 +5272,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
   function confirmHTML() {
     const c = app.confirm;
     if (!c) return '';
+    if (c.goal) return goalHTML();
     if (c.tutskip) {
       return `<div class="scrim center"><div class="win-box confirm-box" role="dialog" aria-label="Skip the tutorial?">
         <h2>Skip the tutorial?</h2>
@@ -5368,7 +5643,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     const s = S(), e = E(), a = h.action;
     const who = a.source && isObj(a.source) ? e.nameOf(s, a.source) + ': ' : '';
     const m = h.margin;
-    const why = m === null ? '' : m >= 0.5 ? ` About ${m.toFixed(1)} loot better than the next best move.` : ' A close call with the next best move.';
+    // why: what it does better than the runner-up by your next turn (src/hints.js); older hosts send only the margin
+    const why = h.why ? ' ' + h.why : m === null ? '' : m >= 0.5 ? ` About ${m.toFixed(1)} loot better than the next best move.` : ' A close call with the next best move.';
     return `Suggested: ${who}${a.label}.${why}`;
   }
   function applyHint() {
@@ -5582,7 +5858,9 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     }
     if (u === 'tutorial') startTutorial();
     if (u === 'tutresume') { if (app.net) netLeave(); app.pickOnline = false; replay(store.get('tutsave')); }
-    if (u === 'tutnext') { app.tut.i++; save(); render(); }
+    if (u === 'tutnext') { app.tut.i = TUT().pass(app.tut.i, E(), S()); save(); render(); }
+    if (u === 'tutpick') tutPick(+t.dataset.k);
+    if (u === 'goal') { app.confirm = { goal: true }; render(); }
     if (u === 'tutskip') { app.confirm = { tutskip: true }; render(); }
     if (u === 'tutend') endTutorial();
     if (u === 'tutmenu') { app.confirm = null; app.overlay = 'setup'; render(); }
@@ -5595,7 +5873,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     if (u === 'confirmyes') { const a = app.confirm && app.confirm.action; app.confirm = null; act(a); }
     if (u === 'confirmno') { app.confirm = null; render(); }
     if (u === 'reveal') { app.shownActor = E().actor(S()); render(); }
-    if (u === 'revealdone') { app.reveal = 'done'; if (tutStep() && tutStep().ui === 'revealdone') { app.tut.i++; save(); } render(); }
+    if (u === 'revealdone') { app.reveal = 'done'; if (tutStep() && tutStep().ui === 'revealdone') { app.tut.i = TUT().pass(app.tut.i, E(), S()); save(); } render(); }
     if (u === 'sound') { G.sfx.on = !G.sfx.on; store.set('sound', G.sfx.on); render(); }
     if (u === 'banner') { app.banner = null; app.seen[bannerViewer()] = S().log.length; render(); }
     if (u === 'hints') { app.hints = !app.hints; store.set('hints', app.hints); if (!app.hints) app.hint = null; if (isGuest() && app.net.sess) app.net.sess.setHints(app.hints); render(); }

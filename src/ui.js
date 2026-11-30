@@ -50,6 +50,7 @@
     undo: '<path d="M9.5 4.5L3 10l6.5 5.5V12c4.6 0 8 1.4 10.5 5.5C19.4 11.6 16.3 8 9.5 8z"/>',
     wrench: '<path d="M21 7.2a5.2 5.2 0 0 1-6.8 4.9l-8.1 8.1a2 2 0 0 1-2.9-2.9l8.1-8.1A5.2 5.2 0 0 1 16.8 3l-3 3 .9 3.2 3.2.9z"/>',
     eye: '<path fill-rule="evenodd" d="M12 5C6.5 5 2.6 9.8 1.5 12c1.1 2.2 5 7 10.5 7s9.4-4.8 10.5-7C21.4 9.8 17.5 5 12 5zm0 3.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/>',
+    coin: '<circle cx="12" cy="12" r="9.5"/><path fill="rgba(0,0,0,.35)" d="M12 5.8l1.8 4 4.4.4-3.3 2.9 1 4.3L12 15.1l-3.9 2.3 1-4.3-3.3-2.9 4.4-.4z"/>',
     x: '<path d="M5.6 4.2L12 10.6l6.4-6.4 1.4 1.4-6.4 6.4 6.4 6.4-1.4 1.4-6.4-6.4-6.4 6.4-1.4-1.4 6.4-6.4-6.4-6.4z"/>',
   };
   const ic = (n, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -88,7 +89,7 @@
       const who = app.engine.actor(app.state), before = app.state;
       if (who === 0 || who === 1) app.seen[who] = app.state.log.length; // what follows this move still makes the recap
       app.state = app.engine.apply(app.state, a);
-      if (app.tut && who === 0) app.tut.i = G.tutorial.after(app.tut.i, a, before);
+      if (app.tut && who === 0) app.tut.i = G.tutorial.after(app.tut.i, a, before, app.engine, app.state);
       if (a.type !== 'manual' && G.sfx && !(app.bot && who === 1) && !remote) G.sfx.play('tap');
       app.actions.push(a);
       if (!remote) { app.inspect = null; app.tgtFilter = null; }
@@ -552,9 +553,30 @@
     let btns = '';
     if (st.kind === 'info') btns = '<button class="btn gold" data-ui="tutnext">Next</button>';
     if (st.kind === 'end') btns = '<button class="btn gold" data-ui="tutend">Keep playing vs the AI</button><button class="btn" data-ui="tutmenu">Back to menu</button>';
-    return `<div class="coach${st.kind === 'do' ? ' doing' : ''}" role="status" aria-live="polite" data-step="${esc(st.id)}">
-      <div class="co-head">${n}${st.kind === 'end' ? '' : skip}</div>
-      <b class="co-title">${esc(st.title)}</b><p>${esc(TUT().text(st, e, s))}</p>${btns ? `<div class="co-acts">${btns}</div>` : ''}</div>`;
+    // a choice: two real options, each says what it leads to. Tap one here, or make the move on the board.
+    const picks = st.kind === 'choice' ? `<div class="co-picks" role="group" aria-label="${esc(st.title)}">${st.options.map((o, k) =>
+      `<button class="co-pick" data-ui="tutpick" data-k="${k}"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></button>`).join('')}</div>` : '';
+    const list = TUT().list(st, e, s);
+    const ul = list.length ? `<ul class="co-list">${list.map(x => { const c = x.indexOf(': '); return `<li>${c > 0 && c < 24 ? `<b>${esc(x.slice(0, c + 1))}</b>${esc(x.slice(c + 1))}` : esc(x)}</li>`; }).join('')}</ul>` : '';
+    const tip = TUT().tip(st, e, s);
+    return `<div class="coach${st.kind === 'do' ? ' doing' : st.kind === 'choice' ? ' choosing' : ''}" role="status" aria-live="polite" data-step="${esc(st.id)}">
+      <div class="co-head">${n}${raceMini()}${st.kind === 'end' ? '' : skip}</div>
+      <b class="co-title">${esc(st.title)}</b><p>${esc(TUT().text(st, e, s))}</p>${ul}${picks}${tip ? `<p class="co-tip"><b>Why it matters:</b> ${esc(tip)}</p>` : ''}${btns ? `<div class="co-acts">${btns}</div>` : ''}</div>`;
+  }
+  // the race in the coach's corner: your loot and theirs against the goal
+  function raceMini() {
+    const s = S(), e = E();
+    if (!s || s.phase === 'setup') return '';
+    return `<span class="co-race" title="First to end their turn with ${e.cfg.winLoot} loot wins">${ic('coin')}<b>${s.players[0].loot}</b> vs ${s.players[1].loot} <small>/ ${e.cfg.winLoot}</small></span>`;
+  }
+  // a choice step's option: make its move (or carry on, for an option that makes none)
+  function tutPick(k) {
+    const st = tutStep();
+    if (!st || st.kind !== 'choice' || !st.options[k]) return;
+    const o = st.options[k];
+    if (!o.move) { app.tut.i = TUT().pass(app.tut.i, E(), S()); save(); render(); return; }
+    const a = app.actions_now.find(x => TUT().option(st, x, S()) === k);
+    if (a) act(a);
   }
   // the welcome page sits over the Hero picker as a dialog
   function coachModal() {
@@ -565,7 +587,7 @@
   // the coach's move gets the hint star and halo, like a move hint
   function tutHint() {
     const st = tutStep();
-    const a = app.tutShow && st && st.kind === 'do' && app.actions_now.length ? app.actions_now[0] : null;
+    const a = app.tutShow && st && st.kind === 'do' && app.actions_now.length ? app.actions_now[0] : null; // a choice is yours: no star
     app.hint = a ? { state: S(), h: { action: a, margin: null }, tut: true } : null;
     applyHint();
   }
@@ -802,12 +824,13 @@
   }
 
   // ---------- center bar ----------
+  // what to do in each phase, and the strategy behind it (the race to the win)
   const HINTS = {
-    draw: 'Draw Phase. You may stash or exhaust a card from your hand first (tap it), then draw.',
-    dungeon: 'Monsters are still in your room. Stay and fight, or Flee to flip the next Encounter.',
-    precombat: 'Play cards (1 of each type), equip Gear, or tap a Hero to attack.',
+    draw: 'Draw Phase. You may stash or exhaust a card from your hand first (tap it), then draw. Stash what you\'ll play later; exhaust what you won\'t, for loot.',
+    dungeon: 'Monsters are still in your room. Stay and fight for their Rewards, or Flee to flip the next Encounter (it costs loot and pays nothing).',
+    precombat: 'Play cards (1 of each type), equip Gear, or tap a Hero to attack. Monsters pay Rewards; a Hero kill moves the race both ways.',
     combat: 'Declare more attacks, or finish. Damage lands after Reactions.',
-    reaction: 'Counterattack the attackers, spring Traps, or pass. Then all damage lands at once.',
+    reaction: 'Counterattack the attackers, spring Traps, or pass. Then all damage lands at once. Hit back when it sets up a kill.',
   };
   const PRIMARY = { endTurn: 1, doneAttacking: 1, doneReacting: 1 };
   function midbarHTML() {
@@ -841,7 +864,45 @@
       <div class="mid-msg" aria-live="polite">${msg}</div>
       ${pvLine}
       <div class="mid-acts">${acts}</div>
+      ${raceHTML()}
     </div>`;
+  }
+  // ---------- the race to the win ----------
+  // Greed is a race: first to end their own turn with winLoot loot wins. This bar keeps the goal
+  // on screen in every game (bottom lane = the player at the bottom of the table). Tap it for How to win.
+  function raceHTML() {
+    const s = S(), e = E(), win = e.cfg.winLoot;
+    const bot = bottomPlayer(), top = 1 - bot;
+    const lane = (p, cls) => {
+      const P = s.players[p], pct = Math.max(0, Math.min(100, 100 * P.loot / win));
+      return `<span class="lane ${cls}"><span class="ln-name">${esc(P.name)}</span><span class="ln-bar"><i style="width:${pct.toFixed(1)}%"></i></span><b>${P.loot}</b></span>`;
+    };
+    const need = p => Math.max(0, win - s.players[p].loot);
+    return `<button class="race" data-ui="goal" aria-label="Race to ${win} loot. ${esc(s.players[bot].name)} needs ${need(bot)} more, ${esc(s.players[top].name)} needs ${need(top)} more. Tap for how to win." title="First to end their own turn with ${win} loot wins. Tap for how to win.">
+      <span class="rc-l">${ic('coin')}<span>Race to <b>${win}</b></span></span>${lane(bot, 'me')}${lane(top, 'them')}<span class="rc-q" aria-hidden="true">?</span></button>`;
+  }
+  // How to win: the goal and every way loot moves, with this game's numbers (rules flags included)
+  function goalHTML() {
+    const c = E().cfg;
+    const li = (b, t) => `<li><b>${b}</b> ${t}</li>`;
+    return `<div class="scrim center"><div class="win-box confirm-box goal-box" role="dialog" aria-label="How to win">
+      <h2>How to win</h2>
+      <p class="goal-lead">Be the first to <b>end your own turn with ${c.winLoot} loot</b>. Everyone starts with ${c.startingLoot}. If you <b>start your turn with 0 loot</b>, you lose.</p>
+      <h3>Earn loot</h3><ul>
+        ${li('Rewards:', 'monsters pay their Reward in the End Phase when they die. Your own room is your farm. A monster in their room pays you too, but then their room hits you in your End Phase.')}
+        ${li('Hero kills:', `+${c.heroKillGain} for you, and the owner loses ${c.heroDeathLoss}. A ${c.heroKillGain + c.heroDeathLoss}-loot swing.`)}
+        ${li('Start Phase:', '+1 every turn' + (Number(c.guildPerHeroes) > 0 ? `, plus 1 for every ${c.guildPerHeroes} Guild Heroes you have.` : '.'))}
+        ${li('Draw Phase:', 'Exhaust a card from your hand for half its printed cost.')}
+      </ul>
+      <h3>Make them lose loot</h3><ul>
+        ${li('Kill their creatures:', `Heroes cost them ${c.heroDeathLoss}, Companions ${c.companionDeathLoss}.`)}
+        ${li('Hit their Stash:', `when they have no Heroes left, each hit on their Stash costs them ${c.stashHitLoss}.`)}
+      </ul>
+      <h3>Spend it wisely</h3><ul>
+        ${li('Costs:', `cards (the gold number${Number(c.costPlus) ? `, +${c.costPlus} in this build` : ''}), Counterattacks (${c.counterattackCost}), Traps when you spring them, Fleeing (${c.fleeLoss}).`)}
+        ${li('Rule of thumb:', 'spend loot when it wins back more: a kill, a Reward, or a Hero that stays alive.')}
+      </ul>
+      <div style="display:flex;justify-content:center"><button class="btn gold" data-ui="confirmno">Got it</button></div></div></div>`;
   }
 
   // ---------- tray ----------
@@ -1016,6 +1077,7 @@
   function confirmHTML() {
     const c = app.confirm;
     if (!c) return '';
+    if (c.goal) return goalHTML();
     if (c.tutskip) {
       return `<div class="scrim center"><div class="win-box confirm-box" role="dialog" aria-label="Skip the tutorial?">
         <h2>Skip the tutorial?</h2>
@@ -1386,7 +1448,8 @@
     const s = S(), e = E(), a = h.action;
     const who = a.source && isObj(a.source) ? e.nameOf(s, a.source) + ': ' : '';
     const m = h.margin;
-    const why = m === null ? '' : m >= 0.5 ? ` About ${m.toFixed(1)} loot better than the next best move.` : ' A close call with the next best move.';
+    // why: what it does better than the runner-up by your next turn (src/hints.js); older hosts send only the margin
+    const why = h.why ? ' ' + h.why : m === null ? '' : m >= 0.5 ? ` About ${m.toFixed(1)} loot better than the next best move.` : ' A close call with the next best move.';
     return `Suggested: ${who}${a.label}.${why}`;
   }
   function applyHint() {
@@ -1600,7 +1663,9 @@
     }
     if (u === 'tutorial') startTutorial();
     if (u === 'tutresume') { if (app.net) netLeave(); app.pickOnline = false; replay(store.get('tutsave')); }
-    if (u === 'tutnext') { app.tut.i++; save(); render(); }
+    if (u === 'tutnext') { app.tut.i = TUT().pass(app.tut.i, E(), S()); save(); render(); }
+    if (u === 'tutpick') tutPick(+t.dataset.k);
+    if (u === 'goal') { app.confirm = { goal: true }; render(); }
     if (u === 'tutskip') { app.confirm = { tutskip: true }; render(); }
     if (u === 'tutend') endTutorial();
     if (u === 'tutmenu') { app.confirm = null; app.overlay = 'setup'; render(); }
@@ -1613,7 +1678,7 @@
     if (u === 'confirmyes') { const a = app.confirm && app.confirm.action; app.confirm = null; act(a); }
     if (u === 'confirmno') { app.confirm = null; render(); }
     if (u === 'reveal') { app.shownActor = E().actor(S()); render(); }
-    if (u === 'revealdone') { app.reveal = 'done'; if (tutStep() && tutStep().ui === 'revealdone') { app.tut.i++; save(); } render(); }
+    if (u === 'revealdone') { app.reveal = 'done'; if (tutStep() && tutStep().ui === 'revealdone') { app.tut.i = TUT().pass(app.tut.i, E(), S()); save(); } render(); }
     if (u === 'sound') { G.sfx.on = !G.sfx.on; store.set('sound', G.sfx.on); render(); }
     if (u === 'banner') { app.banner = null; app.seen[bannerViewer()] = S().log.length; render(); }
     if (u === 'hints') { app.hints = !app.hints; store.set('hints', app.hints); if (!app.hints) app.hint = null; if (isGuest() && app.net.sess) app.net.sess.setHints(app.hints); render(); }

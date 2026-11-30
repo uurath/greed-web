@@ -324,7 +324,7 @@ button.pile:hover { border-color: var(--line); color: var(--ink); }
 .hand-label { position: absolute; left: 14px; bottom: calc(var(--h-h) * var(--show) + 2px); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); z-index: 1; pointer-events: none; }
 
 /* ---------- center bar (phase + main buttons) ---------- */
-.midbar { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin: 2px 0; border-radius: 12px; min-height: 52px;
+.midbar { flex: none; position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin: 2px 0; border-radius: 12px; min-height: 52px;
   background: linear-gradient(90deg, transparent, rgba(0,0,0,.35) 12%, rgba(0,0,0,.35) 88%, transparent); border-block: 1px solid var(--line-soft); }
 .midbar.alarm { border-color: rgba(224,103,92,.55); background: linear-gradient(90deg, transparent, rgba(77,21,21,.55) 12%, rgba(77,21,21,.55) 88%, transparent); }
 .phases { display: flex; align-items: center; gap: 3px; flex: none; }
@@ -348,6 +348,31 @@ button.pile:hover { border-color: var(--line); color: var(--ink); }
   .mid-msg { order: 3; flex-basis: 100%; font-size: 12.5px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .mid-acts { margin-left: auto; } .mid-acts .btn { min-height: 38px; padding: 6px 11px; font-size: 14px; }
 }
+
+/* ---------- the race to the win (every game) ---------- */
+.race { order: 5; flex-basis: 100%; display: flex; align-items: center; gap: 10px; padding: 3px 4px 1px; margin: 0; background: none; border: 0;
+  border-top: 1px solid var(--line-soft); color: var(--ink-dim); font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
+.race:hover .rc-q, .race:focus-visible .rc-q { border-color: var(--gold); color: var(--gold-hi); }
+.race .rc-l { flex: none; display: flex; align-items: center; gap: 4px; font-family: var(--f-title); font-size: 12px; letter-spacing: .04em; color: var(--gold); white-space: nowrap; }
+.race .rc-l b { color: var(--gold-hi); }
+.race .ic { width: 15px; height: 15px; fill: var(--gold); }
+.race .lane { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.race .ln-name { flex: 0 1 auto; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race .ln-bar { flex: 1 1 40px; height: 7px; border-radius: 4px; background: rgba(0,0,0,.45); box-shadow: inset 0 0 0 1px var(--line-soft); overflow: hidden; }
+.race .ln-bar i { display: block; height: 100%; border-radius: 4px; transition: width .5s ease-out; }
+.race .me .ln-bar i { background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
+.race .them .ln-bar i { background: linear-gradient(90deg, var(--blood-lo), var(--blood-hi)); }
+.race .lane b { flex: none; min-width: 1.6em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.race .me b { color: var(--gold-hi); }
+.race .rc-q { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+@media (max-width: 700px) { .race { gap: 7px; font-size: 12px; } .race .rc-l > span { display: none; } .race .ln-name { max-width: 5.5em; } }
+@media (prefers-reduced-motion: reduce) { .race .ln-bar i { transition: none; } }
+.goal-box { align-items: stretch; gap: 6px; text-align: left; max-width: min(92vw, 520px); max-height: 86vh; overflow-y: auto; }
+.goal-box h2, .goal-box h3 { text-align: center; } .goal-box p, .goal-box ul, .goal-box li { text-align: left; }
+.goal-box h3 { margin: 10px 0 2px; font-family: var(--f-title); font-size: 15px; color: var(--gold-hi); }
+.goal-box ul { margin: 0; padding-left: 18px; } .goal-box li { margin: 3px 0; font-size: 14px; line-height: 1.35; }
+.goal-box li b, .goal-lead b { color: var(--gold-hi); }
+.goal-lead { font-size: 15px; }
 
 /* ---------- tray: what the selected card can do, prompts, hints ---------- */
 .tray { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px max(12px, 1.2vw); min-height: 52px; border-top: 1px solid var(--line-soft);
@@ -728,3 +753,19 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tut-scrim, .picker ~ .scrim { z-index: 90; }
 .table.tut .tray.idle { display: none; } /* the coach says what to do */
 .coach-box { text-align: left; }
+.coach .co-race { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; color: var(--ink-dim); white-space: nowrap; }
+.coach .co-race b { color: var(--gold-hi); } .coach .co-race small { color: var(--ink-faint); font-size: 11px; }
+.coach .co-race .ic { width: 14px; height: 14px; fill: var(--gold); }
+.coach .co-tip { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--line); color: var(--ink-dim); font-size: 13px; }
+.coach .co-tip b { color: var(--gold); font-weight: 700; }
+.coach .co-list { margin: 6px 0 0; padding-left: 18px; } .coach .co-list li { margin: 2px 0; }
+.coach .co-list li b { color: var(--gold-hi); }
+.coach .co-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.coach .co-pick { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 7px 10px; border-radius: 10px; cursor: pointer; font: inherit; color: var(--ink);
+  border: 1px solid var(--gold); background: linear-gradient(rgba(61,45,20,.9), rgba(35,27,20,.95)); }
+.coach .co-pick:hover, .coach .co-pick:focus-visible { border-color: var(--gold-hi); box-shadow: 0 0 0 2px rgba(241,210,138,.25); }
+.coach .co-pick b { font-family: var(--f-title); font-size: 14px; color: var(--gold-hi); line-height: 1.2; }
+.coach .co-pick small { font-size: 12.5px; color: var(--ink-dim); line-height: 1.3; }
+.coach.choosing { border-color: var(--gold-hi); }
+.coach.choosing .co-title::before { content: "⚖ "; color: var(--gold-hi); }
+@media (max-width: 700px) { .coach .co-tip { font-size: 12.5px; } .coach .co-pick { padding: 6px 8px; } .coach .co-pick small { font-size: 12px; } }

@@ -16,7 +16,9 @@ const path = require('path');
     ['desktop', { viewport: { width: 1280, height: 860 }, deviceScaleFactor: DSF }],
     ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: DSF, isMobile: true, hasTouch: true }],
   ];
-  const SHOTS = { welcome: 1, pick: 1, reveal: 1, mull: 1, table: 1, stash: 1, attack: 1, attacked: 1, counter: 1, armor: 1, kill: 1, done3: 1, end: 1 };
+  const SHOTS = { welcome: 1, pick: 1, reveal: 1, mull: 1, table: 1, goal: 1, stash: 1, stash2: 1, attack: 1, attacked: 1, counter: 1, armor: 1, cost: 1, kill: 1, done3: 1, result: 1, win: 1, end: 1 };
+  // which option to take at each choice step: desktop takes the first, phone the second, so both get played
+  const PICK = { desktop: 0, phone: 1 };
   const url = 'file://' + path.join(__dirname, '..', 'dist', 'index.html');
   for (const [name, ctx] of devices) {
     const page = await browser.newPage(ctx);
@@ -41,6 +43,25 @@ const path = require('path');
       if (id === 'pick') check(!st.undo && !st.hints, `${name}: Undo and Hints are hidden in the tutorial`);
       if (id === 'stash') check(!st.fixes, `${name}: Fixes is hidden in the tutorial`);
       if (st.kind === 'do') check(st.n === 1, `${name}: ${id}: only the taught move is allowed (${st.n} of ${st.legal})`);
+      if (id === 'goal') { // the race bar is on the board and opens How to win
+        const race = await page.evaluate(() => { const r = document.querySelector('.race'); return r ? r.textContent.replace(/\s+/g, ' ') : ''; });
+        check(/Race to 75/.test(race) || /75/.test(race), `${name}: the race bar shows the goal (${race.trim().slice(0, 60)})`);
+        await page.click('.race'); await page.waitForSelector('.goal-box');
+        const g = await page.textContent('.goal-box');
+        check(/end your own turn with 75 loot/.test(g) && /start your turn with 0 loot/.test(g) && /Hero kills/.test(g), `${name}: How to win lists the goal, the loss and where loot comes from`);
+        await page.screenshot({ path: `${out}/tutorial-${name}-howtowin.png` });
+        await page.click('.goal-box [data-ui=confirmno]');
+      }
+      if (st.kind === 'choice') {
+        const k = PICK[name];
+        const opts = await page.$$eval('.coach [data-ui=tutpick]', b => b.map(x => x.textContent));
+        check(opts.length === 2, `${name}: ${id}: the coach offers 2 choices (${opts.map(t => t.slice(0, 24)).join(' / ')})`);
+        const moves = await page.evaluate(i => Greed.tutorial.steps[Greed._app.tut.i].options.filter(o => o.move).length, null);
+        check(st.n === moves, `${name}: ${id}: the choices' moves are the only moves allowed (${st.n})`);
+        await page.click(`.coach [data-ui=tutpick][data-k="${k}"]`);
+        await page.waitForTimeout(200);
+        continue;
+      }
       if (id === 'win') { // the AI is up (turn 5) but waits while you read
         await page.waitForTimeout(1200);
         aiWaited = await page.evaluate(() => Greed._app.state.turn === 5 && !/--- Turn 5[\s\S]*(plays|declares)/.test(Greed._app.state.log.map(l => l.text).join('\n')));
