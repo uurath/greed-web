@@ -3,7 +3,7 @@
 // Run: node tests/cards.js
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
-['csv', 'data', 'config', 'engine', 'effects'].forEach(f => require(path.join(root, 'src', f + '.js')));
+['csv', 'data', 'config', 'engine', 'effects', 'bot', 'smartbot'].forEach(f => require(path.join(root, 'src', f + '.js')));
 const G = globalThis.Greed;
 const rd = f => fs.readFileSync(path.join(root, 'data', f), 'utf8');
 const db = G.loadData({ cards: rd('cards.csv'), encounters: rd('encounters.csv'), monsters: rd('monsters.csv') });
@@ -677,6 +677,20 @@ function toStash(s, p, id) { const P = s.players[p]; const u = P.stash.find(x =>
   s = e.apply(s, find(s, a => a.type === 'play' && a.uid === z));
   check('Grace: 1st Companion each turn gives 1 loot (pay 1, get 1)', s.players[0].loot === 20, s.players[0].loot);
   check('Grace: that Companion may attack the turn it is played', !!find(s, a => a.type === 'attack' && a.uid === z));
+}
+{
+  // Found in the Nov 30 2026 playtest sims (seeds 61187, 61339): a Charmed Hero wearing Turtle Sage's shell
+  // was Exhausted by the Ritual Chamber; the shell token was deleted but stayed on the Hero, and the forced
+  // attack then read it and crashed. Token Gear now comes off its Hero, and forced attacks need a creature in play.
+  for (const [seed, cfg] of [[61187, {}], [61339, { costPlus: 0 }]]) {
+    const eng = G.createEngine(db, cfg);
+    let st = eng.newGame({ seed });
+    const bots = [G.makeSmartBot(eng, {}), G.makeSmartBot(eng, {})];
+    let err = null, n = 0;
+    try { while (!st.winner && n++ < 6000 && st.turn < 200) st = eng.apply(st, bots[eng.actor(st)](st)); } catch (x) { err = x.message; }
+    const dangling = Object.values(st.objs).some(o => (o.gear || []).some(g => !st.objs[g]));
+    check(`Turtle Sage shell + Ritual Chamber + Charm: seed ${seed} plays to the end`, !err && st.winner && !dangling, err);
+  }
 }
 console.log(`\n${passes} passed, ${fails} failed.`);
 process.exit(fails ? 1 : 0);
