@@ -28,6 +28,8 @@ jobs:
         run: node tests/replays.js
       - name: Card rules checks
         run: node tests/cards.js
+      - name: Stat breakdowns add up
+        run: node tests/board.js 120
       - name: Tutorial plays through
         run: node tests/tutorial.js
       - name: dist/ matches the source

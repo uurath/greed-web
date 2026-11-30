@@ -19,6 +19,7 @@
     shownActor: null, overlay: 'setup', botTimer: null, scroll: {},
     reveal: null, hints: true, hint: null, hintTimer: null, fxState: null, seen: { 0: 0, 1: 0 },
     tut: null, // tutorial in progress: { i: step index } (src/tutorial.js)
+    stashView: null, // whose Stash is open (src/board.js)
     net: null, // online room: { role: 'host' | 'guest', seat, code, sess, ... } (see "online" below)
   };
 
@@ -714,12 +715,15 @@
     if (o.entered === s.turn && s.turn > 0) tag = '<span class="flagtag">New</span>';
     const mark = app.inc[uid] ? `<span class="inc" title="Incoming damage">${ic('dagger')}${app.inc[uid]}</span>` : app.attacking[uid] ? `<span class="atk-mark${app.attacking[uid] === 'c' ? ' counter' : ''}">${ic('swords')}</span>` : '';
     const label = `${d.name}${hc ? ' as ' + hc.name : ''}: ${Math.max(0, hp)} of ${st.maxHealth} Health, ${st.attack} Attack, ${arm} Armor${(o.conds || []).length ? ', ' + o.conds.map(c => c.name).join(', ') : ''}`;
-    return `<button class="${cls.join(' ')}" data-sel="${uid}" data-unit="${uid}" aria-label="${esc(label)}">
+    const tier = G.board.tier(uid);
+    if (tier) cls.push('tier-' + tier);
+    const ba = G.board.badge(uid, 'attack'), bm = G.board.badge(uid, 'armor'), bh = G.board.badge(uid, 'health');
+    return `<button class="${cls.join(' ')}" data-sel="${uid}" data-unit="${uid}" aria-label="${esc(label)}">${G.board.frameHTML(uid)}
       <div class="u-art">${artHTML(hc ? hc.id : d.id, kind)}${hc ? `<span class="u-sub">${esc(hc.name)}</span>` : ''}</div>
       <div class="u-name">${esc(d.name)}</div>
-      <span class="bdg atk" title="Attack">${st.attack}</span>
-      ${st.armorMax || arm ? `<span class="bdg arm${arm < st.armorMax ? ' broken' : ''}" title="Armor ${arm} of ${st.armorMax}">${arm}</span>` : ''}
-      <span class="bdg hp${hp < st.maxHealth ? ' hurt' : ''}" title="Health ${Math.max(0, hp)} of ${st.maxHealth}">${Math.max(0, hp)}</span>
+      <span class="bdg atk${ba.cls}" title="${esc(ba.title || 'Attack')}">${st.attack}</span>
+      ${st.armorMax || arm ? `<span class="bdg arm${arm < st.armorMax ? ' broken' : ''}${bm.cls}" title="${esc(`Armor ${arm} of ${st.armorMax}. ` + bm.title)}">${arm}</span>` : ''}
+      <span class="bdg hp${hp < st.maxHealth ? ' hurt' : ''}${bh.cls}" title="${esc(`Health ${Math.max(0, hp)} of ${st.maxHealth}. ` + bh.title)}">${Math.max(0, hp)}</span>
       ${conds ? `<span class="conds">${conds}</span>` : ''}${gear ? `<span class="gear">${gear}</span>` : ''}${tag}${mark}
     </button>`;
   }
@@ -758,9 +762,6 @@
   function plateHTML(p, top) {
     const s = S(), e = E(), P = s.players[p];
     const active = s.active === p;
-    const win = e.cfg.winLoot;
-    const pct = Math.max(0, Math.min(100, 100 * P.loot / win));
-    const stashTgt = app.tgt.stash && p !== s.active ? ' tgt' : '';
     let traps = '';
     if (P.traps.length) traps = `<span class="traps" title="Traps (face down)">${P.traps.map(u => canSeeHand(p)
       ? `<button class="mini ${stateCls(u)}" data-sel="${u}" title="${esc(e.nameOf(s, u))} (Trap, face down)"><span class="mini-back card-back" style="display:block"></span></button>`
@@ -771,14 +772,14 @@
     return `<div class="plate${active ? ' active' : ''}" data-plate="${p}">
       <span class="sigil" aria-hidden="true">${esc((P.name || '?')[0].toUpperCase())}</span>
       <span class="p-id"><div class="p-name">${esc(P.name)}</div><div class="p-sub">${phase}${P.heroesReward ? ' · <span class="tag">Heroes\' Reward</span>' : ''}</div></span>
-      <span class="purse" title="${P.loot} loot, ${win} to win"><span class="coin" style="--pct:${pct}"><b>${P.loot}</b></span><span class="of">loot<b>/ ${win}</b></span></span>
+      ${G.board.lootHTML(p)}
       ${oppHand}
       <span class="piles">
         ${traps}
-        <span class="pile" title="Main deck">${ic('deck')}${P.deck.length}<span class="pl"> Deck</span></span>
+        <span class="pile" data-deck="${p}" title="Main deck">${ic('deck')}${P.deck.length}<span class="pl"> Deck</span></span>
         ${p === handOwner() ? '' : canSeeHand(p) ? `<button class="pile" data-ui="pile" data-zone="hand" data-p="${p}" title="Hand">${ic('hand')}${P.hand.length}<span class="pl"> Hand</span></button>` : `<span class="pile${top ? ' ohc' : ''}" title="Cards in hand">${ic('hand')}${P.hand.length}</span>`}
-        <button class="pile${stashTgt}" data-ui="pile" data-zone="stash" data-p="${p}" data-stashp="${p}" title="Stash (face up)">${ic('chest')}${P.stash.length}<span class="pl"> Stash</span></button>
         <button class="pile" data-ui="pile" data-zone="exhausted" data-p="${p}" title="Exhausted pile">${ic('ash')}${P.exhausted.length}<span class="pl"> Exhausted</span></button>
+        ${G.board.stashBoxHTML(p)}
       </span>
     </div>`;
   }
@@ -796,7 +797,7 @@
     if (!P.hand.length) return `<div class="hand-wrap"><div class="hand-empty">${esc(P.name)}'s hand is empty</div></div>`;
     const cards = P.hand.map(u => {
       const d = E().def(S(), u);
-      return `<button class="hcard ${stateCls(u)}" data-sel="${u}" data-hand="1" aria-label="${esc(d.name)}, ${esc(d.type)}">${cardFace(d, { uid: u })}</button>`;
+      return `<button class="hcard ${stateCls(u)}${G.board.isArriving(u) ? ' fx-arriving' : ''}" data-sel="${u}" data-hand="1" aria-label="${esc(d.name)}, ${esc(d.type)}">${cardFace(d, { uid: u })}</button>`;
     }).join('');
     return `<div class="hand-wrap"><span class="hand-label">${esc(P.name)}'s hand · ${P.hand.length}<span class="tch"> · hold a card to zoom</span></span><div class="hand" data-handp="${p}"><div class="hand-track">${cards}</div></div></div>`;
   }
@@ -862,7 +863,7 @@
       if (app.tgtFilter) mine = mine.filter(([a]) => a.target === app.tgtFilter);
       const hasTgt = mine.some(([a]) => a.target);
       const btns = mine.map(([a, i]) => `<button class="btn${a.target ? '' : ' gold'}" data-act="${i}">${esc(a.label)}</button>`).join('');
-      return `<div class="tray" role="group" aria-label="Moves for ${esc(name)}"><div class="t-head"><span class="t-title">${esc(name)}</span>
+      return `<div class="tray" role="group" aria-label="Moves for ${esc(name)}"><div class="t-head"><span class="t-title">${esc(name)}</span>${isObj(app.sel) ? G.board.statLine(app.sel) : ''}
         <span class="t-hint">${hasTgt ? 'Tap a red-ringed target, or pick below.' : mine.length ? 'Pick a move.' : 'No moves right now.'}</span></div>
         <div class="t-acts">${btns}<button class="btn ghost small" data-ui="inspect" aria-label="Look at the card">${ic('eye')} Look</button><button class="btn ghost small" data-ui="deselect">Cancel</button></div></div>`;
     }
@@ -924,7 +925,7 @@
         if (o.conds) {
           const st = e.stats(s, id), hp = e.health(s, id), arm = e.armorNow(s, id);
           info += `<div class="i-block"><h3>Now</h3><div class="statline"><span class="s-atk">${ic('dagger')} ${st.attack} Attack</span><span class="s-arm">${ic('shield')} ${arm} / ${st.armorMax} Armor</span><span class="s-hp">${ic('drop')} ${Math.max(0, hp)} / ${st.maxHealth} Health</span>${st.ranged ? '<span>Ranged</span>' : ''}</div>
-            ${(o.conds || []).length ? `<p>Conditions: ${o.conds.map(c => esc(c.name)).join(', ')}</p>` : ''}
+            ${G.board.statSheet(id)}
             ${o.used && (o.used.main || o.used.quick || o.used.reaction) ? `<p class="note">Used this turn: ${[o.used.main && 'Main', o.used.quick && 'Quick', o.used.reaction && 'Reaction'].filter(Boolean).join(', ')}</p>` : ''}
             ${o.entered === s.turn && s.turn > 0 ? '<p class="note">Came in this turn: no Main Action yet.</p>' : ''}</div>`;
           if (hc) info += `<div class="i-block"><h3>Base Hero: ${esc(d.name)}</h3>${fxHTML(d.effects)}</div>`;
@@ -1236,7 +1237,7 @@
       ${canSeeHand(handOwner()) ? handHTML(handOwner()) : ''}
     </div>
     <svg id="arrows" aria-hidden="true"></svg><div class="preview" hidden></div><div class="peek" hidden></div>
-    ${bannerHTML()}${drawerHTML()}${inspectHTML()}${winHTML()}${confirmHTML()}${netLostHTML()}<div id="fx" aria-hidden="true"></div>`;
+    ${bannerHTML()}${drawerHTML()}${G.board.recapHTML()}${G.board.stashViewHTML()}${inspectHTML()}${winHTML()}${confirmHTML()}${netLostHTML()}<div id="fx" aria-hidden="true"></div>`;
     postRender();
     runFx(rects);
     scheduleBot();
@@ -1296,6 +1297,7 @@
   function runFx(rects) {
     const s = S(), prev = app.fxState;
     app.fxState = s;
+    G.board.afterRender(prev, s);
     if (!prev || prev === s || prev.seed !== s.seed || s.log.length < prev.log.length) return;
     const e = E(), evs = [];
     const inPlay = (st, u) => { const o = st.objs[u]; if (!o) return false; return o.kind === 'monster' ? !o.dead && (st.players[o.owner].encounter || { monsters: [] }).monsters.includes(u) : !!o.conds && st.players[o.owner].party.includes(u); };
@@ -1316,8 +1318,9 @@
     [0, 1].forEach(q => {
       const d = s.players[q].loot - prev.players[q].loot;
       if (!d) return;
-      const c = document.querySelector(`[data-plate="${q}"] .coin`);
+      const c = document.querySelector(`[data-plate="${q}"] .chest`);
       floatAt(c && c.getBoundingClientRect(), `${d > 0 ? '+' : '−'}${Math.abs(d)} loot`, d > 0 ? 'gain' : 'loss');
+      if (c) { c.classList.add(d > 0 ? 'fx-gain' : 'fx-loss'); if (d > 0) G.board.coinBurst(c.getBoundingClientRect(), d); }
       evs.push(d > 0 ? 'coin' : 'loot-loss');
     });
     if ((s.attacks || []).length > (prev.attacks || []).length && s.turn === prev.turn) {
@@ -1401,7 +1404,7 @@
     document.querySelectorAll(`[data-act="${i}"]`).forEach(el => el.classList.add('hint'));
     const mark = (id, cls) => {
       if (!id) return;
-      const sel = id === 'stash' ? `[data-stashp="${1 - S().active}"]` : `[data-sel="${id}"]`;
+      const sel = id === 'stash' ? `[data-stashp="${1 - S().active}"]` : `[data-sel="${id}"], [data-sb="${id}"]`;
       document.querySelectorAll(sel).forEach(el => el.classList.add(cls));
     };
     if (a.source && app.sel !== a.source) {
@@ -1480,7 +1483,8 @@
     const o = s.objs[id], d = E().def(s, id), zone = E().zoneOf(s, id);
     if (zone === 'hand' && !canSeeHand(o.owner)) return '';
     if (zone === 'traps' && !canSeeHand(o.owner)) return '';
-    return cardFace(o.heroic ? E().def(s, o.heroic) : d, { uid: o.heroic ? null : id, cls: 'big' });
+    const face = cardFace(o.heroic ? E().def(s, o.heroic) : d, { uid: o.heroic ? null : id, cls: 'big' });
+    return zone === 'party' && o.conds ? `<div class="zoom-wrap">${face}${G.board.statSheet(id)}</div>` : face;
   }
   const zoomTarget = el => el && el.closest('[data-zoom],[data-sel]');
   const zoomId = t => t.dataset.zoom || t.dataset.sel;
@@ -1491,7 +1495,7 @@
     const t = zoomTarget(ev.target);
     // the gaps between fanned hand cards (and a card lifting off the pointer) keep the hand zoom open
     if (!t && pv.classList.contains('from-hand') && ev.target.closest && ev.target.closest('.hand-wrap')) return;
-    if (!t || t.closest('.drawer, .scrim')) { pv.hidden = true; return; }
+    if (!t || (t.closest('.scrim') && !t.closest('.stashview'))) { pv.hidden = true; return; }
     const html = zoomHTML(zoomId(t));
     if (!html) { pv.hidden = true; return; }
     const hand = !!t.dataset.hand;
@@ -1579,7 +1583,9 @@
     const t = ev.target.closest('[data-act],[data-sel],[data-ui],[data-man]');
     if (!t) return;
     if (t.dataset.ui === 'closeinspect' && ev.target.closest('[data-stop]') && !ev.target.closest('.x-close')) return; // clicks inside the dialog
-    if (t.dataset.act !== undefined) { tryAct(app.actions_now[+t.dataset.act]); return; }
+    if (t.classList.contains('scrim') && ev.target.closest('[data-stop]')) return;
+    if (t.dataset.act !== undefined) { if (t.closest('.stashview')) app.stashView = null; tryAct(app.actions_now[+t.dataset.act]); return; }
+    if (t.dataset.ui && G.board.onUi(t.dataset.ui)) { render(); return; }
     if (t.dataset.man) { const a = JSON.parse(t.dataset.man); a.by = app.net ? app.net.seat : E().actor(S()); act(a); return; }
     if (t.dataset.sel) {
       if (t.closest('.scrim')) { app.inspect = t.dataset.sel; render(); return; } // attached card inside the inspector
@@ -1626,6 +1632,7 @@
     if (u === 'pile') {
       const p = +t.dataset.p;
       if (t.dataset.zone === 'stash' && app.tgt.stash && p !== S().active) { selectCard('stash'); return; }
+      if (t.dataset.zone === 'stash') { app.stashView = app.stashView === p ? null : p; app.drawer = null; render(); return; }
       const d = `pile:${t.dataset.zone}:${p}`;
       app.drawer = app.drawer === d ? null : d; render();
     }
@@ -1635,7 +1642,7 @@
   function onKey(ev) {
     if (ev.key !== 'Escape' || !app.state || app.overlay) return;
     if (app.confirm) { app.confirm = null; render(); return; }
-    if (app.inspect) app.inspect = null; else if (app.drawer) app.drawer = null; else if (app.sel) clearSel(); else return;
+    if (app.inspect) app.inspect = null; else if (app.stashView === 0 || app.stashView === 1) app.stashView = null; else if (app.drawer) app.drawer = null; else if (app.sel) clearSel(); else return;
     render();
   }
   async function onChange(ev) {
@@ -1650,6 +1657,8 @@
   }
 
   G.startUI = async function () {
+    G.board.init({ app, S, E, esc, ic, cardFace, artHTML, kindOf, costOf, stateCls, actsFor, fxList, kslug, canSeeHand, handOwner,
+      canAct: p => !remoteTurn(p) && canSeeHand(p), render: () => { if (app.state && !app.overlay) render(); } });
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
     document.addEventListener('keydown', onKey);
