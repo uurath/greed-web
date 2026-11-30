@@ -97,7 +97,7 @@
     function moveTo(s, uid, zone, where) {
       const o = s.objs[uid];
       removeFromZones(s, uid);
-      if (o.token) { delete s.objs[uid]; return; } // tokens leave play entirely
+      if (o.token) { const host = o.attachedTo && s.objs[o.attachedTo]; if (host) ['gear', 'bonded'].forEach(k => { if (host[k]) host[k] = host[k].filter(u => u !== uid); }); delete s.objs[uid]; return; } // tokens leave play entirely
       if (zone === 'party') creatureInit(o); else if (zone !== 'attached') { delete o.attachedTo; }
       if (zone !== 'attached') s.players[o.owner][zone][where === 'bottom' ? 'push' : (where === 'top' ? 'unshift' : 'push')](uid);
     }
@@ -118,9 +118,17 @@
       log(s, `${pname(s, o.owner)} stashes ${nameOf(s, uid)}${why ? ' (' + why + ')' : ''}.`, o.owner);
       if (H().onStash) H().onStash(s, api, o.owner, uid);
     }
+    // A token leaving play is gone for good: also take it off the creature it was attached to,
+    // so nothing points at a deleted card (Turtle Sage's shell on a Hero the Ritual Chamber exhausts).
+    function dropToken(s, uid) {
+      const o = s.objs[uid];
+      const host = o.attachedTo && s.objs[o.attachedTo];
+      if (host) ['gear', 'bonded'].forEach(k => { if (host[k]) host[k] = host[k].filter(u => u !== uid); });
+      removeFromZones(s, uid); delete s.objs[uid];
+    }
     function exhaustCard(s, uid, why) {
       const o = s.objs[uid];
-      if (o.token) { removeFromZones(s, uid); delete s.objs[uid]; return; }
+      if (o.token) { dropToken(s, uid); return; }
       moveTo(s, uid, 'exhausted');
       log(s, `${nameOf(s, uid)} is Exhausted${why ? ' (' + why + ')' : ''}.`, o.owner);
     }
@@ -990,7 +998,8 @@
         s.phase = 'combat';
         // forced attacks (Lillith's Charm)
         s.forced.filter(f => f.player === s.active).forEach(f => {
-          if (s.objs[f.uid] && alive(s, f.uid) && s.objs[f.target] && alive(s, f.target)) {
+          // both must still be in a Party Zone: a Charmed Hero that was Exhausted since (Ritual Chamber) can't be forced
+          if (zoneOf(s, f.uid) === 'party' && alive(s, f.uid) && zoneOf(s, f.target) === 'party' && alive(s, f.target)) {
             s.attacks.push({ uid: f.uid, target: f.target, forced: true });
             s.objs[f.uid].used.main = true;
             log(s, `${nameOf(s, f.uid)} is forced to attack ${nameOf(s, f.target)} (Charmed).`, s.active);
