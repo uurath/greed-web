@@ -412,5 +412,38 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
   const gOld = guildGain({ guildPerHeroes: 0 }, ['fili-fireforge', 'bonnie-big-back', 'gutsmack']);
   check('Guild switch off (2.3): 1 loot per different race at the end of the turn', gOld.length >= 1 && gOld.every(x => /Guild: Dwarf, Halfling/.test(x)), gOld);
 }
+// Disarmed (doc: "attached Items have no effect. Disarmed does not affect Armor."): Gear Attack goes, Gear Armor stays
+{
+  const s0 = game(['gutsmack'], ['zed-the-ripper'], [], ['helmet', 'one-handed-sword']);
+  const z = uidOf(s0, 1, 'zed-the-ripper');
+  equip(s0, 1, 'zed-the-ripper', 'helmet'); equip(s0, 1, 'zed-the-ripper', 'one-handed-sword');
+  const before = e.stats(s0, z);
+  s0.objs[z].conds.push({ name: 'Disarmed', until: null });
+  const after = e.stats(s0, z);
+  check('Disarmed: Gear Attack is switched off', after.attack === before.attack - 2, { before, after });
+  check('Disarmed: Gear Armor still counts', after.armorMax === before.armorMax, { before, after });
+}
+// Worm the Avarice (Nov 30 2026 fix): "Play Hero" and "Set face down as a Trap" are two different moves
+{
+  const s0 = game(['gutsmack'], ['zed-the-ripper'], ['worm-the-avarice']);
+  const w = toHand(s0, 0, 'worm-the-avarice');
+  const asHero = find(s0, a => a.type === 'play' && a.uid === w && !a.asTrap);
+  const asTrap = find(s0, a => a.type === 'play' && a.uid === w && a.asTrap);
+  check('Worm: both moves are offered', !!asHero && !!asTrap, e.legalActions(s0).filter(a => a.uid === w).map(a => a.label));
+  if (asHero && asTrap) {
+    const h = e.apply(s0, asHero), t = e.apply(s0, asTrap);
+    check('Worm: Play Hero puts it in the Party Zone', e.zoneOf(h, w) === 'party', e.zoneOf(h, w));
+    check('Worm: Set face down puts it in your Traps', e.zoneOf(t, w) === 'traps', e.zoneOf(t, w));
+    check('Worm: the two moves have different keys', G.moveKey(asHero) !== G.moveKey(asTrap));
+  }
+}
+// Room look-ups (Lightfist Inn, Fireforge Tavern, Stockade): only the owner reads which cards they looked at
+{
+  const en = G.createEngine(db, { startingHeroes: 4, roomsBeforeDraw: false });
+  let t = en.newGame({ seed: 5, decks: [{ start: ['gutsmack'], main: FILLER.concat(Array(6).fill('helmet')), ch1: 'enc-lightfist-inn', mids: MIDS, boss: 'enc-zayvrot-the-red-death' },
+    { start: ['zed-the-ripper'], main: FILLER.concat(Array(6).fill('helmet')), ch1: 'enc-stockade', mids: MIDS, boss: 'enc-zayvrot-the-red-death' }], first: 0 });
+  const looks = t.log.filter(l => /^Looks at/.test(l.text));
+  check('Room look-up: each look is logged as private to its owner', looks.length === 2 && looks.every(l => (l.only === 0 || l.only === 1) && l.only === l.p && /looks at the top 3 cards/.test(l.pub) && !/Helmet/.test(l.pub)), looks);
+}
 console.log(`\n${passes} passed, ${fails} failed.`);
 process.exit(fails ? 1 : 0);

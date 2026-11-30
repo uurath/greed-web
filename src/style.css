@@ -45,7 +45,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
 .btn { display: inline-flex; align-items: center; gap: .4em; border-radius: 9px; padding: 8px 14px; min-height: 40px;
   background: linear-gradient(#3a2e25, #2b221b); border: 1px solid var(--line); color: var(--ink); text-align: left; line-height: 1.2; }
 .btn:hover { border-color: var(--ink-faint); }
-.btn:disabled { opacity: .4; cursor: default; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .4; cursor: default; }
 .btn.gold { background: linear-gradient(#e7c068, #b8862f); border-color: #f0d390; color: #24170a; font-weight: 700;
   box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 4px 14px rgba(212,166,74,.25); }
 .btn.gold:hover { filter: brightness(1.06); }

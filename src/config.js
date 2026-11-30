@@ -1,8 +1,8 @@
-// Greed rules config. Numbers from the rules doc (2.5), the 2.2 rulings as
+// Greed rules config. Numbers from the rules doc (2.6), the 2.2 rulings as
 // switches, and sim-test knobs. Defaults always match the doc. Flip one from the
 // Rules flags screen to test the other answer.
 (function (G) {
-  G.RULES_VERSION = '2.5';
+  G.RULES_VERSION = '2.6';
 
   // [key, default, label, group, note]
   const FLAGS = [

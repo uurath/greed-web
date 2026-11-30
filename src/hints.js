@@ -4,8 +4,7 @@
 // scored in loot (loot, plus what your board and hand are worth, minus the same for them).
 // It never looks at hidden cards: the guess reshuffles the opponent's hand, deck and Traps.
 (function (G) {
-  const keyOf = a => JSON.stringify([a.type, a.mode || null, a.uid || null, a.target || null, a.id === undefined ? null : a.id]);
-  G.moveKey = keyOf;
+  const keyOf = a => G.moveKey(a); // engine.js
 
   // Returns { action, index, margin, alts } or null when there is nothing worth hinting.
   // margin = how much better (in loot) the hint scored than the next best move.

@@ -128,8 +128,8 @@
   };
   const i0 = (x, k) => x.kind === 'base' ? String(x[k] || 0) : sgn(x[k] || 0);
   function rowHTML(sp, k, name, icon, now, max, extra) {
-    const lines = sp.parts.filter((x, i) => i === 0 || x[k] || (x.kind === 'off' && k !== 'health'))
-      .map(x => `<li class="sp-${x.kind}"><span>${esc(x.label)}</span><b>${x.kind === 'off' ? 'no bonus' : i0(x, k)}</b></li>`).join('');
+    const lines = sp.parts.filter((x, i) => i === 0 || x[k] || (x.kind === 'off' && k === 'attack'))
+      .map(x => `<li class="sp-${x.kind}"><span>${esc(x.label)}</span><b>${x.kind === 'off' && !x[k] ? 'no bonus' : i0(x, k)}</b></li>`).join('');
     const head = max !== null && max !== undefined && now !== max ? `${now}<small> / ${max}</small>` : `${now}`;
     return `<div class="ss-row ss-${k}"><div class="ss-total">${K.ic(icon)}<span class="ss-name">${name}</span><b>${head}</b></div><ul>${lines}${extra || ''}</ul></div>`;
   }

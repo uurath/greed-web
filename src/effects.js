@@ -69,7 +69,8 @@
         const top = P.deck.splice(0, 3);
         const keep = [], bottom = [];
         top.forEach(u => (a.def(s, u).type === type ? keep : bottom).push(u));
-        a.log(s, `Looks at ${top.map(u => a.nameOf(s, u)).join(', ') || 'nothing'}.`, p);
+        // private: the cards that go back to the bottom stay secret from the other player
+        a.logPrivate(s, `Looks at ${top.map(u => a.nameOf(s, u)).join(', ') || 'nothing'}.`, `${a.pname(s, p)} looks at the top ${top.length} cards of their Main deck.`, p);
         keep.forEach(u => { P.stash.push(u); a.log(s, `${a.nameOf(s, u)} is stashed (${label}).`, p); if (H.onStash) H.onStash(s, a, p, u); }); // a stash on your turn counts (Bonnie)
         bottom.forEach(u => P.deck.push(u));
       },
@@ -365,7 +366,9 @@
   H.cards['rix-the-ready'] = {
     onPlay(s, a, p, uid) {
       const P = s.players[p];
-      const gear = P.stash.filter(u => a.def(s, u).isGear && Math.max(0, a.cost(s, u, p) - 2) <= P.loot);
+      // Equip (2) still follows the Gear's class (a Wizard-only Gear can't go on Rix, a Warrior)
+      const cls = a.heroClass(s, uid);
+      const gear = P.stash.filter(u => { const d = a.def(s, u); return d.isGear && (!d.cls || d.cls === 'Neutral' || d.cls === cls) && Math.max(0, a.cost(s, u, p) - 2) <= P.loot; });
       a.ask(s, p, 'Rix the Ready On Play: Equip (2) a Gear from your Stash to Rix?', cardOpts(s, a, gear).concat([{ id: 'skip', label: 'No' }]), 'equipX', { host: uid, x: 2 });
     },
   };
@@ -519,7 +522,7 @@
     let b = 0;
     const disarmed = a.hasCond(o, 'Disarmed');
     const gear = disarmed ? [] : (o.gear || []).map(g => a.def(s, g).id);
-    if (!isReaction && d.id === 'fili-fireforge') b += (o.gear || []).length;
+    if (!isReaction && d.id === 'fili-fireforge' && !disarmed) b += (o.gear || []).length; // 2.6: no bonus while Disarmed
     if (isReaction && gear.includes('whip')) b += 1;
     if (isReaction && gear.includes('spear')) b += 2;
     const sub = o.subclass ? a.def(s, o.subclass).id : null;
