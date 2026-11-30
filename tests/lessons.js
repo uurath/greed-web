@@ -52,6 +52,9 @@ check(s0.players[0].loot === 5 && s0.players[1].loot === 8, `you 5 loot, the AI 
 check(s0.players[1].party.length === 1 && e.nameOf(s0, s0.players[1].party[0]) === 'Rix the Ready', 'the AI has one Hero left: Rix the Ready');
 check(s0.log.length === 1 && /Lesson 2/.test(s0.log[0].text), 'the log starts fresh');
 
+// Draw Phase exhaust of Fireball: 1 loot in the real game (half of printed 3). With exhaustPlayCost (Proposed 2.7) it pays 2,
+// so every loot number after it is 1 higher.
+const X = e.api.exhaustValue(s0, 'u38') - 1;
 const choice = L.steps[L.index('allin')];
 for (const level of ['easy', 'normal', 'default', 'hard']) {
   [0, 1].forEach(k => {
@@ -60,14 +63,14 @@ for (const level of ['easy', 'normal', 'default', 'hard']) {
     check(r.s.winner && r.s.winner.player === 0 && /0 loot/.test(r.s.winReason), `${tag}: you win by drain (${r.s.winReason}, turn ${r.s.turn})`);
     const sn = r.snaps;
     if (level !== 'normal') return;
-    check(sn.laststand && sn.laststand.loot[0] === 10 && sn.laststand.loot[1] === 6 && /you have 10, the AI has 6/.test(sn.laststand.text), `${tag}: Last stand text quotes 10 vs 6 (${sn.laststand && sn.laststand.loot})`);
+    check(sn.laststand && sn.laststand.loot[0] === 10 + X && sn.laststand.loot[1] === 6 && new RegExp(`you have ${10 + X}, the AI has 6`).test(sn.laststand.text), `${tag}: Last stand text quotes ${10 + X} vs 6 (${sn.laststand && sn.laststand.loot})`);
     check(sn.allin && /5 Armor and 5 Health: 10 to get through/.test(sn.allin.text), `${tag}: Rix has 5 Armor and 5 Health (${sn.allin && sn.allin.text.slice(0, 60)})`);
     if (k === 0) {
-      check(sn.after && sn.after.loot[0] === 4 && sn.after.loot[1] === 4, `${tag}: turn 19 you 4, AI 4, after Hero kill and Zombie (${sn.after && sn.after.loot})`);
-      check(r.s.turn === 20 && r.s.players[0].loot === 4, `${tag}: won as turn 20 began, with 4 loot (${r.s.turn}, ${r.s.players[0].loot})`);
+      check(sn.after && sn.after.loot[0] === 4 + X && sn.after.loot[1] === 4, `${tag}: turn 19 you ${4 + X}, AI 4, after Hero kill and Zombie (${sn.after && sn.after.loot})`);
+      check(r.s.turn === 20 && r.s.players[0].loot === 4 + X, `${tag}: won as turn 20 began, with ${4 + X} loot (${r.s.turn}, ${r.s.players[0].loot})`);
       check(!r.seen.includes('hunt') && r.seen.includes('counters'), `${tag}: the counter steps came up, the turn-19 hunt didn't`);
     } else {
-      check(sn.after && sn.after.loot[0] === 10, `${tag}: you kept 10 loot (${sn.after && sn.after.loot})`);
+      check(sn.after && sn.after.loot[0] === 10 + X, `${tag}: you kept ${10 + X} loot (${sn.after && sn.after.loot})`);
       check(r.s.turn === 22 && r.s.players[0].loot > 10, `${tag}: won as turn 22 began, with more loot (${r.s.turn}, ${r.s.players[0].loot})`);
       check(r.seen.includes('hunt') && !r.seen.includes('counters'), `${tag}: the hunt came up, the counter steps didn't`);
     }

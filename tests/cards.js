@@ -136,22 +136,42 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
   toHand(s, 0, 'fireball');
   check('Fireball: Warriors can\'t cast it', !find(s, a => a.type === 'play' && e.def(s, a.uid).id === 'fireball'));
 }
-{
+{ // Fireball (from Mitch, Nov 30 2026): Main Action, 1 damage to all Heroes per 5 loot the opponent is ahead
   let s = game(['phoenix', 'rix-the-ready'], ['bonnie-big-back', 'fili-fireforge'], ['fireball']);
   clearRooms(s);
+  s.players[0].loot = 10; s.players[1].loot = 25;
   const fb = toHand(s, 0, 'fireball');
-  const ph = uidOf(s, 0, 'phoenix'), fili = uidOf(s, 1, 'fili-fireforge');
+  const ph = uidOf(s, 0, 'phoenix'), rix = uidOf(s, 0, 'rix-the-ready'), fili = uidOf(s, 1, 'fili-fireforge'), bon = uidOf(s, 1, 'bonnie-big-back');
   const cast = find(s, a => a.type === 'play' && a.uid === fb && a.target === ph);
   check('Fireball: Phoenix can cast it', !!cast);
   s = e.apply(s, cast);
-  check('Fireball: uses Phoenix\'s Quick Action', s.objs[ph].used.quick === true);
-  const arm = e.armorNow(s, fili), h0 = hp(s, fili);
-  s = choose(s, fili);
-  check('Fireball: starts the Combat Phase, no damage yet', s.phase === 'combat' && hp(s, fili) === h0);
+  check('Fireball: uses Phoenix\'s Main Action (so no Melee)', s.objs[ph].used.main === true && !find(s, a => a.type === 'attack' && a.uid === ph));
+  const arm = e.armorNow(s, fili), h0 = [ph, rix, fili, bon].map(u => hp(s, u));
+  check('Fireball: starts the Combat Phase, no damage yet', s.phase === 'combat' && hp(s, fili) === h0[2]);
   s = toReaction(s);
   check('Fireball: the defender gets a Reaction Phase', s.phase === 'reaction');
   s = done(s);
-  check('Fireball: 4 magic damage with Phoenix, through Armor, after Reactions', h0 - hp(s, fili) === 4 && e.armorNow(s, fili) === arm, { took: h0 - hp(s, fili) });
+  // paid 3: 7 vs 25 = 18 ahead = 3 damage, +1 Phoenix = 4 to every Hero, through Armor
+  const took = [ph, rix, fili, bon].map((u, i) => h0[i] - hp(s, u));
+  check('Fireball: 18 loot behind = 3 damage +1 Phoenix to every Hero (both sides), through Armor', took.every(x => x === 4) && e.armorNow(s, fili) === arm, took);
+}
+{
+  let s = game(['phoenix'], ['bonnie-big-back'], ['fireball']);
+  clearRooms(s);
+  s.players[0].loot = 20; s.players[1].loot = 26;
+  const fb = toHand(s, 0, 'fireball'), ph = uidOf(s, 0, 'phoenix');
+  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === fb && a.target === ph));
+  check('Fireball: less than 5 loot behind after paying (17 vs 26 is 9: 1 damage), still hits', (s.spellHits || []).length === 2 && s.spellHits.every(h => h.dmg === 2), s.spellHits);
+  let t = game(['phoenix'], ['bonnie-big-back'], ['fireball']);
+  t.players[0].loot = 20; t.players[1].loot = 20;
+  const fb2 = toHand(t, 0, 'fireball');
+  t = e.apply(t, find(t, a => a.type === 'play' && a.uid === fb2));
+  check('Fireball: not behind = no damage, no combat', !(t.spellHits || []).length && t.phase === 'precombat' && t.log.some(l => /deals no damage/.test(l.text)));
+}
+{
+  let s = game(['rix-the-ready', 'ghost-girl'], ['bonnie-big-back'], ['fireball']);
+  const fb = toHand(s, 0, 'fireball');
+  check('Ghost Girl: a Warrior may cast a Wizard Spell while she is in play', !!find(s, a => a.type === 'play' && a.uid === fb && a.target === uidOf(s, 0, 'rix-the-ready')));
 }
 {
   let s = game(['rix-the-ready', 'bonnie-big-back'], ['fili-fireforge', 'gutsmack'], ['heal']);
@@ -195,16 +215,14 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
   s = e.apply(s, set);
   check('Trap: setting it costs nothing', s.players[0].loot === 1 && s.players[0].traps.includes(t), s.players[0].loot);
 }
-{ // Fireball on the first player's first turn: monsters only. Same-name targets get told apart.
+{ // Same-name options get told apart (two copies of a Hero, with uniqueHeroes off)
+  const e2 = G.createEngine(db, Object.assign({}, OLD, { uniqueHeroes: false }));
   const deck = (start, extra) => ({ start, main: (extra || []).concat(FILLER).slice(0, 36), ch1: 'enc-stockade', mids: MIDS, boss: 'enc-zayvrot-the-red-death' });
-  let s = e.newGame({ seed: 7, decks: [deck(['phoenix', 'rix-the-ready'], ['fireball']), deck(['bonnie-big-back', 'fili-fireforge'])], first: 0 });
-  let guard = 0;
-  while (!(s.phase === 'precombat' && !s.pending) && guard++ < 20) { const A = e.legalActions(s); s = e.apply(s, A.find(a => a.type === 'dungeon' && a.mode === 'stay') || A[0]); }
-  const fb = toHand(s, 0, 'fireball'), ph = uidOf(s, 0, 'phoenix');
-  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === fb && a.target === ph));
+  let s = e2.newGame({ seed: 7, decks: [deck(['lizardman', 'lizardman']), deck(['bonnie-big-back'])], first: 0 });
+  s.objs[s.players[0].party[1]].damage = 3;
+  G.handlers.encounters['enc-ambush-at-the-inn'].onFlip(s, e2.api, 0);
   const opts = s.pending ? s.pending.options : [];
-  check('Fireball turn 1: only monsters can be targeted', opts.length > 0 && opts.every(o => s.objs[o.id].kind === 'monster'), opts.map(o => o.label));
-  check('Same-name targets have different labels', new Set(opts.map(o => o.label)).size === opts.length, opts.map(o => o.label));
+  check('Same-name targets have different labels', opts.length === 2 && new Set(opts.map(o => o.label)).size === 2, opts.map(o => o.label));
 }
 { // A prompt with only a "No" button is answered for you (Rix the Ready with an empty Stash)
   let s = game(['bonnie-big-back'], ['gutsmack', 'fili-fireforge'], ['rix-the-ready']);
@@ -460,6 +478,205 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
     { start: ['zed-the-ripper'], main: FILLER.concat(Array(6).fill('helmet')), ch1: 'enc-stockade', mids: MIDS, boss: 'enc-zayvrot-the-red-death' }], first: 0 });
   const looks = t.log.filter(l => /^Looks at/.test(l.text));
   check('Room look-up: each look is logged as private to its owner', looks.length === 2 && looks.every(l => (l.only === 0 || l.only === 1) && l.only === l.p && /looks at the top 3 cards/.test(l.pub) && !/Helmet/.test(l.pub)), looks);
+}
+// ===== Mitch's reports and Proposed 2.7 (Nov 30 2026) =====
+// End the turn with no attacks and run the End Phase up to the first prompt
+const endTurn = s => e.apply(s, find(s, a => a.type === 'endTurn'));
+function toStash(s, p, id) { const P = s.players[p]; const u = P.stash.find(x => s.objs[x].id === id) || fromAnywhere(s, p, id); if (!P.stash.includes(u)) P.stash.push(u); return u; }
+// Ashe Nightshade: Quick Action (from Mitch, Nov 30 2026)
+{
+  let s = game(['ashe-nightshade'], ['bonnie-big-back'], ['sickle']);
+  const ashe = uidOf(s, 0, 'ashe-nightshade'), sk = toHand(s, 0, 'sickle');
+  const ab = find(s, a => a.type === 'ability' && a.mode === 'ashe-nightshade');
+  check('Ashe: her Action shows up as a Quick Action move', !!ab, e.legalActions(s).filter(a => a.source === ashe).map(a => a.label));
+  s = e.apply(s, ab);
+  s = choose(s, sk);
+  check('Ashe: the card is stashed and both players lose 2 loot', s.players[0].stash.includes(sk) && s.players[0].loot === 18 && s.players[1].loot === 18, s.players.map(P => P.loot));
+  check('Ashe: it used her Quick Action, so not twice a turn', s.objs[ashe].used.quick && !find(s, a => a.type === 'ability' && a.mode === 'ashe-nightshade'));
+  check('Ashe: she can still make her Main Action, Melee', !!find(s, a => a.type === 'attack' && a.uid === ashe));
+}
+// Bonnie Big Back: Main Action, Equip (1) to this Hero
+{
+  let s = game(['bonnie-big-back'], ['gutsmack'], ['one-handed-sword']);
+  const bon = uidOf(s, 0, 'bonnie-big-back'), sw = fromAnywhere(s, 0, 'one-handed-sword');
+  s.players[0].stash.push(sw);
+  const ab = find(s, a => a.type === 'ability' && a.mode === 'bonnie-big-back');
+  check('Bonnie: Main Action, Equip (1) shows up with Gear in the Stash', !!ab);
+  s = e.apply(s, ab);
+  check('Bonnie: sword equipped for 1 loot (2 - 1), Main Action used', s.objs[bon].gear.includes(sw) && s.players[0].loot === 19 && s.objs[bon].used.main && !find(s, a => a.type === 'attack' && a.uid === bon), s.players[0].loot);
+}
+// Proposed 2.7: only 1 copy of each Hero in your Party Zone
+{
+  const s = game(['gutsmack'], ['bonnie-big-back'], ['gutsmack']);
+  const g2 = s.players[0].hand.concat(s.players[0].deck).find(u => s.objs[u].id === 'gutsmack' && !s.players[0].party.includes(u));
+  toHand(s, 0, 'gutsmack');
+  check('Unique Heroes: a 2nd Gutsmack can\'t be played', !find(s, a => a.type === 'play' && a.uid === g2));
+  check('Unique Heroes: the card says why', /1 copy of each Hero/.test(e.whyNot(s, g2)), e.whyNot(s, g2));
+  const e2 = G.createEngine(db, Object.assign({}, OLD, { uniqueHeroes: false }));
+  check('Unique Heroes off: the 2nd copy can be played', !!e2.legalActions(s).find(a => a.type === 'play' && a.uid === g2));
+}
+// Proposed 2.7: Heroes can't be stashed
+{
+  let s = game(['gutsmack'], ['bonnie-big-back'], ['rix-the-ready', 'backpack']);
+  const rix = toHand(s, 0, 'rix-the-ready'), bp = toHand(s, 0, 'backpack');
+  s.phase = 'draw';
+  const A = e.legalActions(s);
+  check('No stash: the Draw Phase offers exhaust but not stash for a Hero', !A.some(a => a.mode === 'stash' && a.uid === rix) && A.some(a => a.mode === 'exhaust' && a.uid === rix));
+  s.phase = 'precombat';
+  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === bp));
+  check('No stash: Backpack doesn\'t offer the Hero', !s.pending || !s.pending.options.some(o => o.id === rix), s.pending && s.pending.options);
+}
+// Draw Phase exhaust: half the cost to play before discounts (Proposed 2.7), never lowered by Fili
+{
+  const eP = G.createEngine(db, Object.assign({}, OLD, { costPlus: 1, exhaustPlayCost: true }));
+  const eD = G.createEngine(db, Object.assign({}, OLD, { costPlus: 1, exhaustPlayCost: false }));
+  const s = game(['fili-fireforge'], ['bonnie-big-back'], ['full-plate', 'gladiator']);
+  const fp = toHand(s, 0, 'full-plate'), gl = toHand(s, 0, 'gladiator');
+  check('Exhaust: Full-plate (printed 3, shows 4) gives 2 with exhaustPlayCost', eP.api.exhaustValue(s, fp) === 2, eP.api.exhaustValue(s, fp));
+  check('Exhaust: Gladiator (printed 4, shows 5) gives 2', eP.api.exhaustValue(s, gl) === 2);
+  check('Exhaust: the 2.6 rule (half printed) gives 1 for Full-plate, even with Fili in play', eD.api.exhaustValue(s, fp) === 1);
+  check('Fili: Gear costs 1 less to play (Full-plate 3 + 1 test - 1 = 3), and the coin compares to 4', eP.api.cost(s, fp, 0) === 3 && eP.listCost(s, fp) === 4);
+  s.phase = 'draw';
+  check('Exhaust: the move label says 2 loot', eP.legalActions(s).some(a => a.mode === 'exhaust' && a.uid === fp && /for 2 loot/.test(a.label)));
+}
+// "Can't play it now" reasons (Mitch: Full-plate and Stash Actions not working)
+{
+  let s = game(['zed-the-ripper'], ['bonnie-big-back'], ['full-plate', 'helmet']);
+  const fp = toHand(s, 0, 'full-plate');
+  check('Why not: Full-plate with no Warrior says Warrior only', /Warrior only/.test(e.whyNot(s, fp)), e.whyNot(s, fp));
+  let t = game(['rix-the-ready'], ['bonnie-big-back'], ['full-plate', 'battle-axe']);
+  const fp2 = toStash(t, 0, 'full-plate');
+  check('Stash Action: Full-plate in the Stash can be equipped to a Warrior', !!find(t, a => a.type === 'stashPlay' && a.uid === fp2));
+  const ax = toHand(t, 0, 'battle-axe');
+  t = e.apply(t, find(t, a => a.type === 'play' && a.uid === ax)); // uses Rix's Quick Action
+  check('Why not: after the Quick Action is used, the Stash card says so', !find(t, a => a.uid === fp2) && /Quick Action/.test(e.whyNot(t, fp2)), e.whyNot(t, fp2));
+  const sk = toStash(t, 0, 'helmet');
+  check('Why not: a Stash card with no Stash Action says which cards can be played from the Stash', /Only some cards/.test(e.whyNot(t, sk)), e.whyNot(t, sk));
+}
+// ---- Mitch's Neutral Heroes (Neutral Cards doc, Nov 30 2026)
+{
+  const s = game(['ghost-boy', 'ghost-girl'], ['bonnie-big-back']);
+  check('Ghost Boy: +2 Attack while you control Ghost Girl (2 + 2)', e.stats(s, uidOf(s, 0, 'ghost-boy')).attack === 4);
+  const t = game(['ghost-boy'], ['bonnie-big-back']);
+  check('Ghost Boy: 2 Attack alone', e.stats(t, uidOf(t, 0, 'ghost-boy')).attack === 2);
+}
+{
+  let s = game(['krag-the-crabman'], ['bonnie-big-back'], ['ghost-girl', 'ghost-boy']);
+  const gg = toHand(s, 0, 'ghost-girl');
+  const P0 = s.players[0], gb = P0.hand.concat(P0.deck).find(u => s.objs[u].id === 'ghost-boy');
+  P0.hand = P0.hand.filter(u => u !== gb); P0.deck = P0.deck.filter(u => u !== gb); P0.deck.push(gb); // Ghost Boy waits in the deck
+  const h0 = s.players[0].hand.length;
+  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === gg));
+  if (s.pending && s.pending.handler === 'ghostBoy') s = e.apply(s, find(s, a => a.type === 'choose'));
+  check('Ghost Girl On Play: Ghost Boy comes into play from the deck', s.players[0].party.some(u => s.objs[u].id === 'ghost-boy'));
+  check('Ghost Girl On Play: you draw for each Hero (hand -1 +1 +1)', s.players[0].hand.length === h0 + 1, s.players[0].hand.length - h0);
+}
+{
+  let s = game(['gutsmack'], ['lizardman-priest'], []);
+  clearRooms(s);
+  G.handlers.cards['lizardman-priest'].onPlay(s, e.api, 1);
+  const sol = s.players[1].party.find(u => s.objs[u].kind === 'token');
+  const st = sol && e.stats(s, sol);
+  check('Lizardman Priest On Play: a 4 Health, 0 Attack, 4 Armor Beast Soldier', !!sol && st.maxHealth === 4 && st.attack === 0 && st.armorMax === 4 && e.def(s, sol).tribeBase === 'Beast');
+  const lp = uidOf(s, 1, 'lizardman-priest'), gut = uidOf(s, 0, 'gutsmack');
+  s.objs[lp].damage = 5;
+  s = toReaction(attack(s, gut, lp));
+  const g = find(s, a => a.type === 'cardReaction' && a.mode === 'guard' && a.uid === sol);
+  check('Soldier: Guard 1 offers to take the hit on the Lizardman Priest', !!g, e.legalActions(s).map(a => a.label));
+  const heal = find(s, a => a.type === 'cardReaction' && a.mode === 'lizardman-priest' && a.id === lp);
+  check('Lizardman Priest: Reaction, heal a creature by 3', !!heal);
+  s = e.apply(s, heal);
+  check('Lizardman Priest: healed 3 (5 damage to 2)', s.objs[lp].damage === 2, s.objs[lp].damage);
+  s = done(e.apply(s, g));
+  check('Soldier: Guard 1 takes the 3 damage hit, 1 less (2 to its Armor)', tookCombat(s, sol) === 2 && tookCombat(s, lp) === 0, { sol: tookCombat(s, sol) });
+}
+{
+  let s = game(['turtle-sage', 'krag-the-crabman'], ['bonnie-big-back'], []);
+  clearRooms(s);
+  const ts = uidOf(s, 0, 'turtle-sage'), krag = uidOf(s, 0, 'krag-the-crabman');
+  s.objs[ts].damage = 10;
+  s = endTurn(s);
+  check('Turtle Sage On Death: asks to attach its Armor for 1 loot', s.pending && s.pending.handler === 'turtleShell' && s.pending.player === 0, s.pending && s.pending.prompt);
+  const before = s.players[0].loot, arm0 = e.stats(s, krag).armorMax;
+  s = choose(s, krag);
+  check('Turtle Sage On Death: +2 Armor on Krag for 1 loot', e.stats(s, krag).armorMax === arm0 + 2 && s.players[0].loot === before - 1, { arm: e.stats(s, krag).armorMax, loot: s.players[0].loot - before });
+}
+{
+  let s = game(['ghoul-knight'], ['bonnie-big-back'], ['zombie', 'zombie']);
+  clearRooms(s);
+  const z = toStash(s, 0, 'zombie');
+  const z2 = toStash(s, 0, 'zombie');
+  const gk = uidOf(s, 0, 'ghoul-knight');
+  s.objs[gk].damage = 10;
+  s = endTurn(s);
+  check('Ghoul Knight On Death: Rally (2) a Companion from the Stash', s.pending && s.pending.handler === 'rallyX', s.pending && s.pending.prompt);
+  const l0 = s.players[0].loot;
+  s = choose(s, z);
+  check('Ghoul Knight On Death: Zombie comes in for 0 loot (1 - 2)', s.players[0].party.includes(z) && s.players[0].loot === l0, s.players[0].loot - l0);
+}
+{
+  let s = game(['krag-the-crabman'], ['bonnie-big-back'], ['ghoul-knight', 'zombie']);
+  const z = toStash(s, 0, 'zombie');
+  const gk = toHand(s, 0, 'ghoul-knight');
+  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === gk));
+  check('Ghoul Knight On Play: Rally prompt', s.pending && s.pending.handler === 'rallyX');
+  s = choose(s, z);
+  check('Ghoul Knight On Play: Rally pays full cost (1)', s.players[0].party.includes(z) && s.players[0].loot === 19, s.players[0].loot);
+}
+{
+  let s = game(['thalwen-redwood', 'turtle-sage'], ['bonnie-big-back'], ['heal', 'sickle']);
+  clearRooms(s);
+  const th = uidOf(s, 0, 'thalwen-redwood'), bon = uidOf(s, 1, 'bonnie-big-back');
+  const sk = toHand(s, 0, 'sickle');
+  const ab = find(s, a => a.type === 'ability' && a.mode === 'thalwen-redwood');
+  check('Thalwen: Free Action, add a card from your hand to your Stash', !!ab);
+  s = choose(e.apply(s, ab), sk);
+  check('Thalwen: stashed, and only once a turn', s.players[0].stash.includes(sk) && !find(s, a => a.type === 'ability' && a.mode === 'thalwen-redwood'));
+  const hl = toStash(s, 0, 'heal');
+  s.objs[uidOf(s, 0, 'turtle-sage')].damage = 5;
+  s = attack(s, th, bon);
+  check('Thalwen When Attacking: offers Heal from the Stash (Turtle Sage lets you play Priest Spells)', s.pending && s.pending.handler === 'thalwenSpell' && s.pending.options.some(o => o.id === hl), s.pending && s.pending.prompt);
+}
+{
+  let s = game(['rix-the-ready', 'krag-the-crabman'], ['bonnie-big-back'], ['bombur-stoutaxe', 'ring-armor', 'helmet', 'sickle']);
+  const ra = fromAnywhere(s, 0, 'ring-armor'); s.players[0].exhausted.push(ra);
+  const bb = toHand(s, 0, 'bombur-stoutaxe');
+  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === bb));
+  check('Bombur On Play: a Gear goes from Exhausted to Stash', s.players[0].stash.includes(ra), s.players[0].stash.map(u => s.objs[u].id));
+  const hm = toHand(s, 0, 'helmet'), sk = toHand(s, 0, 'sickle');
+  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === hm && a.target === uidOf(s, 0, 'rix-the-ready')));
+  const second = find(s, a => a.type === 'play' && a.uid === sk);
+  check('Bombur: a 2nd Gear from hand, for 2 extra (Sickle 1 + 2 = 3)', !!second && /\(3 loot\)/.test(second.label), second && second.label);
+  const t = game(['rix-the-ready', 'krag-the-crabman'], ['bonnie-big-back'], ['helmet', 'sickle']);
+  let t2 = e.apply(t, find(t, a => a.type === 'play' && a.uid === toHand(t, 0, 'helmet')));
+  const sk2 = toHand(t2, 0, 'sickle');
+  check('Without Bombur: no 2nd Gear', !find(t2, a => a.type === 'play' && a.uid === sk2));
+}
+{
+  let s = game(['pip-cogwhistle'], ['bonnie-big-back'], ['backpack', 'helmet']);
+  const bp = toStash(s, 0, 'backpack');
+  const hm = toStash(s, 0, 'helmet');
+  check('Pip: Items from the Stash (Backpack)', !!find(s, a => a.type === 'stashPlay' && a.mode === 'pip' && a.uid === bp));
+  check('Pip: Gear from the Stash at full cost (Helmet)', !!find(s, a => a.type === 'stashPlay' && a.mode === 'pip' && a.uid === hm));
+}
+{
+  let s = game(['bree-tealeaf'], ['bonnie-big-back', 'gutsmack']);
+  clearRooms(s);
+  const br = uidOf(s, 0, 'bree-tealeaf'), bon = uidOf(s, 1, 'bonnie-big-back');
+  s.objs[bon].damage = 8; s.objs[bon].armorDmg = 3; // 2 Health, no Armor left
+  s = toReaction(attack(s, br, bon));
+  check('Bree: Counterattacks can\'t target her', !find(s, a => a.type === 'counter' && a.target === br));
+  const h0 = s.players[0].hand.length;
+  s = done(s);
+  check('Bree: defeats a Hero, so you draw a card', s.log.some(l => /Bree Tealeaf defeated a Hero/.test(l.text)) && s.players[0].hand.length >= h0 + 1);
+}
+{
+  let s = game(['grace-bennett'], ['bonnie-big-back'], ['zombie', 'zombie']);
+  clearRooms(s);
+  const z = toHand(s, 0, 'zombie');
+  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === z));
+  check('Grace: 1st Companion each turn gives 1 loot (pay 1, get 1)', s.players[0].loot === 20, s.players[0].loot);
+  check('Grace: that Companion may attack the turn it is played', !!find(s, a => a.type === 'attack' && a.uid === z));
 }
 console.log(`\n${passes} passed, ${fails} failed.`);
 process.exit(fails ? 1 : 0);

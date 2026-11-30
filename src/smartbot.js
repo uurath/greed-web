@@ -76,11 +76,47 @@
         if (hp <= roomThreat(s, p) + 1 && dmg > 0) v = 3 + dmg * 0.3 - c;
         else if (d.id === 'barbarian') v = 0.5 - c * 0.5;
         else v = -99;
-      } else if (d.id === 'backpack') v = 0.5;
+      } else if (d.type === 'Companion') {
+        // a body for its cost (1 loot = 1 Attack or 1 Armor); Grace Bennett pays 1 back for the first
+        v = (d.attack || 0) * 0.9 + (d.armor || 0) * 0.5 + (d.health || 0) * 0.15 - c * 0.8;
+        if (hasLive(s, p, 'grace-bennett') && !(s.flags.grace && s.flags.grace[p])) v += 1;
+      } else if (d.id === 'fireball') v = fireballValue(s, p, a, c);
+      else if (d.id === 'backpack') v = 0.5;
       else if (d.id === 'flint-and-steel') v = s.players[p].stash.some(u => A.def(s, u).type === 'Item') ? 0.5 : -99;
       else if (d.id === 'belt-pouch') v = -99;
       else v = -99; // manual-only effects: skip
       return v;
+    }
+
+    const hasLive = (s, p, id) => myHeroes(s, p).some(u => A.def(s, u).id === id);
+    // Fireball (Mitch, Nov 30 2026): N damage to every Hero, N = 1 per 5 loot the opponent is ahead after paying
+    function fireballValue(s, p, a, c) {
+      const q = 1 - p, n = G.fireballDamage ? G.fireballDamage(s, A, p, c) : 0;
+      if (!n) return -99;
+      let v = -c;
+      const hit = (u, sign) => {
+        const left = A.health(s, u); // magic goes through Armor (Banshee's doesn't)
+        if (n >= left) v += sign * VAL_KILL_HERO; else v += sign * n * 0.35;
+      };
+      myHeroes(s, q).forEach(u => hit(u, 1));
+      myHeroes(s, p).forEach(u => hit(u, -1));
+      v -= A.stats(s, a.target).attack * 0.3; // the caster gives up its Main Action, Melee
+      return v;
+    }
+    // Hero abilities: Ashe Nightshade, Bonnie Big Back, Thalwen Redwood
+    function abilityValue(s, p, a) {
+      const P = s.players[p], q = 1 - p;
+      const useful = P.hand.some(u => { const d = A.def(s, u); return d.type !== 'Hero' && ((d.isGear && d.stashEquip) || (d.type === 'Companion' && d.tribeBase === 'Undead')); });
+      if (a.mode === 'ashe-nightshade') {
+        if (s.players[q].loot <= 2) return 50; // drains them to 0
+        return useful && P.loot - 2 >= opts.reserve + 2 && s.players[q].loot < P.loot ? 0.4 : -99;
+      }
+      if (a.mode === 'thalwen-redwood') return useful ? 0.4 : -99;
+      if (a.mode === 'bonnie-big-back') {
+        const best = P.stash.filter(u => A.def(s, u).isGear).map(u => gearValue(s, p, A.def(s, u), a.uid) * 1.6 - Math.max(0, A.cost(s, u, p) - 1));
+        return Math.max(-99, ...best) - 1.5; // she gives up her Main Action, Melee
+      }
+      return -99;
     }
 
     // plan this turn's attacks one at a time, tracking planned damage
@@ -175,12 +211,18 @@
           return cheap[0] || opt('keep') || acts[acts.length - 1];
         }
         case 'trollPick': return byHP(acts, false)[0]; // opponent picks: finish the weakest
-        case 'stashFromHand': {
+        case 'asheStash': case 'stashFromHand': {
           const g = non.find(a => { const d = A.def(s, a.id); return d && d.isGear && d.stashEquip; });
           if (pd.handler === 'stashFromHand' && pd.prompt.indexOf('Floating Eye') >= 0) return g || opt('skip') || acts[0];
           return g || non[0] || acts[0];
         }
-        case 'equipX': case 'goblinStash': case 'addToHand': {
+        case 'turtleShell': { // the Hero with the most Health left wears it longest
+          const h = non.slice().sort((x, y) => A.health(s, y.id) - A.health(s, x.id))[0];
+          return h || acts[0];
+        }
+        case 'rallyX': return non.length && s.players[p].loot > opts.reserve ? non[0] : (opt('skip') || acts[0]);
+        case 'thalwenSpell': return non[0] || acts[0];
+        case 'equipX': case 'goblinStash': case 'addToHand': case 'gearToStash': {
           const sorted = non.slice().sort((x, y) => (A.def(s, y.id).cost || 0) - (A.def(s, x.id).cost || 0));
           return sorted[0] || acts[0];
         }
@@ -222,6 +264,7 @@
         const plays = acts.filter(a => a.type === 'play' || a.type === 'stashPlay');
         let best = null, bv = 0;
         plays.forEach(a => { const v = playValue(s, p, a); if (v > bv) { bv = v; best = a; } });
+        acts.filter(a => a.type === 'ability').forEach(a => { const v = abilityValue(s, p, a); if (v > bv) { bv = v; best = a; } });
         if (best) return best;
       }
       if (s.phase === 'precombat' || s.phase === 'combat') {

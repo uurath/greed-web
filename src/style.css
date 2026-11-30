@@ -489,6 +489,7 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .flag input[type=number] { width: 80px; } .flag input[type=text] { width: 150px; }
 .menu details > summary { cursor: pointer; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-dim); padding: 6px 0; }
 .note { font-size: 13px; color: var(--ink-faint); }
+.note.why-not { color: var(--ember); border-left: 3px solid var(--ember); padding-left: 8px; margin: 8px 0; }
 
 /* mode and AI level pickers (setup) */
 .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
