@@ -520,7 +520,7 @@
     let b = 0;
     const disarmed = a.hasCond(o, 'Disarmed');
     const gear = disarmed ? [] : (o.gear || []).map(g => a.def(s, g).id);
-    if (!isReaction && d.id === 'fili-fireforge') b += (o.gear || []).length;
+    if (!isReaction && d.id === 'fili-fireforge' && !disarmed) b += (o.gear || []).length; // 2.6: no bonus while Disarmed
     if (isReaction && gear.includes('whip')) b += 1;
     if (isReaction && gear.includes('spear')) b += 2;
     const sub = o.subclass ? a.def(s, o.subclass).id : null;
