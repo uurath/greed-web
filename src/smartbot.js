@@ -27,6 +27,18 @@
         'enc-the-loot-goblin': 0, 'enc-bellowing-pit': 8 * alive / 2, 'enc-zayvrot-the-red-death': 5 };
       return alive ? (map[e.id] || 3) : 0;
     }
+    // True when this turn's End Phase from our own room is likely to kill all our Heroes.
+    // Den of Scattered Bones: each Hero that can attack should clear 1 Skeleton first.
+    function lethalRoom(s, p) {
+      const hs = myHeroes(s, p);
+      if (!hs.length) return false;
+      const e = s.players[p].encounter;
+      let threat = roomThreat(s, p);
+      if (e && e.id === 'enc-den-of-scattered-bones') threat -= hs.filter(h => A.stats(s, h).attack > 0 && s.objs[h].entered !== s.turn).length;
+      const ignores = engine.cfg.encounterIgnoresArmor;
+      const hp = hs.reduce((x, h) => x + A.health(s, h) + (ignores ? 0 : A.armorNow(s, h)), 0);
+      return threat >= hp;
+    }
     function gearValue(s, p, d, host) {
       // 1 loot = 1 Attack or 1 Armor; Armor is worth less when Encounter damage ignores it
       const armW = engine.cfg.encounterIgnoresArmor ? 0.5 : 0.9;
@@ -157,6 +169,11 @@
         case 'condOnHero': return byHP(acts, false)[0];
         case 'healFull': return acts.slice().sort((x, y) => (s.objs[y.id].damage || 0) - (s.objs[x.id].damage || 0))[0];
         case 'ritualExhaust': return byHP(acts, false)[0];
+        case 'knifeExhaust': { // 1 loot = 1 Attack or 1 Armor: exhaust a Companion worth less than the 2 loot it gives away
+          const worth = a => { const st = A.stats(s, a.id); return (st.attack || 0) + (st.armor || 0); };
+          const cheap = non.filter(a => a.id !== 'keep' && worth(a) <= 2).sort((x, y) => worth(x) - worth(y));
+          return cheap[0] || opt('keep') || acts[acts.length - 1];
+        }
         case 'trollPick': return byHP(acts, false)[0]; // opponent picks: finish the weakest
         case 'stashFromHand': {
           const g = non.find(a => { const d = A.def(s, a.id); return d && d.isGear && d.stashEquip; });
@@ -195,6 +212,9 @@
           const power = myHeroes(s, p).reduce((x, h) => x + A.stats(s, h).attack, 0) || 1;
           const threat = roomThreat(s, p);
           if (left / power > opts.fleeRatio && threat >= 3 && P.loot > 8) return flee;
+          // Leave a room whose End Phase would kill every Hero we have left (a Flee costs less than
+          // losing the last Hero and opening the Stash), unless the Flee itself would leave us at 0.
+          if (lethalRoom(s, p) && P.loot > engine.cfg.fleeLoss) return Object.assign({}, flee, { urgent: true });
         }
         return acts.find(a => a.mode === 'stay');
       }
