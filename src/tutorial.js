@@ -136,7 +136,7 @@
     { id: 'room', kind: 'do', move: { type: 'choose', id: 'rix-the-ready' }, title: 'A new room',
       text: 'Your room was cleared, so Dungeon Update flipped your next Encounter. Its New Encounter effect Slows a Hero this turn (no Quick Actions). Pick Rix.' },
     { id: 'cost', kind: 'do', move: { type: 'play', uid: 'helmet', target: 'bonnie-big-back' }, title: 'Card costs',
-      text: 'The gold number on a card is its cost in loot. In this build every non-Hero card costs 1 more (Proposed 2.4). Equip Helmet to Bonnie for 2 loot: +1 Armor.' },
+      text: 'The gold number on a card is its cost in loot. In this build every non-Hero card costs 1 more (a proposed rule). Equip Helmet to Bonnie for 2 loot: +1 Armor.' },
     { id: 'kill', kind: 'do', move: { type: 'attack', uid: 'bonnie-big-back', target: 'gutsmack' }, title: 'Hit their Hero',
       text: 'Killing an enemy Hero gains you 2 loot and costs its owner 2. Bonnie attacks Gutsmack.' },
     { id: 'goblin', kind: 'do', move: { type: 'attack', uid: 'rix-the-ready', target: 'Goblin 1' }, title: 'Fight for Rewards',
