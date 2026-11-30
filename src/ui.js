@@ -1120,24 +1120,26 @@
       <span class="logo">Greed</span><span class="sp"></span>${netPill()}</header>`;
   }
   // After the Hero picks, before anyone sees their opening hand: show each player's first
-  // Encounter. The rooms flip (and their New Encounter effects run) once the hands are drawn.
+  // Encounter. With roomNewAfterDraw (Proposed 2.4) the New Encounter effect waits for each player's 1st turn.
   function firstRoom(p) {
     const P = S().players[p];
     return P.encounter ? P.encounter.id : (P.encDeck[0] || P.ch1); // online the Encounter deck is hidden; the first room is always Chapter 1
   }
   function revealHTML() {
     const s = S(), before = !!(s.setup && s.setup.flipped);
+    const waits = before && [0, 1].some(p => s.players[p].encounter && s.players[p].encounter.newPending); // Proposed 2.4, from Mitch
     const rooms = [0, 1].map(p => {
       const d = app.db.encounters[firstRoom(p)];
       if (!d) return '';
       const st = s.players[p].stash.map(u => E().nameOf(s, u));
-      const did = before ? `<div class="rv-did">${st.length ? 'Stashed: ' + esc(st.join(', ')) : 'Nothing stashed'}</div>` : '';
+      const pend = s.players[p].encounter && s.players[p].encounter.newPending;
+      const did = pend ? `<div class="rv-did">New Encounter on ${esc(s.players[p].name)}'s 1st turn, after the draw</div>` : before ? `<div class="rv-did">${st.length ? 'Stashed: ' + esc(st.join(', ')) : 'Nothing stashed'}</div>` : '';
       return `<div class="rv bio-${bioSlug(d)}" style="--i:${p}"><div class="rv-who">${esc(s.players[p].name)}'s first room</div>
         <div class="rv-card" data-zoom="encid:${esc(d.id)}" aria-label="${esc(s.players[p].name)}'s first Encounter: ${esc(d.name)}">${encFace(d)}</div>${did}</div>`;
     }).join('');
     return `<div class="picker reveal">${topbarSimple()}
       <div class="pk-body"><h2>The dungeon opens</h2>
-        <p class="pk-hint">${before ? 'Each player\'s first Encounter flips before the opening hands are drawn, and its New Encounter effect has already happened.' : 'Each player\'s first Encounter. Your room flips face up once both opening hands are drawn, so its New Encounter effect happens after the draw.'}</p>
+        <p class="pk-hint">${waits ? 'Each player\'s first Encounter flips before the opening hands are drawn. Its New Encounter effect waits for that player\'s 1st turn, right after their Draw Phase.' : before ? 'Each player\'s first Encounter flips before the opening hands are drawn, and its New Encounter effect has already happened.' : 'Each player\'s first Encounter. Your room flips face up once both opening hands are drawn, so its New Encounter effect happens after the draw.'}</p>
         <p class="pk-hint zoom-hint"><span class="hov">Hover a room to read it.</span><span class="tch">Hold a room to read it.</span></p>
         <div class="rv-grid">${rooms}</div>
         <div class="pk-acts"><button class="btn gold" data-ui="revealdone">Draw opening hands</button></div></div></div>`;

@@ -270,6 +270,16 @@
         }
       });
       log(s, `${P.name} flips ${d.name} (${d.slot}).`, p);
+      if (opts.deferNew && d.newEncounter && d.newEncounter !== '(blank)') {
+        P.encounter.newPending = true;
+        log(s, `New Encounter waits for ${P.name}'s 1st turn, after their Draw Phase: ${d.newEncounter}`, p);
+        return;
+      }
+      resolveNewEncounter(s, p);
+    }
+    function resolveNewEncounter(s, p) {
+      const P = s.players[p], id = P.encounter.id, d = db.encounters[id];
+      P.encounter.newPending = false;
       if (d.newEncounter && d.newEncounter !== '(blank)') log(s, `New Encounter: ${d.newEncounter}`, p);
       const h = H().encounters[id];
       if (h && h.onFlip) h.onFlip(s, api, p);
@@ -395,7 +405,8 @@
     function finishSetup(s) {
       for (let p = 0; p < 2; p++) if (s.setup.picks && !s.setup.stacked) shuffle(s, s.players[p].deck); // picked from the open deck list, then shuffle
       // Proposed 2.4 (Jacob, Nov 29 2026): flip your Chapter 1 Encounter and resolve it before you draw
-      if (cfg.roomsBeforeDraw) { for (let p = 0; p < 2; p++) flipEncounter(s, p); s.setup.flipped = true; }
+      // Proposed 2.4 (from Mitch, Nov 29 2026): the room's New Encounter waits for your 1st turn, after your Draw Phase
+      if (cfg.roomsBeforeDraw) { for (let p = 0; p < 2; p++) flipEncounter(s, p, { deferNew: !!cfg.roomNewAfterDraw }); s.setup.flipped = true; }
       for (let p = 0; p < 2; p++) {
         draw(s, p, cfg.startHand);
         log(s, `${pname(s, p)}'s party: ${s.players[p].party.map(u => nameOf(s, u)).join(', ') || 'none'}.`, p);
@@ -480,6 +491,7 @@
           log(s, `--- Turn ${s.turn}: ${P.name} ---`, p);
           if (P.loot <= 0) { return win(s, opp(p), `${P.name} started their turn with 0 loot`); }
           gainLoot(s, p, 1, 'Start Phase');
+          guildStartLoot(s, p);
           // reset action flags, revert Heroic Classes played on an earlier turn
           Object.values(s.objs).forEach(o => { if (o.used) o.used = { main: false, quick: false, reaction: false }; });
           P.party.forEach(u => {
@@ -496,6 +508,8 @@
         }
         if (s.phase === 'dungeon') {
           const p = s.active;
+          // a Chapter 1 room flipped at setup resolves its New Encounter now, after the Draw Phase
+          if (s.players[p].encounter && s.players[p].encounter.newPending) { resolveNewEncounter(s, p); continue; }
           if (!aliveMonsters(s, p).length) {
             const P = s.players[p];
             if (P.encDeck.length || P.heroesReward) { log(s, 'No monsters alive: forced flip.', p); s.phase = 'precombat'; flipEncounter(s, p); continue; }
@@ -569,6 +583,7 @@
         return;
       }
       if (step === 'guild') {
+        if (Number(cfg.guildPerHeroes) > 0) return; // Proposed 2.4: Guild loot moved to the Start Phase
         const races = new Set();
         partyCreatures(s, p).forEach(u => { const d = def(s, u); if (d.tribeBase === 'Guild' && d.race) races.add(d.race); });
         if (races.size) gainLoot(s, p, races.size, `Guild: ${[...races].join(', ')}`);
@@ -582,6 +597,16 @@
         expire(s, 'end');
         s.turn++; s.active = o; s.phase = 'start'; s.step = 0;
       }
+    }
+
+    // Guild, Proposed 2.4 (from Mitch, Nov 29 2026): in your Start Phase, gain 1 extra loot for
+    // every guildPerHeroes Guild Heroes in your Party Zone. Guild Companions don't count.
+    function guildCount(s, p) { return heroes(s, p).filter(u => (def(s, u) || {}).tribeBase === 'Guild').length; }
+    function guildStartLoot(s, p) {
+      const per = Math.floor(Number(cfg.guildPerHeroes) || 0);
+      if (per <= 0) return;
+      const n = guildCount(s, p), gain = Math.floor(n / per);
+      if (gain) gainLoot(s, p, gain, `Guild: ${n} Guild Heroes`);
     }
 
     // Proposed 2.4 (Jacob, Nov 29 2026): when deaths would leave you with no Heroes, you may pay

@@ -37,7 +37,7 @@
     'Trap': 'Placed face down in your Pre-Combat Phase (1 per turn). Spring it in your opponent\'s Reaction Phase by paying its cost.',
     'Undead': 'If you have a Priest or Wizard in play, you may play this card from your Stash.',
     'Beast': 'You may play a number of Beasts each turn equal to the number of Beast Heroes you control.',
-    'Guild': 'Gain 1 loot at the end of your turn for each different Guild race you control.',
+    'Guild': 'Elf, human, dwarf, halfling, gnome. During your Start Phase, gain 1 extra loot for every 2 Guild Heroes in your Party Zone.',
   };
   // Underlined in card text (the common words like Armor and Reaction are only listed, not underlined)
   G.KEYWORD_INLINE = ['Slowed', 'Disarmed', 'Feared', 'Charmed', 'Poisoned', 'Flee', 'Ranged', 'Lose Health', 'Stash Action', 'Equip', 'Rally', 'Bond', 'Counterattack', 'Undead', 'Familiar'];

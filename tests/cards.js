@@ -9,7 +9,7 @@ const rd = f => fs.readFileSync(path.join(root, 'data', f), 'utf8');
 const db = G.loadData({ cards: rd('cards.csv'), encounters: rd('encounters.csv'), monsters: rd('monsters.csv') });
 // startingHeroes 4 puts the listed starters straight into play, so each test controls the board.
 // The Proposed 2.4 switches go back to the 2.3 rules here (these are card checks); they have their own checks below.
-const OLD = { startingHeroes: 4, costPlus: 0, skipEmptyReaction: false, lastHeroRevive: false, roomsBeforeDraw: false, winLoot: 50 };
+const OLD = { startingHeroes: 4, costPlus: 0, skipEmptyReaction: false, lastHeroRevive: false, roomsBeforeDraw: false, winLoot: 50, guildPerHeroes: 0, roomNewAfterDraw: false };
 const e = G.createEngine(db, OLD);
 const MIDS = ['enc-ambush-at-the-inn', 'enc-local-graveyard', 'enc-watch-house-on-fire', 'enc-the-dark-gates',
   'enc-castle-courtyard', 'enc-madman-s-pathway', 'enc-oozing-hallway', 'enc-slave-pens'];
@@ -231,7 +231,9 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
         while (t.phase === 'reaction' && guard++ < 5) t = e2.apply(t, e2.legalActions(t).find(a => a.type === 'doneReacting'));
         if (pv && !t.pending && !pv.stopped) {
           total++;
-          const lootSame = [0, 1].every(q => t.players[q].loot - s.players[q].loot === pv.loot[q] + (t.turn > s.turn && t.active === q && !t.winner ? 1 : 0));
+          // the next player's Start Phase also runs: +1 loot, plus Guild loot (Proposed 2.4, 1 per 2 Guild Heroes)
+          const startGain = q => 1 + Math.floor(t.players[q].party.filter(u => { const d = e2.def(t, u); return d && d.type === 'Hero' && d.tribeBase === 'Guild'; }).length / 2);
+          const lootSame = [0, 1].every(q => t.players[q].loot - s.players[q].loot === pv.loot[q] + (t.turn > s.turn && t.active === q && !t.winner ? startGain(q) : 0));
           if (lootSame) agree++; else if (process.env.DEBUG) console.log('mismatch', g, s.turn, pv.loot, [0,1].map(q => t.players[q].loot - s.players[q].loot), t.log.slice(-25).map(l => l.text));
         }
       }
@@ -356,6 +358,59 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
   s = SK.apply(s, SK.legalActions(s).find(a => a.type === 'attack' && s.objs[a.target] && s.objs[a.target].owner === 1));
   s = SK.apply(s, SK.legalActions(s).find(a => a.type === 'doneAttacking'));
   check('Reaction Phase still happens when the defender can Counterattack', s.phase === 'reaction');
+}
+
+// ---------- Proposed 2.4, from Mitch (Nov 29 2026): room timing and the Guild hotfix ----------
+{
+  // Step a game with a plain policy: stay in rooms, draw without stashing, end turns.
+  const step = (en, s) => { const A = en.legalActions(s); return en.apply(s, A.find(a => a.type === 'dungeon' && a.mode === 'stay') || A.find(a => a.type === 'draw' && a.mode === 'none') || A.find(a => a.type === 'endTurn') || A.find(a => a.type === 'doneReacting') || A[0]); };
+  const deck = (start, ch1, extra) => ({ start, main: (extra || []).concat(['footmen', 'footmen', 'footmen']).concat(FILLER).concat(Array(6).fill('helmet')).slice(0, 36), ch1, mids: MIDS, boss: 'enc-zayvrot-the-red-death' });
+  const ROOM = G.createEngine(db, { startingHeroes: 4 });
+  let s = ROOM.newGame({ seed: 5, decks: [deck(['gutsmack', 'rix-the-ready'], 'enc-stockade'), deck(['gutsmack', 'rix-the-ready'], 'enc-stockade')], first: 0 });
+  let L = s.log.map(l => l.text);
+  const party0 = L.findIndex(x => /'s party:/.test(x)), wait0 = L.findIndex(x => /New Encounter waits for Player 1's 1st turn/.test(x));
+  check('Room timing: Stockade flips at setup, its New Encounter waits (nothing looked at before the opening hand)', wait0 >= 0 && wait0 < party0 && L.findIndex(x => /^Looks at/.test(x)) > L.indexOf('--- Turn 1: Player 1 ---'), L.slice(0, 12));
+  while (!(s.turn === 2 && s.phase === 'precombat') && s.turn < 4) s = step(ROOM, s);
+  L = s.log.map(l => l.text);
+  const t1 = L.indexOf('--- Turn 1: Player 1 ---'), t2 = L.indexOf('--- Turn 2: Player 2 ---');
+  const look1 = L.findIndex(x => /^Looks at/.test(x)), look2 = L.findIndex((x, i) => i > look1 && /^Looks at/.test(x));
+  const draw2 = L.findIndex((x, i) => i > t2 && x === 'Player 2 draws 1 card.');
+  check('Room timing: Player 1 looks at the top 3 on turn 1 (the first player has no Draw Phase)', t1 >= 0 && look1 > t1 && look1 < t2, { t1, look1, t2 });
+  check('Room timing: Player 2 looks at the top 3 on turn 2, right after their Draw Phase', draw2 > t2 && look2 > draw2, { t2, draw2, look2 });
+  check('Room timing: Stockade still works (Companions stashed)', s.players.every(P => P.stash.some(u => s.objs[u].id === 'footmen')) || L.some(x => /is stashed \(Companion\)/.test(x)));
+  const ROOM0 = G.createEngine(db, { startingHeroes: 4, roomNewAfterDraw: false });
+  const s0 = ROOM0.newGame({ seed: 5, decks: [deck(['gutsmack'], 'enc-stockade'), deck(['gutsmack'], 'enc-stockade')], first: 0 });
+  const L0 = s0.log.map(l => l.text);
+  check('Room timing off: the look happens at setup, before the opening hand', L0.findIndex(x => /^Looks at/.test(x)) >= 0 && L0.findIndex(x => /^Looks at/.test(x)) < L0.findIndex(x => /'s party:/.test(x)));
+
+  // Guild: count the Start Phase loot on Player 1's 2nd turn (turn 3)
+  const guildGain = (cfg, start, extra) => {
+    const en = G.createEngine(db, Object.assign({ startingHeroes: 4, roomsBeforeDraw: false }, cfg));
+    let t = en.newGame({ seed: 9, decks: [deck(start, 'enc-stockade', extra), deck(['gutsmack'], 'enc-stockade')], first: 0 });
+    while (t.turn < 3 && !t.winner) t = step(en, t);
+    while (!(t.turn === 3 && t.phase === 'precombat') && !t.winner) t = step(en, t);
+    const lines = t.log.filter(l => /^Player 1 gains? \d+ loot \(Guild/.test(l.text) || /Guild/.test(l.text) && /gain/.test(l.text)).map(l => l.text);
+    return lines;
+  };
+  const sum = lines => lines.reduce((n, x) => n + (+((x.match(/gains? (\d+)/) || [0, 0])[1])), 0);
+  const g4 = guildGain({}, ['fili-fireforge', 'bonnie-big-back', 'zed-the-ripper', 'morwen']);
+  const g3 = guildGain({}, ['fili-fireforge', 'bonnie-big-back', 'zed-the-ripper', 'gutsmack']);
+  const g2same = guildGain({}, ['fili-fireforge', 'luva-lightfist', 'gutsmack']);
+  const g1 = guildGain({}, ['fili-fireforge', 'gutsmack']);
+  check('Guild: 4 Guild Heroes = +2 loot each Start Phase (turns 1 and 3)', sum(g4) === 4 && g4.every(x => /Guild: 4 Guild Heroes/.test(x)), g4);
+  check('Guild: 3 Guild Heroes = +1 loot', sum(g3) === 2, g3);
+  check('Guild: 2 Heroes of the same race (2 Dwarves) still count', sum(g2same) === 2, g2same);
+  check('Guild: 1 Guild Hero = nothing', sum(g1) === 0, g1);
+  // a Guild Companion (Footmen) doesn't count: give Player 1 a Footmen in play next to 1 Guild Hero
+  {
+    const en = G.createEngine(db, { startingHeroes: 4, roomsBeforeDraw: false });
+    let t = en.newGame({ seed: 9, decks: [deck(['fili-fireforge', 'footmen'], 'enc-stockade'), deck(['gutsmack'], 'enc-stockade')], first: 0 });
+    while (!(t.turn === 3 && t.phase === 'precombat') && !t.winner) t = step(en, t);
+    const comp = t.players[0].party.some(u => t.objs[u].id === 'footmen');
+    check('Guild: a Guild Companion does not count toward the 2', comp && !t.log.some(l => /Guild/.test(l.text) && /gain/.test(l.text)), t.log.filter(l => /Guild/.test(l.text)).map(l => l.text));
+  }
+  const gOld = guildGain({ guildPerHeroes: 0 }, ['fili-fireforge', 'bonnie-big-back', 'gutsmack']);
+  check('Guild switch off (2.3): 1 loot per different race at the end of the turn', gOld.length >= 1 && gOld.every(x => /Guild: Dwarf, Halfling/.test(x)), gOld);
 }
 console.log(`\n${passes} passed, ${fails} failed.`);
 process.exit(fails ? 1 : 0);

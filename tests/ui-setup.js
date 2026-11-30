@@ -1,6 +1,6 @@
 // Headless check of the new setup screens and move hints: the first-room reveal after the Hero
 // picks, the Pokemon-style mulligan screen, the halo on move buttons, the hint star and its toggle.
-// Seed 16 gives Player 1 an opening hand with no Hero (random test decks, bot picks).
+// Seed 99 gives Player 1 an opening hand with no Hero (random test decks, bot picks).
 // Run: node tests/ui-setup.js [shots dir]
 const { chromium } = require('playwright');
 const path = require('path');
@@ -22,7 +22,7 @@ const path = require('path');
     await page.waitForSelector('[data-ui=start]');
     await page.click('.mode:has(input[value=hotseat])');
     check(await page.isChecked('#solo'), `${name}: solo test mode on`);
-    await page.fill('#seed', '16');
+    await page.fill('#seed', '99');
     await page.click('[data-ui=start]');
     await page.waitForSelector('.picker .pick');
     const pickHint = await page.waitForSelector('.pick.hint', { timeout: 4000 }).then(() => true, () => false);
@@ -34,6 +34,10 @@ const path = require('path');
     check(rooms.length === 2, `${name}: reveal shows both first rooms (${rooms.join(', ')})`);
     const hand = await page.evaluate(() => Greed._app.state.players[0].hand.length);
     check(!(await page.$('.hand .hcard')), `${name}: no hand on screen during the reveal (${hand} cards drawn, not shown)`);
+    const rvHint = await page.$eval('.picker.reveal .pk-hint', p => p.textContent);
+    const rvWait = await page.$$eval('.rv-did', l => l.map(e => e.textContent));
+    check(/waits for that player's 1st turn/.test(rvHint) && rvWait.length === 2 && rvWait.every(t => /1st turn, after the draw/.test(t)), `${name}: reveal says each room's New Encounter waits for the 1st turn (Mitch, Nov 29 2026)`);
+    await page.mouse.move(2, 2); // no hover zoom in the shot
     await page.waitForTimeout(1400);
     await page.screenshot({ path: `${out}/setup-${name}-reveal.png` });
     await page.click('[data-ui=revealdone]');
@@ -61,6 +65,13 @@ const path = require('path');
     const extra = Math.max(0, st.mull[0] - st.mull[1]);
     check(!extra || /extra card/.test(st.log), `${name}: Player 2 draws ${extra} extra`);
     await page.waitForSelector('.hand .hcard');
+    // Proposed 2.4 (from Mitch, Nov 29 2026): the Chapter 1 room's New Encounter happens on your 1st turn, after the draw
+    const order = await page.evaluate(() => { const L = Greed._app.state.log.map(l => l.text); return { t1: L.findIndex(x => /^--- Turn 1/.test(x)), ne: L.findIndex(x => /^New Encounter: /.test(x)), hands: L.findIndex(x => /'s party:/.test(x)) }; });
+    check(order.hands >= 0 && order.t1 > order.hands && order.ne > order.t1, `${name}: the first room's New Encounter resolves on turn 1, after the opening hands (${JSON.stringify(order)})`);
+    await page.click('[data-ui=drawer][data-d=log]');
+    await page.waitForSelector('.drawer .log');
+    await page.screenshot({ path: `${out}/setup-${name}-room-after-draw.png` });
+    await page.click('[data-ui=closedrawer]');
     const halo = await page.$eval('.btn[data-act]', b => getComputedStyle(b).animationName).catch(() => 'none');
     check(halo === 'halo' || halo === 'halo-blood' || halo === 'halo-hint', `${name}: move buttons have the halo (${halo})`);
     const hint = await page.waitForSelector('.hint, .hinted', { timeout: 5000 }).then(() => true, () => false);

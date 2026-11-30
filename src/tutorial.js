@@ -19,12 +19,14 @@
       boss: 'enc-zayvrot-the-red-death',
       start: ['bonnie-big-back', 'rix-the-ready'],
       main: [
-        // Lightfist Inn looks at these 3: the Item is stashed, the rest go to the bottom
-        'one-handed-sword', 'footmen', 'giant-spider',
         // opening hand
         'rix-the-ready', 'rusty-bear-trap', 'battle-axe', 'helmet', 'lynx-medic', 'tower-shield', 'backpack',
+        // your first Draw Phase
+        'ring-armor',
+        // then Lightfist Inn looks at these 3 (Proposed 2.4: after your first Draw Phase): the Item is stashed, the rest go to the bottom
+        'one-handed-sword', 'footmen', 'giant-spider',
         // draws
-        'ring-armor', 'sickle', 'zombie', 'bow', 'spear', 'hide', 'knife', 'buckler', 'lynx-medic', 'footmen',
+        'sickle', 'zombie', 'bow', 'spear', 'hide', 'knife', 'buckler', 'lynx-medic', 'footmen',
         'full-plate', 'javelin', 'zombie', 'whip', 'giant-spider', 'crossbow', 'helmet', 'rusty-bear-trap', 'berserker',
         'ring-armor', 'sickle', 'tower-shield', 'battle-axe', 'lynx-medic', 'footmen', 'bow', 'hide', 'knife'],
     },
@@ -34,8 +36,8 @@
       boss: 'enc-zayvrot-the-red-death',
       start: ['gutsmack', 'beastman'],
       main: [
-        'footmen', 'sickle', 'bow',
-        'beastman', 'giant-spider', 'helmet', 'zombie', 'ring-armor', 'one-handed-sword', 'whip',
+        'beastman', 'giant-spider', 'helmet', 'zombie', 'ring-armor', 'one-handed-sword', 'whip', // opening hand
+        'footmen', 'sickle', 'bow', // Stockade looks at these on turn 1 (the first player has no Draw Phase)
         'lynx-medic', 'knife', 'hide', 'spear', 'footmen', 'zombie', 'battle-axe', 'tower-shield', 'rusty-bear-trap', 'buckler',
         'full-plate', 'javelin', 'giant-spider', 'crossbow', 'helmet', 'lynx-medic', 'ring-armor', 'sickle', 'bow', 'footmen',
         'zombie', 'whip', 'hide', 'knife', 'spear', 'battle-axe', 'tower-shield', 'helmet'],
@@ -94,7 +96,7 @@
     { id: 'pick', kind: 'do', move: { type: 'choose', id: 'bonnie-big-back' }, title: 'Pick a starting Hero',
       text: 'Every game starts with 1 Hero from your deck in your Party Zone. Take Bonnie Big Back: 5 Attack, 3 Armor, 10 Health.' },
     { id: 'reveal', kind: 'ui', ui: 'revealdone', title: 'Your first room',
-      text: 'Each player has their own Encounter deck. The top card is your room, full of monsters. Lightfist Inn already did its New Encounter effect: it stashed the Items from your top 3 cards.' },
+      text: 'Each player has their own Encounter deck. The top card is your room, full of monsters. Lightfist Inn\'s New Encounter (stash the Items from your top 3) waits for your first turn, after you draw.' },
     { id: 'mull', kind: 'do', move: { type: 'choose', id: 'keep' }, title: 'Your opening hand',
       text: 'You draw 7. A hand with no Hero must mulligan, and the AI draws 1 extra card for each one. Yours has Rix the Ready, so keep it.' },
     { id: 'table', kind: 'info', point: '.half.top', title: 'The AI went first',
@@ -104,7 +106,7 @@
     { id: 'stash', kind: 'do', move: { type: 'draw', mode: 'stash', uid: 'battle-axe' }, title: 'Draw Phase',
       text: 'Before you draw, you may Stash a card or Exhaust it for half its cost in loot. Tap Battle Axe, then Stash, then draw.' },
     { id: 'stash2', kind: 'info', point: '[data-plate="0"] [data-zone="stash"]', title: 'The Stash',
-      text: 'Stashed cards wait face up, out of play. Battle Axe has a Stash Action: you can equip it from here later for 1 loot less. Stashing on your turn also gave Bonnie +1 Attack (her Passive).' },
+      text: 'Stashed cards wait face up, out of play. Then Lightfist Inn looked at your top 3 and stashed One-Handed Sword. Stashing on your turn gave Bonnie +1 Attack each time (her Passive).' },
     { id: 'stay', kind: 'do', move: { type: 'dungeon', mode: 'stay' }, title: 'Dungeon Update',
       text: 'Your Mattress Goblin (5 Health, Reward 2 loot) is still alive. Stay and fight. Fleeing flips your next Encounter but costs 3 loot and pays no Rewards.' },
     { id: 'hero', kind: 'do', move: { type: 'play', uid: 'rix-the-ready' }, title: 'Pre-Combat: play cards',
@@ -128,7 +130,7 @@
     { id: 'done2', kind: 'do', move: { type: 'doneReacting' }, title: 'Damage lands',
       text: 'Tap Done reacting and watch the Armor badges.' },
     { id: 'armor', kind: 'info', point: '.half.top .unit', title: 'Armor',
-      text: 'Damage hits Armor first, then Health. Bonnie\'s 3 Armor took Gutsmack\'s whole hit, and yours came back at your Start Phase. Gutsmack\'s Armor stays broken until the AI\'s turn: 3 Health, no Armor.' },
+      text: 'Damage hits Armor first, then Health. Bonnie\'s 3 Armor took Gutsmack\'s whole hit, and yours came back at your Start Phase. Gutsmack\'s Armor stays broken until the AI\'s turn: 2 Health, no Armor.' },
     { id: 'draw', kind: 'do', move: { type: 'draw', mode: 'none' }, title: 'Draw',
       text: 'This time, just draw.' },
     { id: 'room', kind: 'do', move: { type: 'choose', id: 'rix-the-ready' }, title: 'A new room',
