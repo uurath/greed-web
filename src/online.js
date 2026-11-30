@@ -50,6 +50,8 @@
     });
     delete v.rng; v.seed = null;
     v.log = v.log.map(l => (/Seed \d+/.test(l.text) ? Object.assign({}, l, { text: l.text.replace(/\s*Seed \d+\.?/, '') }) : l));
+    // a line only the other player may read (a look at their deck) arrives as its public version
+    v.log = v.log.map(l => (l.only !== undefined && l.only !== null && l.only !== seat ? { turn: l.turn, p: l.p, text: l.pub || '', only: l.only, pub: l.pub || '' } : l));
     if (pd && pd.player !== seat) v.pending = { player: pd.player, prompt: pd.prompt, handler: pd.handler, options: [], ctx: { forced: !!(pd.ctx && pd.ctx.forced) } };
     v.view = seat;
     return v;

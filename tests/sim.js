@@ -1,5 +1,5 @@
 // Bot-vs-bot smoke test. Run: node tests/sim.js [games]
-// Checks every game ends, no crashes, loot never negative, no cards lost.
+// Checks every game ends, no crashes, loot never negative, no cards lost, no two legal moves share a key.
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 ['csv', 'data', 'config', 'engine', 'effects', 'bot'].forEach(f => require(path.join(root, 'src', f + '.js')));
@@ -26,6 +26,9 @@ for (let g = 0; g < N; g++) {
     while (!s.winner && steps < 20000 && s.turn < 400) {
       const a = G.randomBot(engine, s, rnd);
       if (!a) throw new Error('No legal actions in phase ' + s.phase + (s.pending ? ' pending ' + s.pending.handler : ''));
+      // every legal move has its own key, or tapping one could play another (Worm, Nov 30 2026)
+      const keys = new Map();
+      engine.legalActions(s).forEach(x => { const k = G.moveKey(x), y = keys.get(k); if (y) throw new Error(`Two moves share a key: "${y.label}" and "${x.label}"`); keys.set(k, x); });
       s = engine.apply(s, a); steps++;
       for (const p of [0, 1]) {
         if (s.players[p].loot < 0 || !Number.isInteger(s.players[p].loot)) throw new Error('Bad loot ' + s.players[p].loot);

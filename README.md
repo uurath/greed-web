@@ -4,7 +4,19 @@ Playtest build of Greed, rules 2.3 plus the Proposed 2.4 changes (1 starting Her
 
 ## Play
 
-Play online at https://uurath.github.io/greed-web/ (once GitHub Pages is on), or open `dist/index.html` in any browser. That one file has everything, including the card data.
+Play online at https://uurath.github.io/greed-web/ (updates by itself a minute or two after each merge).
+
+## Get the single file (itch.io, offline, the claude.ai link)
+
+The whole game also comes as one HTML file with everything inside, including the card data. It isn't stored in the repo any more; GitHub builds it after every merge to main and puts it on the **Latest build** release: https://github.com/uurath/greed-web/releases/tag/latest
+
+- `greed.html`: the whole game. Download it and open it in any browser, no internet needed.
+- `greed-itch.zip`: the same game as `index.html` in a zip. On itch.io, upload this zip, set the kind of project to HTML and tick "This file will be played in the browser".
+- `greed-artifact.html`: the version for the claude.ai playable link.
+
+Every pull request also builds it: open the PR's Checks tab, click the Tests run, and download **greed-single-file** under Artifacts (needs a GitHub login; kept 90 days). That's how to try a PR's build before you merge it.
+
+To build it yourself: `python3 build.py` writes `dist/index.html` and `dist/greed-artifact.html` (dist/ is ignored by git).
 
 ## Card collection
 
@@ -37,7 +49,7 @@ Drop images into `art/` named by card or Encounter ID (`gutsmack.png`), then run
 ## Develop
 
 - `src/engine.js` rules, `src/effects.js` card and Encounter handlers by ID, `src/config.js` rules numbers and open-ruling switches, `src/ui.js` screen.
-- `python3 build.py` bundles everything into `dist/index.html` (itch.io, play.uurath.com) and `dist/greed-artifact.html`.
+- `python3 build.py` bundles everything into `dist/index.html` (itch.io, play.uurath.com) and `dist/greed-artifact.html`. dist/ is not committed: CI builds it (see above). The browser tests (`tests/ui-*.js`) open dist/index.html, so run build.py before them.
 - `node tests/sim.js 300` runs bot-vs-bot crash checks. `node tests/balance.js 400 base` runs balance sims with the test bot. `node tests/ai.js 40` checks the AI (fair play, win rates). `node tests/online.js 60` checks online play (hidden info, reconnects) and `node tests/ui-online.js` plays a host and a guest in two browsers, and `node tests/ui-chat.js` checks the room chat. `node tests/ui-smoke.js`, `node tests/ui-ai.js`, `node tests/ui-setup.js`, `node tests/ui-round2.js` and `node tests/ui-tutorial.js` run headless browser checks. `node tests/collection.js` and `node tests/ui-collection.js` check the card collection. `node tests/tutorial.js` plays the tutorial through and checks the numbers its text quotes. `node tests/balance.js 1000 mulligan` compares the mulligan on and off.
 
 See `docs/DESIGN.md` for how it fits together.
