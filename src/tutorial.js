@@ -110,7 +110,7 @@
       list: (e, s) => [
         `Earn loot: kill monsters in your room for their Rewards, kill enemy Heroes (+${e.cfg.heroKillGain} for you, -${e.cfg.heroDeathLoss} for them), and get +1 every Start Phase.`,
         'Spend loot: cards, Counterattacks and Traps cost loot. Spend it when it earns more back.',
-        'Lose: start your turn with 0 loot and you lose.'] },
+        'Drain them: start your turn with 0 loot and you lose. Hero kills and hits on an empty party\'s Stash drain the other player.'] },
     { id: 'pick', kind: 'do', move: { type: 'choose', id: 'bonnie-big-back' }, title: 'Pick a starting Hero',
       text: 'Every game starts with 1 Hero from your deck in your Party Zone. Take Bonnie Big Back: 5 Attack, 3 Armor, 10 Health.',
       tip: 'Heroes earn your loot: they kill monsters and enemy Heroes. More Heroes in play means more attacks every turn.' },
@@ -200,7 +200,7 @@
         P.helmet(s) ? 'Helmet: you spent 2 loot. Bonnie has 4 Armor when the AI attacks.' : 'Helmet: you saved 2 loot. Bonnie has 3 Armor when the AI attacks.',
         `The race: you ${loot(s, 0)}, the AI ${loot(s, 1)}.`] },
     { id: 'win', kind: 'info', when: (e, s) => s.turn >= 5 || !!s.winner, point: '.race', title: 'How to win',
-      text: (e, s) => `End your turn with ${e.cfg.winLoot} loot to win: you need ${Math.max(0, e.cfg.winLoot - loot(s, 0))} more. Tougher rooms pay bigger Rewards, and every Hero kill is a 4-loot swing. Keep some loot back: start a turn with 0 and you lose.` },
+      text: (e, s) => `End your turn with ${e.cfg.winLoot} loot to win: you need ${Math.max(0, e.cfg.winLoot - loot(s, 0))} more. Or drain the AI: kill its Heroes (-2 each), then hit its Stash (-3 a hit) until it starts a turn with 0. Keep some loot back yourself.` },
     { id: 'end', kind: 'end', when: (e, s) => s.turn >= 5 || !!s.winner, title: 'You know the basics',
       text: 'Finish this game against the AI, or head back to the menu. Hold or hover any card to read it. Hints star a good move and say why.' },
   ];

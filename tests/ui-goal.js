@@ -49,7 +49,7 @@ const path = require('path');
     await page.click('.race');
     await page.waitForSelector('.goal-box');
     const g = await page.textContent('.goal-box');
-    check(new RegExp(`end your own turn with ${race.win} loot`).test(g) && /start your turn with 0 loot/.test(g), `${name}: How to win says the goal and the loss`);
+    check(new RegExp(`end your own turn with ${race.win} loot`).test(g) && /start their turn with 0 loot/.test(g), `${name}: How to win says the goal and the loss`);
     check(/Rewards:/.test(g) && /Hero kills:/.test(g) && /Start Phase:/.test(g) && /Hit their Stash:/.test(g), `${name}: How to win lists where loot comes from and goes`);
     await page.screenshot({ path: `${out}/goal-${name}-howtowin.png` });
     await page.click('.goal-box [data-ui=confirmno]');

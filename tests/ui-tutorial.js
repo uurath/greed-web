@@ -48,7 +48,7 @@ const path = require('path');
         check(/Race to 75/.test(race) || /75/.test(race), `${name}: the race bar shows the goal (${race.trim().slice(0, 60)})`);
         await page.click('.race'); await page.waitForSelector('.goal-box');
         const g = await page.textContent('.goal-box');
-        check(/end your own turn with 75 loot/.test(g) && /start your turn with 0 loot/.test(g) && /Hero kills/.test(g), `${name}: How to win lists the goal, the loss and where loot comes from`);
+        check(/end your own turn with 75 loot/.test(g) && /start their turn with 0 loot/.test(g) && /Hero kills/.test(g), `${name}: How to win lists the goal, the loss and where loot comes from`);
         await page.screenshot({ path: `${out}/tutorial-${name}-howtowin.png` });
         await page.click('.goal-box [data-ui=confirmno]');
       }

@@ -887,16 +887,18 @@
     const li = (b, t) => `<li><b>${b}</b> ${t}</li>`;
     return `<div class="scrim center"><div class="win-box confirm-box goal-box" role="dialog" aria-label="How to win">
       <h2>How to win</h2>
-      <p class="goal-lead">Be the first to <b>end your own turn with ${c.winLoot} loot</b>. Everyone starts with ${c.startingLoot}. If you <b>start your turn with 0 loot</b>, you lose.</p>
+      <p class="goal-lead">Two ways to win. <b>Race:</b> be the first to <b>end your own turn with ${c.winLoot} loot</b>. <b>Drain:</b> whoever has to <b>start their turn with 0 loot</b> loses. Everyone starts with ${c.startingLoot}.</p>
       <h3>Earn loot</h3><ul>
         ${li('Rewards:', 'monsters pay their Reward in the End Phase when they die. Your own room is your farm. A monster in their room pays you too, but then their room hits you in your End Phase.')}
         ${li('Hero kills:', `+${c.heroKillGain} for you, and the owner loses ${c.heroDeathLoss}. A ${c.heroKillGain + c.heroDeathLoss}-loot swing.`)}
         ${li('Start Phase:', '+1 every turn' + (Number(c.guildPerHeroes) > 0 ? `, plus 1 for every ${c.guildPerHeroes} Guild Heroes you have.` : '.'))}
         ${li('Draw Phase:', 'Exhaust a card from your hand for half its printed cost.')}
       </ul>
-      <h3>Make them lose loot</h3><ul>
+      <h3>Drain them to 0</h3><ul>
         ${li('Kill their creatures:', `Heroes cost them ${c.heroDeathLoss}, Companions ${c.companionDeathLoss}.`)}
         ${li('Hit their Stash:', `when they have no Heroes left, each hit on their Stash costs them ${c.stashHitLoss}.`)}
+        ${c.lastHeroRevive ? li('Last stand:', `saving a last Hero costs its owner ${c.reviveCost}, so it drains them too.`) : ''}
+        ${li('Watch your own:', 'a low purse is a target. All-in Counterattacks can be worth it when they wipe out the last Heroes that could hurt you.')}
       </ul>
       <h3>Spend it wisely</h3><ul>
         ${li('Costs:', `cards (the gold number${Number(c.costPlus) ? `, +${c.costPlus} in this build` : ''}), Counterattacks (${c.counterattackCost}), Traps when you spring them, Fleeing (${c.fleeLoss}).`)}
