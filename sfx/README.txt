@@ -20,3 +20,4 @@ shuffle        a mulligan shuffles a hand back
 save           a last Hero is saved
 turn           a new turn starts
 win            the game ends
+chat           a chat message arrives in an online room
