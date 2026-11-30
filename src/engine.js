@@ -109,8 +109,11 @@
       }
       log(s, `${P.name} draws ${n} card${n > 1 ? 's' : ''}.`, p);
     }
+    // Proposed 2.7 (Mitch and Jacob, Nov 30 2026): Heroes can't be stashed
+    function canStash(s, uid) { const d = def(s, uid); return !(cfg.heroesNoStash && d && d.type === 'Hero'); }
     function stashCard(s, uid, why) {
       const o = s.objs[uid];
+      if (!canStash(s, uid)) { log(s, `${nameOf(s, uid)} is a Hero, and Heroes can't be stashed.`, o.owner); return; }
       moveTo(s, uid, 'stash');
       log(s, `${pname(s, o.owner)} stashes ${nameOf(s, uid)}${why ? ' (' + why + ')' : ''}.`, o.owner);
       if (H().onStash) H().onStash(s, api, o.owner, uid);
@@ -216,7 +219,7 @@
     const enteredThisTurn = (s, o) => o.entered === s.turn || (o.entered === 0 && !cfg.R31_startersActTurn1 && s.turn <= 1);
     // R31 (2.2): a Hero that came into play this turn can't take its Main Action. Quick, Free and Reactions are fine.
     function canQuick(s, uid) { const o = s.objs[uid]; return !o.used.quick && !hasCond(o, 'Slowed') && (cfg.R31_entryBlocksMainOnly || !enteredThisTurn(s, o)); }
-    function canMain(s, uid) { const o = s.objs[uid]; return !o.used.main && !enteredThisTurn(s, o); }
+    function canMain(s, uid) { const o = s.objs[uid]; return !o.used.main && (!enteredThisTurn(s, o) || o.rushTurn === s.turn); } // rushTurn: Grace Bennett's Companion
 
     // ---------- deaths ----------
     function killCreature(s, uid) {
@@ -320,7 +323,8 @@
     // ---------- setup ----------
     function buildTestDeck(s) {
       const susp = new Set(String(cfg.suspendedCards || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean));
-      const pool = Object.values(db.cards).filter(c => c.playable && !susp.has(c.id));
+      // neutralHeroes off (saves and replays from before Nov 30 2026): keep Mitch's Neutral Heroes out, so old seeds deal the same decks
+      const pool = Object.values(db.cards).filter(c => c.playable && !susp.has(c.id) && (cfg.neutralHeroes || !(c.type === 'Hero' && c.cls === 'Neutral')));
       const heroesPool = pool.filter(c => c.type === 'Hero');
       const start = shuffle(s, heroesPool.slice()).slice(0, 4).map(c => c.id);
       const counts = {};
@@ -606,6 +610,11 @@
       if (step === 'deaths') {
         if (cfg.lastHeroRevive && askRevive(s)) { s.step--; return; } // run this step again once they answer
         for (const q of [p, o]) partyCreatures(s, q).slice().forEach(u => { if (health(s, u) <= 0) killCreature(s, u); });
+        // On Death choices (Ghoul Knight, Turtle Sage) wait in a queue so two of them never share one prompt
+        while (s.deathQueue && s.deathQueue.length) {
+          const job = s.deathQueue.shift();
+          if (H().deathJob && H().deathJob(s, api, job)) { s.step--; return; } // it asked: run this step again after the answer
+        }
         return;
       }
       if (step === 'guild') {
@@ -676,14 +685,38 @@
     function cost(s, uid, p, printed) {
       const d = def(s, uid);
       let c = d.type === 'Hero' && d.cost === null ? cfg.blankHeroCost : (d.cost || 0);
+      if (printed) return Math.max(0, c); // the number printed on the card: no test, no discounts
       // Proposed 2.4 test (Mitch, Nov 29 2026): every non-Hero card costs more to play
-      if (!printed && d.type !== 'Hero' && cfg.costPlus) c += Number(cfg.costPlus) || 0;
+      if (d.type !== 'Hero' && cfg.costPlus) c += Number(cfg.costPlus) || 0;
       if (H().modifyCost) c = H().modifyCost(s, api, uid, p, c);
       return Math.max(0, c);
+    }
+    // What a card costs before discounts: printed, plus the cost test for non-Heroes. The card's
+    // cost coin compares against this, so a discount (Fili Fireforge) shows as a discount.
+    function listCost(s, uid) {
+      const d = def(s, uid);
+      let c = cost(s, uid, null, true);
+      if (d.type !== 'Hero' && cfg.costPlus) c += Number(cfg.costPlus) || 0;
+      return c;
+    }
+    // Draw Phase exhaust: half the printed cost (doc 2.6), or half the cost to play before
+    // discounts (exhaustPlayCost, Proposed 2.7). Discounts like Fili's never lower it (fixed Nov 30 2026).
+    function exhaustValue(s, uid) { return Math.floor((cfg.exhaustPlayCost ? listCost(s, uid) : cost(s, uid, null, true)) / 2); }
+    // Room for a Hero: max 4, and (Proposed 2.7) only 1 copy of each Hero in your Party Zone.
+    function heroRoom(s, p, uid) {
+      if (heroes(s, p).length >= cfg.maxHeroes) return false;
+      if (cfg.uniqueHeroes && heroes(s, p).some(h => def(s, h).id === def(s, uid).id)) return false;
+      return true;
+    }
+    function heroRoomWhy(s, p, uid) {
+      if (heroes(s, p).length >= cfg.maxHeroes) return `you already have ${cfg.maxHeroes} Heroes`;
+      if (cfg.uniqueHeroes && heroes(s, p).some(h => def(s, h).id === def(s, uid).id)) return `you already have ${def(s, uid).name} in play (1 copy of each Hero)`;
+      return '';
     }
     function typeLimitOk(s, p, d) {
       let lim = 1;
       if (d.type === 'Companion' && d.tribeBase === 'Beast') lim = Math.max(1, heroes(s, p).filter(u => def(s, u).tribeBase === 'Beast').length);
+      if (d.isGear && H().extraGearOk && H().extraGearOk(s, api, p)) lim = 2; // Bombur Stoutaxe
       const key = d.type === 'Companion' && d.tribeBase === 'Beast' ? 'Beast' : d.type;
       return (s.flags.played[key] || 0) < lim;
     }
@@ -731,6 +764,7 @@
       const need = d.cls;
       if (!need || need === 'Neutral') return true;
       if (heroClass(s, h) === need) return true;
+      if (H().castUnlock && H().castUnlock(s, api, s.objs[h].owner, need)) return true; // Ghost Girl, Turtle Sage
       const o = s.objs[h];
       return need === 'Wizard' && !!o.subclass && def(s, o.subclass).id === 'runecaster';
     }
@@ -754,8 +788,8 @@
       if (s.phase === 'draw') {
         A.push({ type: 'draw', mode: 'none', label: 'Just draw' });
         P.hand.forEach(u => {
-          A.push({ type: 'draw', mode: 'stash', uid: u, source: u, label: 'Stash, then draw' });
-          A.push({ type: 'draw', mode: 'exhaust', uid: u, source: u, label: `Exhaust for ${Math.floor(cost(s, u, p, true) / 2)} loot, then draw` });
+          if (canStash(s, u)) A.push({ type: 'draw', mode: 'stash', uid: u, source: u, label: 'Stash, then draw' });
+          A.push({ type: 'draw', mode: 'exhaust', uid: u, source: u, label: `Exhaust for ${exhaustValue(s, u)} loot, then draw` });
         });
         return A;
       }
@@ -775,7 +809,7 @@
           if (c > P.loot && d.type !== 'Trap') return; // Traps are set for free and paid when sprung
           const cl = ` (${c} loot)`;
           if (d.type === 'Hero') {
-            if (heroes(s, p).length < cfg.maxHeroes) A.push({ type: 'play', uid: u, source: u, label: 'Play Hero' + cl });
+            if (heroRoom(s, p, u)) A.push({ type: 'play', uid: u, source: u, label: 'Play Hero' + cl });
           } else if (d.type === 'Companion') {
             A.push({ type: 'play', uid: u, source: u, label: 'Play Companion' + cl });
           } else if (d.type === 'Heroic Class') {
@@ -794,7 +828,7 @@
           } else if (d.type === 'Spell') {
             if (d.playAs === 'Reaction') return;
             // Spells are cast by Heroes. A class Spell needs a Hero of that class (Runecaster counts as a Wizard).
-            const casters = heroes(s, p).filter(h => alive(s, h) && canCast(s, h, d) && (d.playAs !== 'Quick Action' || canQuick(s, h)));
+            const casters = heroes(s, p).filter(h => alive(s, h) && canCast(s, h, d) && (d.playAs !== 'Quick Action' || canQuick(s, h)) && (d.playAs !== 'Main Action' || canMain(s, h)));
             casters.forEach(h => A.push({ type: 'play', uid: u, target: h, source: u, label: `Cast with ${nameOf(s, h)}` + cl }));
           } else if (d.type === 'Trap') {
             const cap = cfg.R29_trapsAtOnce;
@@ -815,10 +849,23 @@
           if (undeadOk && d.tribeBase === 'Undead' && (d.type === 'Hero' || d.type === 'Companion')) {
             const c = cost(s, u, p);
             if (c > P.loot) return;
-            if (d.type === 'Hero' && heroes(s, p).length >= cfg.maxHeroes) return;
+            if (d.type === 'Hero' && !heroRoom(s, p, u)) return;
             A.push({ type: 'stashPlay', uid: u, source: u, label: `Play from Stash (Undead) (${c} loot)` });
           }
+          // Pip Cogwhistle: Items from your Stash in your Pre-Combat Phase, like from hand (full cost)
+          if (d.type === 'Item' && !(d.isGear && d.stashEquip) && H().itemsFromStash && H().itemsFromStash(s, api, p)) {
+            const c = cost(s, u, p);
+            if (c > P.loot) return;
+            const lab = ` from Stash (Pip) (${c} loot)`;
+            if (d.isGear) gearTargets(s, p, u).forEach(h => A.push({ type: 'stashPlay', mode: 'pip', uid: u, target: h, source: u, label: `Equip to ${nameOf(s, h)}` + lab }));
+            else if (d.playAs === 'Reaction') return;
+            else if (d.playAs === 'Quick Action') heroes(s, p).filter(h => alive(s, h) && canQuick(s, h))
+              .forEach(h => A.push({ type: 'stashPlay', mode: 'pip', uid: u, target: h, source: u, label: `Use with ${nameOf(s, h)}` + lab }));
+            else if (heroes(s, p).some(h => alive(s, h))) A.push({ type: 'stashPlay', mode: 'pip', uid: u, source: u, label: 'Use' + lab });
+          }
         });
+        // Hero abilities (Ashe Nightshade, Bonnie Big Back, Thalwen Redwood...): effects.js lists them
+        if (H().abilities) H().abilities(s, api, p).forEach(x => A.push(x));
       }
       if (s.phase === 'precombat' || s.phase === 'combat') {
         P.party.forEach(u => {
@@ -850,7 +897,7 @@
         const trapReactor = () => partyCreatures(s, q).find(u => alive(s, u) && !s.objs[u].used.reaction && !hasCond(s.objs[u], 'Feared'));
         if ((!cap || s.flags.springs < cap) && (!cfg.R29_springUsesReaction || trapReactor())) Q.traps.forEach(u => {
           const c = cost(s, u, q);
-          if (def(s, u).type === 'Hero' && heroes(s, q).length >= cfg.maxHeroes) return; // can't spring with 4 Heroes
+          if (def(s, u).type === 'Hero' && !heroRoom(s, q, u)) return; // can't spring with 4 Heroes (or a copy in play)
           if (c <= Q.loot) A.push({ type: 'spring', uid: u, source: u, label: `Spring Trap (${c} loot)` });
         });
         if (H().reactionActions) H().reactionActions(s, api, q).forEach(x => A.push(x));
@@ -858,6 +905,44 @@
         return A;
       }
       return A;
+    }
+
+    // Why a card in your hand or Stash has no move right now, in one plain sentence (shown on the
+    // big card view). Added Nov 30 2026 after Mitch found Full-plate and Stash Actions "not working".
+    function whyNot(s, uid) {
+      const o = s.objs[uid], d = def(s, uid);
+      if (!o || !d || s.winner || s.pending) return '';
+      const p = o.owner, P = s.players[p], zone = zoneOf(s, uid);
+      if (zone !== 'hand' && zone !== 'stash') return '';
+      if (legalActions(s).some(a => a.source === uid)) return '';
+      if (actor(s) !== p) return 'It is not your turn.';
+      if (!d.playable) return d.blank ? 'This card has no text yet.' : `${d.type} cards can't be played in this build yet.`;
+      if (s.phase === 'reaction') return 'Your opponent is reacting. Cards are played in your Pre-Combat Phase.';
+      if (s.phase === 'combat') return 'Combat has started. Cards are played in your Pre-Combat Phase, before your first attack.';
+      if (s.phase !== 'precombat') return 'Cards are played in your Pre-Combat Phase.';
+      if (d.playAs === 'Reaction') return 'This is a Reaction: use it in your opponent\'s Reaction Phase.';
+      const live = heroes(s, p).filter(h => alive(s, h));
+      const clsOk = h => { const sub = s.objs[h].subclass ? def(s, s.objs[h].subclass).id : null; return !d.cls || d.cls === 'Neutral' || heroClass(s, h) === d.cls || (sub === 'runecaster' && d.cls === 'Wizard') || (d.type === 'Spell' && canCast(s, h, d)); };
+      if (zone === 'stash') {
+        const pip = H().itemsFromStash && H().itemsFromStash(s, api, p) && d.type === 'Item';
+        const undead = d.tribeBase === 'Undead' && (d.type === 'Hero' || d.type === 'Companion');
+        if (!(d.isGear && d.stashEquip) && !pip && !undead) return 'Only some cards can be played from your Stash: Gear with a Stash Action (Equip), Undead with a Priest or Wizard in play, and Items while Pip Cogwhistle is in play. This one has to wait (or be used by an effect).';
+        if (undead && !live.some(h => ['Priest', 'Wizard'].includes(heroClass(s, h)))) return 'Undead can be played from your Stash only while you have a Priest or Wizard in play.';
+      }
+      if (zone === 'hand' && d.type !== 'Trap' && !typeLimitOk(s, p, d)) return `You already played a ${d.type === 'Companion' && d.tribeBase === 'Beast' ? 'Beast' : d.type} from your hand this turn (1 of each card type a turn).`;
+      let c = cost(s, uid, p);
+      if (zone === 'stash' && d.isGear && d.stashEquip) c = Math.max(0, c - d.stashEquip.x);
+      if (d.type !== 'Trap' && c > P.loot) return `It costs ${c} loot and you have ${P.loot}.`;
+      if (d.type === 'Hero') return heroRoomWhy(s, p, uid) ? `No room: ${heroRoomWhy(s, p, uid)}.` : '';
+      if (d.type === 'Trap') return 'You already set a Trap this turn.';
+      if (['Item', 'Spell', 'Heroic Class', 'Subclass'].includes(d.type) && !live.length) return 'You have no Hero in play to use it.';
+      if (d.cls && d.cls !== 'Neutral' && !live.some(clsOk)) return `${d.cls} only, and you have no ${d.cls} Hero in play.`;
+      if (d.type === 'Heroic Class') return `Your ${d.cls} Heroes already have a Heroic Class on them.`;
+      if (d.type === 'Subclass') return `Each ${d.cls} Hero can have only 1 Subclass.`;
+      const quick = d.playAs === 'Quick Action' || (zone === 'stash' && d.stashEquip && d.stashEquip.quick);
+      if (quick) return `It takes a Quick Action, and every Hero who could use it has used theirs this turn (or is Slowed). Each Hero gets 1 Quick Action a turn.`;
+      if (d.playAs === 'Main Action') return 'It takes a Main Action, and every Hero who could cast it has used theirs (or came in this turn).';
+      return '';
     }
 
     // ---------- applying actions ----------
@@ -911,7 +996,7 @@
         }
         case 'draw': {
           if (a.mode === 'stash') stashCard(s, a.uid, 'Draw Phase');
-          if (a.mode === 'exhaust') { const g = Math.floor(cost(s, a.uid, p, true) / 2); exhaustCard(s, a.uid, 'Draw Phase'); gainLoot(s, p, g, 'exhausted a card'); }
+          if (a.mode === 'exhaust') { const g = exhaustValue(s, a.uid); exhaustCard(s, a.uid, 'Draw Phase'); gainLoot(s, p, g, 'exhausted a card'); }
           draw(s, p, P.heroesReward ? 2 : 1);
           s.phase = 'dungeon';
           return;
@@ -924,6 +1009,15 @@
         }
         case 'play': return a.asTrap ? setAsTrap(s, a.uid) : playCard(s, a.uid, a.target, true);
         case 'stashPlay': return playCard(s, a.uid, a.target, false);
+        case 'ability': {
+          const o = s.objs[a.uid];
+          if (a.kind === 'quick') o.used.quick = true;
+          if (a.kind === 'main') o.used.main = true;
+          if (a.kind === 'once') o.used[a.mode] = true;
+          tookAction(s, a.uid, a.kind === 'once' ? 'free' : a.kind);
+          H().doAbility(s, api, a, p);
+          return;
+        }
         case 'attack': {
           enterCombat(s);
           const o = s.objs[a.uid];
@@ -933,6 +1027,7 @@
           if (t && t.kind === 'monster' && t.owner !== p) s.flags.attackedOpp = true;
           log(s, `${nameOf(s, a.uid)} declares Main Action, Melee on ${a.target === 'stash' ? pname(s, opp(p)) + "'s Stash" : nameOf(s, a.target)}.`, p);
           tookAction(s, a.uid, cfg.R31_meleeIsMain ? 'main' : 'quick');
+          if (H().whenAttacking) H().whenAttacking(s, api, a.uid, a.target);
           return;
         }
         case 'endTurn': {
@@ -1005,6 +1100,7 @@
         s.objs[uid].entered = s.turn;
         log(s, `${P.name} plays ${d.name}${fromHand ? '' : ' from Stash'}.`, p);
         if (d.type === 'Hero') draw(s, p, 1);
+        if (d.type === 'Companion' && H().companionPlayed) H().companionPlayed(s, api, p, uid);
         if (d.effects['On Play']) runOnPlay(s, uid);
         return;
       }
@@ -1045,6 +1141,7 @@
       }
       // Items (non-Gear) and Spells
       if (target && d.playAs === 'Quick Action') { s.objs[target].used.quick = true; tookAction(s, target, 'quick'); }
+      else if (target && d.playAs === 'Main Action') { s.objs[target].used.main = true; tookAction(s, target, 'main'); }
       else if (target) tookAction(s, target, 'free');
       log(s, `${P.name} ${d.type === 'Spell' ? 'casts' : 'uses'} ${d.name}${target ? ' with ' + nameOf(s, target) : ''}.`, p);
       removeFromZones(s, uid);
@@ -1160,9 +1257,10 @@
     const api = { enterCombat, db, cfg, rand, randInt, pick, shuffle, log, logPrivate, obj, def, nameOf, pname, newObj, creatureInit, gainLoot, loseLoot,
       stealLoot, moveTo, removeFromZones, draw, stashCard, exhaustCard, isHero, partyCreatures, heroes, heroClass, hasCond, addCond,
       untilEndOfThisTurn, untilStartOfNext, untilEndOfNext, stats, health, armorNow, alive, damage, heal, monstersOf,
-      aliveMonsters, encDef, flipEncounter, ask, opp, zoneOf, cost, actor };
+      aliveMonsters, encDef, flipEncounter, ask, opp, zoneOf, cost, actor, canQuick, canMain, canStash, heroRoom, heroRoomWhy,
+      listCost, exhaustValue, gearTargets, canCast, isCreatureDef: d => isCreatureDef(d), tookAction, playCard };
 
-    return { cfg, db, newGame, legalActions, apply, actor, api, previewEnd, stats: (s, u) => stats(s, u),
+    return { cfg, db, newGame, legalActions, apply, actor, api, previewEnd, whyNot, listCost: (s, u) => listCost(s, u), stats: (s, u) => stats(s, u),
       health: (s, u) => health(s, u), armorNow: (s, u) => armorNow(s, u), alive: (s, u) => alive(s, u),
       def: (s, u) => def(s, u), nameOf: (s, u) => nameOf(s, u), zoneOf: (s, u) => zoneOf(s, u),
       canFlee: (s, p) => canFlee(s, p), aliveMonsters: (s, p) => aliveMonsters(s, p), encDef: (s, p) => encDef(s, p) };

@@ -736,10 +736,19 @@
   }
   function costOf(uid, d) {
     const base = d.type === 'Hero' && (d.cost === null || d.cost === undefined) ? (E() ? E().cfg : (app.config || G.defaultConfig())).blankHeroCost : d.cost;
-    if (uid && isObj(uid)) { try { return { now: E().api.cost(S(), uid, S().objs[uid].owner), base }; } catch (e) { /* fall through */ } }
+    // base = printed + the cost test, so the coin only turns green or red for a real discount or surcharge (Fili, Bombur)
+    if (uid && isObj(uid)) { try { return { now: E().api.cost(S(), uid, S().objs[uid].owner), base: E().listCost(S(), uid), printed: base }; } catch (e) { /* fall through */ } }
     return { now: base, base };
   }
 
+  function costTip(c, d) {
+    const pr = c.printed === undefined ? c.base : c.printed;
+    if (c.printed === undefined || (c.now === c.base && c.base === pr)) return `Cost: ${c.now} loot`;
+    const bits = [`printed ${pr}`];
+    if (c.base !== pr) bits.push(`+${c.base - pr} cost test`);
+    if (c.now !== c.base) bits.push(`${c.now < c.base ? '' : '+'}${c.now - c.base} ${c.now < c.base ? 'discount' : 'extra'}`);
+    return `Cost: ${c.now} loot (${bits.join(', ')})`;
+  }
   // A full card face. d = card definition; uid optional (for live cost).
   function cardFace(d, opts) {
     opts = opts || {};
@@ -755,7 +764,7 @@
       stats = `<span class="left">${d.attack ? `<span class="bdg atk mod" title="Attack bonus">+${d.attack}</span>` : ''}</span><span class="right">${d.armor ? `<span class="bdg arm mod" title="Armor bonus">+${d.armor}</span>` : ''}</span>`;
     }
     return `<div class="cf k-${kind}${opts.cls ? ' ' + opts.cls : ''}">
-      ${showCost ? `<span class="c-cost${costCls}" title="Cost: ${c.now} loot">${c.now}</span>` : ''}
+      ${showCost ? `<span class="c-cost${costCls}" title="${esc(costTip(c, d))}">${c.now}</span>` : ''}
       <div class="c-name">${esc(d.name)}</div>
       <div class="c-art">${artHTML(d.id, kind)}</div>
       <div class="c-type">${esc(typeLine(d))}</div>
@@ -1067,6 +1076,8 @@
         const zone = e.zoneOf(s, id) || 'in play';
         info = `<h2>${esc(d.name)}${hc ? ` <span class="i-meta">as ${esc(hc.name)}</span>` : ''}</h2>
           <div class="i-meta">${esc(typeLine(d))} · ${esc(s.players[o.owner].name)}'s ${esc(zone)}</div>`;
+        const why = e.whyNot ? e.whyNot(s, id) : ''; // a card in your hand or Stash with no move says why
+        if (why) info += `<p class="note why-not">Can't play it now. ${esc(why)}</p>`;
         if (o.conds) {
           const st = e.stats(s, id), hp = e.health(s, id), arm = e.armorNow(s, id);
           info += `<div class="i-block"><h3>Now</h3><div class="statline"><span class="s-atk">${ic('dagger')} ${st.attack} Attack</span><span class="s-arm">${ic('shield')} ${arm} / ${st.armorMax} Armor</span><span class="s-hp">${ic('drop')} ${Math.max(0, hp)} / ${st.maxHealth} Health</span>${st.ranged ? '<span>Ranged</span>' : ''}</div>
@@ -1084,6 +1095,7 @@
       info += keywordBlock(Object.values((o.kind === 'card' && e.def(s, id).effects) || {}).join(' ') + ' ' + (o.kind === 'card' ? typeLine(e.def(s, id)) : '') + ' ' + (o.conds || []).map(c => c.name).join(' ') + (o.heroic ? ' Heroic Class ' + Object.values(e.def(s, o.heroic).effects || {}).join(' ') : ''));
       const a = actsFor(id);
       if (a) info += `<div class="i-acts">${a}</div>`;
+
       info += manualCardHTML(id);
     }
     return `<div class="scrim" data-ui="closeinspect"><button class="btn icon x-close" data-ui="closeinspect" aria-label="Close">${ic('x')}</button>

@@ -163,6 +163,7 @@
       if (!P.deck.length) return;
       const u = P.deck[0];
       a.draw(s, k, 1);
+      if (!a.canStash(s, u)) { a.log(s, `Floating Eye Reward: drew ${a.nameOf(s, u)} (a Hero, so it can't be stashed).`, k); return; }
       a.ask(s, k, `Floating Eye Reward: you drew ${a.nameOf(s, u)}. Stash it?`, [{ id: u, label: 'Stash it' }, { id: 'skip', label: 'Keep in hand' }], 'stashFromHand', { why: 'Floating Eye' });
     },
   };
@@ -253,8 +254,8 @@
     a.ask(s, p, 'Ritual Chamber: choose a Hero from your Exhausted pile to return to your Party Zone.', cardOpts(s, a, back), 'ritualReturn', {});
   };
   H.choices.ritualReturn = (s, a, ctx, id, p) => {
-    if (a.heroes(s, p).length >= a.cfg.maxHeroes) { // 2.3: a 5th Hero fizzles and stays Exhausted
-      a.log(s, `${a.nameOf(s, id)} can't come into play with 4 Heroes out. It stays Exhausted.`, p); return;
+    if (!a.heroRoom(s, p, id)) { // 2.3: a 5th Hero fizzles and stays Exhausted (2.7: so does a 2nd copy)
+      a.log(s, `${a.nameOf(s, id)} can't come into play: ${a.heroRoomWhy(s, p, id)}. It stays Exhausted.`, p); return;
     }
     a.moveTo(s, id, 'party');
     s.objs[id].entered = s.turn; // cannot act until your next turn
@@ -306,7 +307,7 @@
     const order = ctx.order.slice();
     while (order.length) {
       const q = order.shift();
-      const ex = s.players[q].exhausted;
+      const ex = s.players[q].exhausted.filter(u => a.canStash(s, u));
       if (a.ask(s, q, 'Loot Goblin Reward: add 1 Exhausted card to your Stash.', cardOpts(s, a, ex), 'goblinStash', { order })) return;
     }
   };
@@ -342,7 +343,7 @@
   // ---------- Cards ----------
   H.cards['backpack'] = {
     onUse(s, a, p) {
-      a.ask(s, p, 'Backpack: stash a card from your hand.', cardOpts(s, a, s.players[p].hand).concat([{ id: 'skip', label: 'Nothing' }]), 'stashFromHand', { why: 'Backpack' });
+      a.ask(s, p, 'Backpack: stash a card from your hand.', cardOpts(s, a, s.players[p].hand.filter(u => a.canStash(s, u))).concat([{ id: 'skip', label: 'Nothing' }]), 'stashFromHand', { why: 'Backpack' });
     },
   };
   H.cards['belt-pouch'] = {
@@ -361,7 +362,7 @@
   H.choices.flint = (s, a, ctx, id, p) => {
     a.exhaustCard(s, id, 'Flint and Steel');
     a.draw(s, p, 1);
-    a.ask(s, p, 'Flint and Steel: stash 1 card from your hand.', cardOpts(s, a, s.players[p].hand), 'stashFromHand', { why: 'Flint and Steel' });
+    a.ask(s, p, 'Flint and Steel: stash 1 card from your hand.', cardOpts(s, a, s.players[p].hand.filter(u => a.canStash(s, u))), 'stashFromHand', { why: 'Flint and Steel' });
   };
   H.cards['rix-the-ready'] = {
     onPlay(s, a, p, uid) {
@@ -402,31 +403,27 @@
         a.log(s, 'Heal: none of your Heroes are hurt.', p);
     },
   };
-  // monstersOnly: the first player's first turn, when attacks can only target monsters.
-  function spellTargets(s, a, sides, monstersOnly) {
-    const out = [];
-    sides.forEach(q => {
-      if (!monstersOnly) a.partyCreatures(s, q).filter(u => a.alive(s, u) && !(H.untargetable && H.untargetable(s, a, u))).forEach(u => out.push(u));
-      a.aliveMonsters(s, q).forEach(m => out.push(m));
-    });
-    return out;
-  }
-  // An attack Spell starts the Combat Phase. Its damage waits for the Reaction Phase and lands
-  // with all other combat damage (doc: Combat order), so the defender can react to it.
-  H.choices.spellDamage = (s, a, ctx, id, p) => {
-    const t = s.objs[id];
-    if (t.kind === 'monster' && t.owner !== p) s.flags.attackedOpp = true; // counts as attacking their monsters
-    a.enterCombat(s);
-    s.spellHits = (s.spellHits || []).concat([{ target: id, dmg: ctx.n, side: p, name: ctx.why, kind: 'magic', src: ctx.caster || null }]);
-    a.log(s, `${ctx.why} targets ${a.nameOf(s, id)}: ${ctx.n} magic damage when combat damage lands.`, p);
+  // Fireball (from Mitch, Nov 30 2026): Main Action. "For every 5 more loot your opponent has over you,
+  // deal 1 damage to all Heroes." All Heroes = both players' Heroes (doc: Targeting). Counted after you pay
+  // for it. Spell damage is magic. Like any attack Spell, it lands with combat damage after Reactions.
+  // Old placeholder (Nov 29 2026): Quick Action, deal 3 magic damage to a creature.
+  G.fireballDamage = (s, a, p, payNow) => {
+    const q = a.opp(p);
+    const mine = s.players[p].loot - (payNow || 0);
+    return Math.max(0, Math.floor((s.players[q].loot - mine) / 5));
   };
   H.cards['fireball'] = {
     onUse(s, a, p, uid, caster) {
       const d = a.db.cards['fireball'];
+      const n = G.fireballDamage(s, a, p);
+      if (!n) { a.log(s, `Fireball: ${a.pname(s, a.opp(p))} doesn't have 5 or more loot over you, so it deals no damage.`, p); return; }
       const phoenix = (d.tags || []).includes('Fire') && liveHeroes(s, a, p).some(u => a.def(s, u).id === 'phoenix');
-      const n = 3 + (phoenix ? 1 : 0);
-      a.ask(s, p, `Fireball: deal ${n} magic damage to a creature${phoenix ? ' (+1 from Phoenix)' : ''}.`,
-        cardOpts(s, a, spellTargets(s, a, [a.opp(p), p], s.turn === 1)), 'spellDamage', { n, why: 'Fireball', caster });
+      const dmg = n + (phoenix ? 1 : 0);
+      const all = liveHeroes(s, a, p).concat(liveHeroes(s, a, a.opp(p)));
+      if (!all.length) return;
+      a.enterCombat(s);
+      s.spellHits = (s.spellHits || []).concat(all.map(t => ({ target: t, dmg, side: p, name: 'Fireball', kind: 'magic', src: caster || null })));
+      a.log(s, `Fireball: ${a.pname(s, a.opp(p))} has ${s.players[a.opp(p)].loot - s.players[p].loot} more loot, so every Hero takes ${dmg} magic damage${phoenix ? ' (+1 from Phoenix)' : ''} when combat damage lands.`, p);
     },
   };
   H.choices.poisonIt = (s, a, ctx, id) => a.addCond(s, id, 'Poisoned', ctx.until);
@@ -470,6 +467,14 @@
       });
       if (gids.includes('hide')) live.filter(x => x.target === r && !x.hid).forEach(x => A.push({ type: 'cardReaction', mode: 'hide', uid: r, source: r, target: x.uid, id: r,
         label: `Hide: ${nm(x.uid)}'s hit on ${nm(r)} deals 2 less` }));
+      // Guard X on a creature (Ghost Boy: Guard 2, Lizardman Priest's Soldier: Guard 1): takes the hit, X less this turn
+      const gx = d.id === 'ghost-boy' ? 2 : (d.guard || 0);
+      if (gx && !untgt(r)) live.filter(x => x.target !== r).forEach(x => A.push({ type: 'cardReaction', mode: 'guard', uid: r, source: r, target: x.uid, id: r, n: gx,
+        label: `Guard ${gx}: ${nm(r)} takes ${nm(x.uid)}'s hit on ${nm(x.target)} (${gx} less)` }));
+      if (d.id === 'lizardman-priest') {
+        [q, a.opp(q)].forEach(side => a.partyCreatures(s, side).filter(u => a.alive(s, u) && s.objs[u].damage > 0).forEach(t => A.push({ type: 'cardReaction', mode: 'lizardman-priest', uid: r, source: r, target: t, id: t,
+          label: `Lizardman Priest: heal ${nm(t)} by 3` })));
+      }
       if (d.id === 'gutsmack') {
         const undead = mine.filter(u => isUndead(s, a, u) && !untgt(u));
         live.forEach(x => undead.filter(u => u !== x.target).forEach(u => A.push({ type: 'cardReaction', mode: 'gutsmack', uid: r, source: r, target: x.uid, id: u,
@@ -484,6 +489,7 @@
     return A;
   };
   H.doReaction = (s, a, act, q) => {
+    if (act.mode === 'lizardman-priest') { a.heal(s, act.id, 3); return; }
     const x = act.mode === 'hide' ? s.attacks.find(y => y.uid === act.target && y.target === act.uid) : s.attacks.find(y => y.uid === act.target);
     if (!x) return;
     if (act.mode === 'hide') {
@@ -493,12 +499,186 @@
     }
     const was = x.target;
     x.target = act.id;
-    const why = act.mode === 'gutsmack' ? 'Gutsmack' : act.mode === 'werebat' ? 'Werebat' : `Guard, ${GUARD[act.mode]}`;
+    const gn = act.mode === 'guard' ? (a.def(s, act.uid).id === 'ghost-boy' ? 2 : (a.def(s, act.uid).guard || 0)) : 0;
+    const why = act.mode === 'gutsmack' ? 'Gutsmack' : act.mode === 'werebat' ? 'Werebat' : act.mode === 'guard' ? `Guard ${gn}` : `Guard, ${GUARD[act.mode]}`;
     a.log(s, `${why}: ${a.nameOf(s, x.uid)} now hits ${a.nameOf(s, act.id)} instead of ${a.nameOf(s, was)}.`, q);
     if (act.mode === 'tower-shield') {
       s.objs[act.uid].dmgPool = { turn: s.turn, n: 2, why: 'Tower Shield' };
     }
+    if (act.mode === 'guard' && gn) s.objs[act.uid].dmgPool = { turn: s.turn, n: gn, why: `Guard ${gn}` };
   };
+
+  // ---------- Hero abilities (Quick, Main and Free Actions on Hero cards) ----------
+  // Each is a move on the move list: { type: 'ability', mode: card ID, uid, kind }. The engine
+  // marks the action used (kind quick / main, or once = once a turn) and calls H.doAbility.
+  const stashable = (s, a, p) => s.players[p].hand.filter(u => a.canStash(s, u));
+  // Gear in your Stash that Equip (X) could put on this Hero (the Gear's class must match, as with Rix)
+  function equipChoices(s, a, p, host, x) {
+    const P = s.players[p], cls = a.heroClass(s, host);
+    const sub = s.objs[host].subclass ? a.def(s, s.objs[host].subclass).id : null;
+    return P.stash.filter(u => {
+      const d = a.def(s, u);
+      if (!d.isGear) return false;
+      if (d.cls && d.cls !== 'Neutral' && d.cls !== cls && !(sub === 'runecaster' && d.cls === 'Wizard')) return false;
+      return Math.max(0, a.cost(s, u, p) - x) <= P.loot;
+    });
+  }
+  H.abilities = (s, a, p) => {
+    const A = [];
+    liveHeroes(s, a, p).forEach(u => {
+      const id = a.def(s, u).id, o = s.objs[u], nm = a.nameOf(s, u);
+      // Ashe Nightshade (from Mitch, Nov 30 2026: the Action is a Quick Action)
+      if (id === 'ashe-nightshade' && a.canQuick(s, u) && stashable(s, a, p).length)
+        A.push({ type: 'ability', mode: id, uid: u, source: u, kind: 'quick', label: `${nm}: stash a card from your hand, both players lose 2 loot (Quick Action)` });
+      // Bonnie Big Back: Main Action, Equip (1) to this Hero
+      if (id === 'bonnie-big-back' && a.canMain(s, u) && equipChoices(s, a, p, u, 1).length)
+        A.push({ type: 'ability', mode: id, uid: u, source: u, kind: 'main', label: `${nm}: Equip (1) a Gear from your Stash to her (Main Action)` });
+      // Thalwen Redwood (Neutral Cards, Nov 30 2026): Free Action, once per turn
+      if (id === 'thalwen-redwood' && !o.used[id] && stashable(s, a, p).length)
+        A.push({ type: 'ability', mode: id, uid: u, source: u, kind: 'once', label: `${nm}: add a card from your hand to your Stash (Free Action, once a turn)` });
+    });
+    return A;
+  };
+  H.doAbility = (s, a, act, p) => {
+    const u = act.uid;
+    if (act.mode === 'ashe-nightshade')
+      a.ask(s, p, 'Ashe Nightshade: stash a card from your hand. Then both players lose 2 loot.', cardOpts(s, a, stashable(s, a, p)), 'asheStash', {});
+    if (act.mode === 'bonnie-big-back')
+      a.ask(s, p, 'Bonnie Big Back: Equip (1) a Gear from your Stash to her.', cardOpts(s, a, equipChoices(s, a, p, u, 1)), 'equipX', { host: u, x: 1 });
+    if (act.mode === 'thalwen-redwood')
+      a.ask(s, p, 'Thalwen Redwood: add a card from your hand to your Stash.', cardOpts(s, a, stashable(s, a, p)), 'stashFromHand', { why: 'Thalwen Redwood' });
+  };
+  H.choices.asheStash = (s, a, ctx, id, p) => {
+    a.stashCard(s, id, 'Ashe Nightshade');
+    a.loseLoot(s, p, 2, 'Ashe Nightshade');
+    a.loseLoot(s, a.opp(p), 2, 'Ashe Nightshade');
+  };
+
+  // ---------- Neutral Heroes (Mitch's Neutral Cards doc, Nov 30 2026) ----------
+  const NEUTRAL_HEROES = ['ghoul-knight', 'ghost-boy', 'ghost-girl', 'lizardman-priest', 'turtle-sage', 'krag-the-crabman',
+    'thalwen-redwood', 'bombur-stoutaxe', 'pip-cogwhistle', 'bree-tealeaf', 'grace-bennett'];
+  G.NEUTRAL_HEROES = NEUTRAL_HEROES;
+  // A Companion comes into play from an effect (Rally). Pays its cost minus x.
+  function putCompanion(s, a, p, uid, x, why) {
+    const c = Math.max(0, a.cost(s, uid, p) - (x || 0));
+    a.loseLoot(s, p, c, why);
+    a.moveTo(s, uid, 'party'); s.objs[uid].entered = s.turn;
+    a.log(s, `${a.pname(s, p)} plays ${a.nameOf(s, uid)} from Stash (${why}).`, p);
+    if (H.companionPlayed) H.companionPlayed(s, a, p, uid);
+    const h = H.cards[a.def(s, uid).id];
+    if (h && h.onPlay) h.onPlay(s, a, p, uid);
+  }
+  const rallyChoices = (s, a, p, x) => s.players[p].stash.filter(u => { const d = a.def(s, u); return d.type === 'Companion' && d.playable && Math.max(0, a.cost(s, u, p) - x) <= s.players[p].loot; });
+  function askRally(s, a, p, x, why) {
+    const l = rallyChoices(s, a, p, x);
+    if (!l.length) { a.log(s, `${why}: no Companion in your Stash you can pay for.`, p); return false; }
+    const opts = l.map(u => ({ id: u, label: `${a.nameOf(s, u)} (${Math.max(0, a.cost(s, u, p) - x)} loot)` }));
+    return a.ask(s, p, `${why}: Rally${x ? ' (' + x + ')' : ''} a Companion from your Stash?`, opts.concat([{ id: 'skip', label: 'No' }]), 'rallyX', { x, why, p });
+  }
+  H.choices.rallyX = (s, a, ctx, id) => { if (id !== 'skip') putCompanion(s, a, ctx.p, id, ctx.x, ctx.why); };
+  // Ghoul Knight: On Play: Rally. On Death: Rally (2).
+  H.cards['ghoul-knight'] = { onPlay(s, a, p) { askRally(s, a, p, 0, 'Ghoul Knight On Play'); } };
+  // Ghost Girl: On Play: play Ghost Boy from your hand or deck if you have room.
+  H.cards['ghost-girl'] = {
+    onPlay(s, a, p) {
+      const P = s.players[p];
+      const fromHand = P.hand.find(u => a.def(s, u).id === 'ghost-boy'), fromDeck = P.deck.find(u => a.def(s, u).id === 'ghost-boy');
+      const any = fromHand || fromDeck;
+      if (!any) { a.log(s, 'Ghost Girl: no Ghost Boy in your hand or deck.', p); return; }
+      if (!a.heroRoom(s, p, any)) { a.log(s, `Ghost Girl: no room for Ghost Boy (${a.heroRoomWhy(s, p, any)}).`, p); return; }
+      const opts = [];
+      if (fromDeck) opts.push({ id: fromDeck, label: 'Ghost Boy from your deck' });
+      if (fromHand) opts.push({ id: fromHand, label: 'Ghost Boy from your hand' });
+      a.ask(s, p, 'Ghost Girl: play Ghost Boy.', opts, 'ghostBoy', { p });
+    },
+  };
+  H.choices.ghostBoy = (s, a, ctx, id) => {
+    const p = ctx.p, fromDeck = s.players[p].deck.includes(id);
+    a.moveTo(s, id, 'party'); s.objs[id].entered = s.turn;
+    a.log(s, `${a.pname(s, p)} plays Ghost Boy from their ${fromDeck ? 'deck' : 'hand'} (Ghost Girl).`, p);
+    if (fromDeck) a.shuffle(s, s.players[p].deck);
+    a.draw(s, p, 1); // you draw a card when you play a Hero
+  };
+  // Lizardman Priest: On Play: gain a 4 Health 0/4 Soldier with Guard 1 and Beast.
+  H.cards['lizardman-priest'] = {
+    onPlay(s, a, p) {
+      const u = a.newObj(s, { kind: 'token', owner: p, token: { id: 'token-lizard-soldier', name: 'Soldier', type: 'Companion',
+        health: 4, attack: 0, armor: 4, effects: { Reaction: 'Guard 1.' }, tags: [], tribe: 'Beast', tribeBase: 'Beast', race: '', cls: '', guard: 1, playable: true } });
+      a.creatureInit(s.objs[u]); s.objs[u].entered = s.turn;
+      s.players[p].party.push(u);
+      a.log(s, `${a.pname(s, p)} gains a Soldier (4 Health, Attack 0, Armor 4, Guard 1, Beast).`, p);
+    },
+  };
+  // Bombur Stoutaxe: On Play: add a Gear card from your Exhausted pile to your Stash.
+  H.cards['bombur-stoutaxe'] = {
+    onPlay(s, a, p) {
+      const l = s.players[p].exhausted.filter(u => (a.def(s, u) || {}).isGear);
+      if (!a.ask(s, p, 'Bombur Stoutaxe: add a Gear card from your Exhausted pile to your Stash.', cardOpts(s, a, l), 'gearToStash', {}))
+        a.log(s, 'Bombur Stoutaxe: no Gear in your Exhausted pile.', p);
+    },
+  };
+  H.choices.gearToStash = (s, a, ctx, id) => a.stashCard(s, id, 'Bombur Stoutaxe');
+  // Thalwen Redwood: When Attacking: play a non-attack Spell from your Stash for its cost.
+  const attackSpell = d => /\bdeals?\b[^.]*\bdamage\b/i.test(Object.values(d.effects || {}).join(' ')); // deals damage = an attack Spell
+  H.whenAttacking = (s, a, uid) => {
+    const d = a.def(s, uid), p = s.objs[uid].owner;
+    if (d.id !== 'thalwen-redwood') return;
+    const P = s.players[p];
+    const l = P.stash.filter(u => { const sd = a.def(s, u); return sd.type === 'Spell' && sd.playable && !attackSpell(sd) && a.canCast(s, uid, sd) && a.cost(s, u, p) <= P.loot; });
+    if (!l.length) return;
+    const opts = l.map(u => ({ id: u, label: `${a.nameOf(s, u)} (${a.cost(s, u, p)} loot)` }));
+    a.ask(s, p, 'Thalwen Redwood is attacking: play a non-attack Spell from your Stash for its cost?', opts.concat([{ id: 'skip', label: 'No' }]), 'thalwenSpell', { caster: uid });
+  };
+  H.choices.thalwenSpell = (s, a, ctx, id) => { if (id !== 'skip') a.playCard(s, id, ctx.caster, false); };
+  // On Death: queued so two On Death choices in one End Phase each get their own prompt
+  H.onDeath = (s, a, uid) => {
+    const o = s.objs[uid], d = a.def(s, uid), p = o.owner;
+    const q = (s.deathQueue = s.deathQueue || []);
+    if (d.id === 'ghoul-knight') q.push({ kind: 'rally', p, x: 2, why: 'Ghoul Knight On Death' });
+    if (d.id === 'turtle-sage') q.push({ kind: 'turtle', p });
+    // Bree Tealeaf: if she defeats an opponent's Hero, you may draw a card (drawn automatically)
+    if (d.type === 'Hero' && o.lastHit && o.lastHit.turn === s.turn && o.killer === a.opp(p)) {
+      const b = s.objs[o.lastHit.src];
+      if (b && a.def(s, o.lastHit.src).id === 'bree-tealeaf' && b.owner === a.opp(p)) { a.log(s, 'Bree Tealeaf defeated a Hero: draw a card.', b.owner); a.draw(s, b.owner, 1); }
+    }
+  };
+  H.deathJob = (s, a, job) => {
+    if (job.kind === 'rally') return askRally(s, a, job.p, job.x, job.why);
+    if (job.kind === 'turtle') {
+      const hs = liveHeroes(s, a, job.p);
+      if (!hs.length || s.players[job.p].loot < 1) { a.log(s, 'Turtle Sage On Death: no Hero to attach it to (or no loot), so it is gone.', job.p); return false; }
+      const opts = hs.map(h => ({ id: h, label: `Attach to ${a.nameOf(s, h)} (1 loot)` })).concat([{ id: 'skip', label: 'No' }]);
+      return a.ask(s, job.p, 'Turtle Sage On Death: it becomes an Armor Gear with +2 Armor. Attach it to a Hero for 1 loot?', opts, 'turtleShell', { p: job.p });
+    }
+    return false;
+  };
+  H.choices.turtleShell = (s, a, ctx, id) => {
+    const p = ctx.p;
+    if (id === 'skip') { a.log(s, 'Turtle Sage\'s Armor is not attached, so it is gone.', p); return; }
+    a.loseLoot(s, p, 1, 'Turtle Sage Armor');
+    const g = a.newObj(s, { kind: 'token', owner: p, token: { id: 'token-turtle-sage-armor', name: 'Turtle Sage (Armor)', type: 'Item', subtype: 'Gear', isGear: true,
+      armor: 2, attack: null, health: null, tags: ['Armor'], effects: { Passive: '+2 Armor. Turtle Sage became this Gear when it died.' }, cls: 'Neutral', tribe: '', tribeBase: '', race: '', playable: false } });
+    const h = s.objs[id];
+    h.gear.filter(x => (a.def(s, x).tags || []).includes('Armor')).forEach(x => { h.gear = h.gear.filter(y => y !== x); a.stashCard(s, x, 'replaced'); });
+    s.objs[g].attachedTo = id; h.gear.push(g);
+    a.log(s, `Turtle Sage (Armor) is attached to ${a.nameOf(s, id)}: +2 Armor.`, p);
+  };
+  // Grace Bennett: your 1st Companion each turn gives you 1 loot and may attack the turn it is played.
+  H.companionPlayed = (s, a, p, uid) => {
+    if (!hasAlive(s, a, p, 'grace-bennett')) return;
+    s.flags.grace = s.flags.grace || [false, false];
+    if (s.flags.grace[p]) return;
+    s.flags.grace[p] = true;
+    a.gainLoot(s, p, 1, 'Grace Bennett');
+    s.objs[uid].rushTurn = s.turn;
+    a.log(s, `${a.nameOf(s, uid)} may attack this turn (Grace Bennett).`, p);
+  };
+  // Ghost Girl: you may play Wizard Spells. Turtle Sage: you may play Priest Spells.
+  H.castUnlock = (s, a, p, need) => (need === 'Wizard' && hasAlive(s, a, p, 'ghost-girl')) || (need === 'Priest' && hasAlive(s, a, p, 'turtle-sage'));
+  // Bombur Stoutaxe: a 2nd Gear from hand in your Pre-Combat Phase, for 2 extra loot.
+  H.extraGearOk = (s, a, p) => hasAlive(s, a, p, 'bombur-stoutaxe');
+  // Pip Cogwhistle: Items from your Stash during your Pre-Combat Phase.
+  H.itemsFromStash = (s, a, p) => hasAlive(s, a, p, 'pip-cogwhistle');
 
   // ---------- passives and hooks ----------
   const hasAlive = (s, a, p, id) => a.partyCreatures(s, p).some(u => a.def(s, u).id === id && a.alive(s, u));
@@ -508,13 +688,17 @@
     if (d.id === 'beastman') st.attack += 2 * gear.filter(g => g.tags.includes('Weapon')).length;
     if (o.subclass && a.def(s, o.subclass).id === 'berserker') { st.attack += base.armor || 0; st.armorMax -= base.armor || 0; }
     if (d.race === 'Dwarf' && d.id !== 'luva-lightfist' && hasAlive(s, a, o.owner, 'luva-lightfist')) { st.attack += 1; st.armorMax += 1; }
+    if (d.id === 'ghost-boy' && hasAlive(s, a, o.owner, 'ghost-girl')) st.attack += 2; // While you control Ghost Girl
   };
   H.modifyCost = (s, a, uid, p, c) => {
     const d = a.def(s, uid);
     if (d.isGear && hasAlive(s, a, p, 'fili-fireforge')) c -= 1;
+    // Bombur Stoutaxe: the 2nd Gear from your hand this Pre-Combat Phase costs 2 extra
+    if (d.isGear && s.phase === 'precombat' && s.active === p && (s.flags.played.Item || 0) >= 1 && s.players[p].hand.includes(uid) && hasAlive(s, a, p, 'bombur-stoutaxe')) c += 2;
     return c;
   };
-  H.noSlotLimit = (s, a, host, slot) => slot === 'Weapon' && a.def(s, host).id === 'beastman';
+  H.noSlotLimit = (s, a, host, slot) => (slot === 'Weapon' && a.def(s, host).id === 'beastman') ||
+    (slot && slot !== 'Weapon' && slot !== 'Armor' && a.def(s, host).id === 'pip-cogwhistle'); // Pip: any number of non-Weapon, non-Armor Items
   H.attackBonus = (s, a, uid, target, isReaction) => {
     const o = s.objs[uid], d = a.def(s, uid);
     let b = 0;
@@ -530,6 +714,7 @@
   };
   H.beforeHit = (s, a, h) => {
     const src = a.def(s, h.src), t = s.objs[h.target];
+    if (t.kind !== 'monster') t.lastHit = { src: h.src, turn: s.turn }; // Bree Tealeaf's draw
     if (src && src.id === 'werebat' && t.kind !== 'monster' && a.isHero(s, h.target)) {
       a.stealLoot(s, t.owner, h.side, h.dmg, 'Werebat');
       return true;
@@ -541,7 +726,8 @@
   H.armorStopsMagic = (s, a, u) => { const d = a.def(s, u); return d && d.id === 'banshee-of-lady-rose'; };
   // Werebat (simplified draft, Nov 29 2026): "Counterattacks can't target this Hero."
   // Old text: Reactions cannot target this Hero when it attacks a Hero with 1 or fewer Items equipped.
-  H.reactionBlocked = (s, a, attacker) => a.def(s, attacker).id === 'werebat';
+  // Bree Tealeaf: "When Attacking: cannot be targeted by Counterattacks."
+  H.reactionBlocked = (s, a, attacker) => ['werebat', 'bree-tealeaf'].includes(a.def(s, attacker).id);
   H.onStash = (s, a, owner) => {
     if (s.active !== owner) return;
     a.partyCreatures(s, owner).filter(u => a.def(s, u).id === 'bonnie-big-back' && a.alive(s, u)).forEach(u => {

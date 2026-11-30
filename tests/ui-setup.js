@@ -1,6 +1,7 @@
 // Headless check of the new setup screens and move hints: the first-room reveal after the Hero
 // picks, the Pokemon-style mulligan screen, the halo on move buttons, the hint star and its toggle.
-// Seed 99 gives Player 1 an opening hand with no Hero (random test decks, bot picks).
+// Seed 63 gives Player 1 an opening hand with no Hero (random test decks, bot picks). Was 99 until the
+// Neutral Heroes joined the random decks (Nov 30 2026).
 // Run: node tests/ui-setup.js [shots dir]
 const { chromium } = require('playwright');
 const path = require('path');
@@ -22,7 +23,7 @@ const path = require('path');
     await page.waitForSelector('[data-ui=start]');
     await page.click('.mode:has(input[value=hotseat])');
     check(await page.isChecked('#solo'), `${name}: solo test mode on`);
-    await page.fill('#seed', '99');
+    await page.fill('#seed', '63');
     await page.click('[data-ui=start]');
     await page.waitForSelector('.picker .pick');
     const pickHint = await page.waitForSelector('.pick.hint', { timeout: 4000 }).then(() => true, () => false);

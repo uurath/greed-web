@@ -15,6 +15,7 @@
     'Stash Action': 'Can be played from your Stash.',
     'Equip': 'Pay the cost of a Gear card in your Stash, minus X, and attach it to the target as a Free Action. Equip with no number pays full cost.',
     'Rally': 'Pay the cost minus X to play a Companion from your Stash as a Free Action.',
+    'Guard': 'Reaction (wording test): when one of your other creatures is targeted by a non-spell attack, this creature takes the hit instead. Guard X: it also takes X less damage that turn.',
     'Bond': 'Pay the cost of a Familiar in your Stash, minus X, and attach it to the target as a Free Action.',
     'Counterattack': 'Every Hero has it. Reaction, 2 loot: a melee attack that deals damage equal to its Attack.',
     'Melee': 'Main Action, Melee: every Hero and Companion can make a melee attack that deals damage equal to its Attack.',

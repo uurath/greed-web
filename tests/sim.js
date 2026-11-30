@@ -12,7 +12,7 @@ const N = parseInt(process.argv[2] || '300', 10);
 function countCards(s, p) {
   const P = s.players[p];
   let n = P.deck.length + P.hand.length + P.stash.length + P.exhausted.length + P.traps.length;
-  P.party.forEach(u => { const o = s.objs[u]; if (o.kind === 'card') n++; n += (o.gear || []).length + (o.subclass ? 1 : 0) + (o.heroic ? 1 : 0); });
+  P.party.forEach(u => { const o = s.objs[u]; if (o.kind === 'card') n++; n += (o.gear || []).filter(g => s.objs[g] && s.objs[g].kind !== 'token').length + (o.subclass ? 1 : 0) + (o.heroic ? 1 : 0); });
   return n;
 }
 let fails = 0; const reasons = {}; const turns = []; let stalls = 0; let actionsTotal = 0;

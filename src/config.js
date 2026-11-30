@@ -23,6 +23,11 @@
     ['guildPerHeroes', 2, 'Guild: in your Start Phase, gain 1 extra loot for every this many Guild Heroes in your Party Zone (0 = the 2.3 rule: 1 loot per different Guild race at the end of your turn)', 'Rules 2.4', 'From Mitch, Nov 29 2026 (hotfix), in the doc since 2.4. Counts Guild Heroes only, not Guild Companions, and two of the same race both count'],
     ['roomNewAfterDraw', true, 'With rooms flipped before the draw, your Chapter 1 New Encounter resolves on your 1st turn, right after your Draw Phase', 'Rules 2.4', 'From Mitch, Nov 29 2026, in the doc since 2.4: the look at the top 3 should happen after you have seen your hand. Off = it resolves at setup, before your opening hand'],
     ['mulliganByChoice', true, 'Mulligan: also allow 1 mulligan by choice when your hand has a Hero (the opponent still draws the extra card)', 'Proposed (not in the doc yet)', 'Jacob, Nov 29 2026: on. Not in Pokemon (forced only)'],
+    // Proposed 2.7 (Jacob and Mitch agreed in Discord, Nov 30 2026; waiting on Jacob's OK for the doc)
+    ['uniqueHeroes', true, 'Only 1 copy of each Hero in your Party Zone at a time', 'Proposed (not in the doc yet)', 'Mitch and Jacob, Nov 30 2026: 3 Banshees made every attack fizzle. A copy that would come into play from an effect does not, like a 5th Hero'],
+    ['heroesNoStash', true, 'Heroes can\'t be stashed', 'Proposed (not in the doc yet)', 'Mitch and Jacob, Nov 30 2026. Off = any card can be stashed'],
+    ['exhaustPlayCost', true, 'Draw Phase exhaust pays half the card\'s cost to play (printed + the cost test, before discounts) instead of half its printed cost', 'Proposed (not in the doc yet)', 'Mitch and Jacob, Nov 30 2026: a card that shows 4 should give 2. Off = half the printed cost (the 2.6 doc)'],
+    ['neutralHeroes', true, 'Random test decks include Mitch\'s 11 Neutral Heroes', 'Proposed (not in the doc yet)', 'From the Neutral Cards doc, Nov 30 2026. Off = the 15 class Heroes only (old saves and replays deal the same decks)'],
     ['startHand', 7, 'Opening hand size', 'Rules 2.3', 'Setting up'],
     ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.3', 'Decks and zones'],
     ['heroDeathLoss', 2, 'Loot lost when your Hero dies', 'Rules 2.3', 'End Phase'],
@@ -55,7 +60,7 @@
     ['gap_usedItemsExhaust', true, 'Gap: non-Gear Items are Exhausted after use (off = Stash)', 'Doc is silent', ''],
   ];
   // A save from before a switch existed replays with the rule it was played under.
-  G.LEGACY_DEFAULTS = { startingHeroes: 4, mulligan: false, mulliganByChoice: false, roomsBeforeDraw: false, lastHeroRevive: false, costPlus: 0, skipEmptyReaction: false, mulliganCancel: true, guildPerHeroes: 0, roomNewAfterDraw: false };
+  G.LEGACY_DEFAULTS = { startingHeroes: 4, mulligan: false, mulliganByChoice: false, roomsBeforeDraw: false, lastHeroRevive: false, costPlus: 0, skipEmptyReaction: false, mulliganCancel: true, guildPerHeroes: 0, roomNewAfterDraw: false, uniqueHeroes: false, heroesNoStash: false, exhaustPlayCost: false, neutralHeroes: false };
   G.CONFIG_FLAGS = FLAGS.map(([key, def, label, group, note]) => ({ key, def, label, group, note }));
   G.defaultConfig = function () {
     const c = { rulesVersion: G.RULES_VERSION };

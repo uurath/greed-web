@@ -61,8 +61,12 @@
         if (d.type === 'Hero') return 'another Hero is another attack every turn';
         if (d.type === 'Companion') return 'a Companion adds an attacker for its cost';
         if (d.isGear) return 'Gear makes a Hero hit harder or last longer for the rest of the game';
+        if (d.id === 'fireball') return 'they are far enough ahead on loot that Fireball hits every Hero';
         return 'its effect is worth its cost right now';
       }
+      case 'ability': return a.mode === 'ashe-nightshade' ? 'both players lose 2 loot, and a stashed card stays ready for later'
+        : a.mode === 'bonnie-big-back' ? 'Equip (1) puts Gear from your Stash on her for 1 less'
+        : a.mode === 'thalwen-redwood' ? 'a stashed card stays face up, ready for later' : 'its effect is worth it right now';
       case 'endTurn': case 'doneAttacking': return 'no attack left is worth what it risks';
       case 'choose': return '';
       default: return '';

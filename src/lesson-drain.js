@@ -61,7 +61,7 @@
       text: (e, s) => `The AI (top) is down to one Hero: Rix the Ready, ${hp(e, s, AIRIX)} Health and no Armor. You have 4 Heroes and a Zombie. Kill its last Hero and the AI has nothing left to attack with.`,
       tip: 'A party with no Heroes earns no loot and can\'t hurt you. That\'s when a drain starts.' },
     { id: 'exhaust', kind: 'do', move: { type: 'draw', mode: 'exhaust', uid: FIREBALL }, title: 'Draw Phase: cash in',
-      text: 'Fireball needs a Wizard to cast it, and you have none. Exhaust it for 1 loot before you draw.',
+      text: (e, s) => `Fireball needs a Wizard to cast it, and you have none. Exhaust it for ${e.api.exhaustValue(s, FIREBALL)} loot before you draw.`,
       tip: 'Close to 0, every loot counts. Cash in cards you can\'t use.' },
     { id: 'stay', kind: 'do', move: { type: 'dungeon', mode: 'stay' }, title: 'Dungeon Update',
       text: (e, s) => `Stay. The Orc Brute (${hp(e, s, BRUTE)} Health, Reward 4 loot) is still in your room, and your Heroes can kill it this turn.` },
