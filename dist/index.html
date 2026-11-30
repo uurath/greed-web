@@ -1048,6 +1048,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     ['reviveHealthPct', 50, 'A saved Hero keeps this % of its max Health (rounded up)', 'Proposed 2.4', ''],
     ['costPlus', 1, 'Every non-Hero card costs this much more to play (exhausting still pays half the printed cost)', 'Proposed 2.4', 'Mitch, Nov 29 2026: cards cost more, so each turn is a real choice. Jacob, Nov 29 2026: try +1 on every card except Heroes. 0 = printed costs'],
     ['skipEmptyReaction', true, 'Skip the Reaction Phase (and its hand-off) when the defender has no Reaction they could use', 'Proposed 2.4', 'Jacob, Nov 29 2026. Shows the attacker that the defender had nothing to react with'],
+    ['guildPerHeroes', 2, 'Guild: in your Start Phase, gain 1 extra loot for every this many Guild Heroes in your Party Zone (0 = the 2.3 rule: 1 loot per different Guild race at the end of your turn)', 'Proposed 2.4', 'From Mitch, Nov 29 2026 (hotfix). Counts Guild Heroes only, not Guild Companions, and two of the same race both count'],
+    ['roomNewAfterDraw', true, 'With rooms flipped before the draw, your Chapter 1 New Encounter resolves on your 1st turn, right after your Draw Phase', 'Proposed 2.4', 'From Mitch, Nov 29 2026: the look at the top 3 should happen after you have seen your hand. Off = it resolves at setup, before your opening hand'],
     ['mulliganByChoice', true, 'Mulligan: also allow 1 mulligan by choice when your hand has a Hero (the opponent still draws the extra card)', 'Proposed 2.4', 'Jacob, Nov 29 2026: on. Not in Pokemon (forced only)'],
     ['startHand', 7, 'Opening hand size', 'Rules 2.3', 'Setting up'],
     ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.3', 'Decks and zones'],
@@ -1081,7 +1083,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     ['gap_usedItemsExhaust', true, 'Gap: non-Gear Items are Exhausted after use (off = Stash)', 'Doc is silent', ''],
   ];
   // A save from before a switch existed replays with the rule it was played under.
-  G.LEGACY_DEFAULTS = { startingHeroes: 4, mulligan: false, mulliganByChoice: false, roomsBeforeDraw: false, lastHeroRevive: false, costPlus: 0, skipEmptyReaction: false, mulliganCancel: true };
+  G.LEGACY_DEFAULTS = { startingHeroes: 4, mulligan: false, mulliganByChoice: false, roomsBeforeDraw: false, lastHeroRevive: false, costPlus: 0, skipEmptyReaction: false, mulliganCancel: true, guildPerHeroes: 0, roomNewAfterDraw: false };
   G.CONFIG_FLAGS = FLAGS.map(([key, def, label, group, note]) => ({ key, def, label, group, note }));
   G.defaultConfig = function () {
     const c = { rulesVersion: G.RULES_VERSION };
@@ -1131,7 +1133,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     'Trap': 'Placed face down in your Pre-Combat Phase (1 per turn). Spring it in your opponent\'s Reaction Phase by paying its cost.',
     'Undead': 'If you have a Priest or Wizard in play, you may play this card from your Stash.',
     'Beast': 'You may play a number of Beasts each turn equal to the number of Beast Heroes you control.',
-    'Guild': 'Gain 1 loot at the end of your turn for each different Guild race you control.',
+    'Guild': 'Elf, human, dwarf, halfling, gnome. During your Start Phase, gain 1 extra loot for every 2 Guild Heroes in your Party Zone.',
   };
   // Underlined in card text (the common words like Armor and Reaction are only listed, not underlined)
   G.KEYWORD_INLINE = ['Slowed', 'Disarmed', 'Feared', 'Charmed', 'Poisoned', 'Flee', 'Ranged', 'Lose Health', 'Stash Action', 'Equip', 'Rally', 'Bond', 'Counterattack', 'Undead', 'Familiar'];
@@ -1477,6 +1479,16 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         }
       });
       log(s, `${P.name} flips ${d.name} (${d.slot}).`, p);
+      if (opts.deferNew && d.newEncounter && d.newEncounter !== '(blank)') {
+        P.encounter.newPending = true;
+        log(s, `New Encounter waits for ${P.name}'s 1st turn, after their Draw Phase: ${d.newEncounter}`, p);
+        return;
+      }
+      resolveNewEncounter(s, p);
+    }
+    function resolveNewEncounter(s, p) {
+      const P = s.players[p], id = P.encounter.id, d = db.encounters[id];
+      P.encounter.newPending = false;
       if (d.newEncounter && d.newEncounter !== '(blank)') log(s, `New Encounter: ${d.newEncounter}`, p);
       const h = H().encounters[id];
       if (h && h.onFlip) h.onFlip(s, api, p);
@@ -1602,7 +1614,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     function finishSetup(s) {
       for (let p = 0; p < 2; p++) if (s.setup.picks && !s.setup.stacked) shuffle(s, s.players[p].deck); // picked from the open deck list, then shuffle
       // Proposed 2.4 (Jacob, Nov 29 2026): flip your Chapter 1 Encounter and resolve it before you draw
-      if (cfg.roomsBeforeDraw) { for (let p = 0; p < 2; p++) flipEncounter(s, p); s.setup.flipped = true; }
+      // Proposed 2.4 (from Mitch, Nov 29 2026): the room's New Encounter waits for your 1st turn, after your Draw Phase
+      if (cfg.roomsBeforeDraw) { for (let p = 0; p < 2; p++) flipEncounter(s, p, { deferNew: !!cfg.roomNewAfterDraw }); s.setup.flipped = true; }
       for (let p = 0; p < 2; p++) {
         draw(s, p, cfg.startHand);
         log(s, `${pname(s, p)}'s party: ${s.players[p].party.map(u => nameOf(s, u)).join(', ') || 'none'}.`, p);
@@ -1687,6 +1700,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
           log(s, `--- Turn ${s.turn}: ${P.name} ---`, p);
           if (P.loot <= 0) { return win(s, opp(p), `${P.name} started their turn with 0 loot`); }
           gainLoot(s, p, 1, 'Start Phase');
+          guildStartLoot(s, p);
           // reset action flags, revert Heroic Classes played on an earlier turn
           Object.values(s.objs).forEach(o => { if (o.used) o.used = { main: false, quick: false, reaction: false }; });
           P.party.forEach(u => {
@@ -1703,6 +1717,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         }
         if (s.phase === 'dungeon') {
           const p = s.active;
+          // a Chapter 1 room flipped at setup resolves its New Encounter now, after the Draw Phase
+          if (s.players[p].encounter && s.players[p].encounter.newPending) { resolveNewEncounter(s, p); continue; }
           if (!aliveMonsters(s, p).length) {
             const P = s.players[p];
             if (P.encDeck.length || P.heroesReward) { log(s, 'No monsters alive: forced flip.', p); s.phase = 'precombat'; flipEncounter(s, p); continue; }
@@ -1776,6 +1792,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         return;
       }
       if (step === 'guild') {
+        if (Number(cfg.guildPerHeroes) > 0) return; // Proposed 2.4: Guild loot moved to the Start Phase
         const races = new Set();
         partyCreatures(s, p).forEach(u => { const d = def(s, u); if (d.tribeBase === 'Guild' && d.race) races.add(d.race); });
         if (races.size) gainLoot(s, p, races.size, `Guild: ${[...races].join(', ')}`);
@@ -1789,6 +1806,16 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         expire(s, 'end');
         s.turn++; s.active = o; s.phase = 'start'; s.step = 0;
       }
+    }
+
+    // Guild, Proposed 2.4 (from Mitch, Nov 29 2026): in your Start Phase, gain 1 extra loot for
+    // every guildPerHeroes Guild Heroes in your Party Zone. Guild Companions don't count.
+    function guildCount(s, p) { return heroes(s, p).filter(u => (def(s, u) || {}).tribeBase === 'Guild').length; }
+    function guildStartLoot(s, p) {
+      const per = Math.floor(Number(cfg.guildPerHeroes) || 0);
+      if (per <= 0) return;
+      const n = guildCount(s, p), gain = Math.floor(n / per);
+      if (gain) gainLoot(s, p, gain, `Guild: ${n} Guild Heroes`);
     }
 
     // Proposed 2.4 (Jacob, Nov 29 2026): when deaths would leave you with no Heroes, you may pay
@@ -2399,7 +2426,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         const keep = [], bottom = [];
         top.forEach(u => (a.def(s, u).type === type ? keep : bottom).push(u));
         a.log(s, `Looks at ${top.map(u => a.nameOf(s, u)).join(', ') || 'nothing'}.`, p);
-        keep.forEach(u => { P.stash.push(u); a.log(s, `${a.nameOf(s, u)} is stashed (${label}).`, p); });
+        keep.forEach(u => { P.stash.push(u); a.log(s, `${a.nameOf(s, u)} is stashed (${label}).`, p); if (H.onStash) H.onStash(s, a, p, u); }); // a stash on your turn counts (Bonnie)
         bottom.forEach(u => P.deck.push(u));
       },
       endPhase(s, a, owner, v) { encDmg(s, a, highestHealth(s, a, v), 3, 'End Phase'); },
@@ -3402,12 +3429,14 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       boss: 'enc-zayvrot-the-red-death',
       start: ['bonnie-big-back', 'rix-the-ready'],
       main: [
-        // Lightfist Inn looks at these 3: the Item is stashed, the rest go to the bottom
-        'one-handed-sword', 'footmen', 'giant-spider',
         // opening hand
         'rix-the-ready', 'rusty-bear-trap', 'battle-axe', 'helmet', 'lynx-medic', 'tower-shield', 'backpack',
+        // your first Draw Phase
+        'ring-armor',
+        // then Lightfist Inn looks at these 3 (Proposed 2.4: after your first Draw Phase): the Item is stashed, the rest go to the bottom
+        'one-handed-sword', 'footmen', 'giant-spider',
         // draws
-        'ring-armor', 'sickle', 'zombie', 'bow', 'spear', 'hide', 'knife', 'buckler', 'lynx-medic', 'footmen',
+        'sickle', 'zombie', 'bow', 'spear', 'hide', 'knife', 'buckler', 'lynx-medic', 'footmen',
         'full-plate', 'javelin', 'zombie', 'whip', 'giant-spider', 'crossbow', 'helmet', 'rusty-bear-trap', 'berserker',
         'ring-armor', 'sickle', 'tower-shield', 'battle-axe', 'lynx-medic', 'footmen', 'bow', 'hide', 'knife'],
     },
@@ -3417,8 +3446,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       boss: 'enc-zayvrot-the-red-death',
       start: ['gutsmack', 'beastman'],
       main: [
-        'footmen', 'sickle', 'bow',
-        'beastman', 'giant-spider', 'helmet', 'zombie', 'ring-armor', 'one-handed-sword', 'whip',
+        'beastman', 'giant-spider', 'helmet', 'zombie', 'ring-armor', 'one-handed-sword', 'whip', // opening hand
+        'footmen', 'sickle', 'bow', // Stockade looks at these on turn 1 (the first player has no Draw Phase)
         'lynx-medic', 'knife', 'hide', 'spear', 'footmen', 'zombie', 'battle-axe', 'tower-shield', 'rusty-bear-trap', 'buckler',
         'full-plate', 'javelin', 'giant-spider', 'crossbow', 'helmet', 'lynx-medic', 'ring-armor', 'sickle', 'bow', 'footmen',
         'zombie', 'whip', 'hide', 'knife', 'spear', 'battle-axe', 'tower-shield', 'helmet'],
@@ -3477,7 +3506,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     { id: 'pick', kind: 'do', move: { type: 'choose', id: 'bonnie-big-back' }, title: 'Pick a starting Hero',
       text: 'Every game starts with 1 Hero from your deck in your Party Zone. Take Bonnie Big Back: 5 Attack, 3 Armor, 10 Health.' },
     { id: 'reveal', kind: 'ui', ui: 'revealdone', title: 'Your first room',
-      text: 'Each player has their own Encounter deck. The top card is your room, full of monsters. Lightfist Inn already did its New Encounter effect: it stashed the Items from your top 3 cards.' },
+      text: 'Each player has their own Encounter deck. The top card is your room, full of monsters. Lightfist Inn\'s New Encounter (stash the Items from your top 3) waits for your first turn, after you draw.' },
     { id: 'mull', kind: 'do', move: { type: 'choose', id: 'keep' }, title: 'Your opening hand',
       text: 'You draw 7. A hand with no Hero must mulligan, and the AI draws 1 extra card for each one. Yours has Rix the Ready, so keep it.' },
     { id: 'table', kind: 'info', point: '.half.top', title: 'The AI went first',
@@ -3487,7 +3516,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     { id: 'stash', kind: 'do', move: { type: 'draw', mode: 'stash', uid: 'battle-axe' }, title: 'Draw Phase',
       text: 'Before you draw, you may Stash a card or Exhaust it for half its cost in loot. Tap Battle Axe, then Stash, then draw.' },
     { id: 'stash2', kind: 'info', point: '[data-plate="0"] [data-zone="stash"]', title: 'The Stash',
-      text: 'Stashed cards wait face up, out of play. Battle Axe has a Stash Action: you can equip it from here later for 1 loot less. Stashing on your turn also gave Bonnie +1 Attack (her Passive).' },
+      text: 'Stashed cards wait face up, out of play. Then Lightfist Inn looked at your top 3 and stashed One-Handed Sword. Stashing on your turn gave Bonnie +1 Attack each time (her Passive).' },
     { id: 'stay', kind: 'do', move: { type: 'dungeon', mode: 'stay' }, title: 'Dungeon Update',
       text: 'Your Mattress Goblin (5 Health, Reward 2 loot) is still alive. Stay and fight. Fleeing flips your next Encounter but costs 3 loot and pays no Rewards.' },
     { id: 'hero', kind: 'do', move: { type: 'play', uid: 'rix-the-ready' }, title: 'Pre-Combat: play cards',
@@ -3511,7 +3540,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     { id: 'done2', kind: 'do', move: { type: 'doneReacting' }, title: 'Damage lands',
       text: 'Tap Done reacting and watch the Armor badges.' },
     { id: 'armor', kind: 'info', point: '.half.top .unit', title: 'Armor',
-      text: 'Damage hits Armor first, then Health. Bonnie\'s 3 Armor took Gutsmack\'s whole hit, and yours came back at your Start Phase. Gutsmack\'s Armor stays broken until the AI\'s turn: 3 Health, no Armor.' },
+      text: 'Damage hits Armor first, then Health. Bonnie\'s 3 Armor took Gutsmack\'s whole hit, and yours came back at your Start Phase. Gutsmack\'s Armor stays broken until the AI\'s turn: 2 Health, no Armor.' },
     { id: 'draw', kind: 'do', move: { type: 'draw', mode: 'none' }, title: 'Draw',
       text: 'This time, just draw.' },
     { id: 'room', kind: 'do', move: { type: 'choose', id: 'rix-the-ready' }, title: 'A new room',
@@ -5079,24 +5108,26 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       <span class="logo">Greed</span><span class="sp"></span>${netPill()}</header>`;
   }
   // After the Hero picks, before anyone sees their opening hand: show each player's first
-  // Encounter. The rooms flip (and their New Encounter effects run) once the hands are drawn.
+  // Encounter. With roomNewAfterDraw (Proposed 2.4) the New Encounter effect waits for each player's 1st turn.
   function firstRoom(p) {
     const P = S().players[p];
     return P.encounter ? P.encounter.id : (P.encDeck[0] || P.ch1); // online the Encounter deck is hidden; the first room is always Chapter 1
   }
   function revealHTML() {
     const s = S(), before = !!(s.setup && s.setup.flipped);
+    const waits = before && [0, 1].some(p => s.players[p].encounter && s.players[p].encounter.newPending); // Proposed 2.4, from Mitch
     const rooms = [0, 1].map(p => {
       const d = app.db.encounters[firstRoom(p)];
       if (!d) return '';
       const st = s.players[p].stash.map(u => E().nameOf(s, u));
-      const did = before ? `<div class="rv-did">${st.length ? 'Stashed: ' + esc(st.join(', ')) : 'Nothing stashed'}</div>` : '';
+      const pend = s.players[p].encounter && s.players[p].encounter.newPending;
+      const did = pend ? `<div class="rv-did">New Encounter on ${esc(s.players[p].name)}'s 1st turn, after the draw</div>` : before ? `<div class="rv-did">${st.length ? 'Stashed: ' + esc(st.join(', ')) : 'Nothing stashed'}</div>` : '';
       return `<div class="rv bio-${bioSlug(d)}" style="--i:${p}"><div class="rv-who">${esc(s.players[p].name)}'s first room</div>
         <div class="rv-card" data-zoom="encid:${esc(d.id)}" aria-label="${esc(s.players[p].name)}'s first Encounter: ${esc(d.name)}">${encFace(d)}</div>${did}</div>`;
     }).join('');
     return `<div class="picker reveal">${topbarSimple()}
       <div class="pk-body"><h2>The dungeon opens</h2>
-        <p class="pk-hint">${before ? 'Each player\'s first Encounter flips before the opening hands are drawn, and its New Encounter effect has already happened.' : 'Each player\'s first Encounter. Your room flips face up once both opening hands are drawn, so its New Encounter effect happens after the draw.'}</p>
+        <p class="pk-hint">${waits ? 'Each player\'s first Encounter flips before the opening hands are drawn. Its New Encounter effect waits for that player\'s 1st turn, right after their Draw Phase.' : before ? 'Each player\'s first Encounter flips before the opening hands are drawn, and its New Encounter effect has already happened.' : 'Each player\'s first Encounter. Your room flips face up once both opening hands are drawn, so its New Encounter effect happens after the draw.'}</p>
         <p class="pk-hint zoom-hint"><span class="hov">Hover a room to read it.</span><span class="tch">Hold a room to read it.</span></p>
         <div class="rv-grid">${rooms}</div>
         <div class="pk-acts"><button class="btn gold" data-ui="revealdone">Draw opening hands</button></div></div></div>`;

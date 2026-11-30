@@ -70,7 +70,7 @@
         const keep = [], bottom = [];
         top.forEach(u => (a.def(s, u).type === type ? keep : bottom).push(u));
         a.log(s, `Looks at ${top.map(u => a.nameOf(s, u)).join(', ') || 'nothing'}.`, p);
-        keep.forEach(u => { P.stash.push(u); a.log(s, `${a.nameOf(s, u)} is stashed (${label}).`, p); });
+        keep.forEach(u => { P.stash.push(u); a.log(s, `${a.nameOf(s, u)} is stashed (${label}).`, p); if (H.onStash) H.onStash(s, a, p, u); }); // a stash on your turn counts (Bonnie)
         bottom.forEach(u => P.deck.push(u));
       },
       endPhase(s, a, owner, v) { encDmg(s, a, highestHealth(s, a, v), 3, 'End Phase'); },

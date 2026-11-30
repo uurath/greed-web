@@ -11,8 +11,10 @@ const db = G.loadData({ cards: rd('cards.csv'), encounters: rd('encounters.csv')
 const fails = [];
 const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) fails.push(msg); };
 
+// A save made before a rules switch existed plays with the old rule, as the game's Load does (G.LEGACY_DEFAULTS).
+const saved = c => { const o = Object.assign(G.defaultConfig(), c); Object.entries(G.LEGACY_DEFAULTS).forEach(([k, v]) => { if (c[k] === undefined) o[k] = v; }); return o; };
 const R = JSON.parse(fs.readFileSync(path.join(__dirname, 'replays', '2026-11-29-vs-ai-stash.json'), 'utf8'));
-const engine = G.createEngine(db, Object.assign(G.defaultConfig(), R.config));
+const engine = G.createEngine(db, saved(R.config));
 const name = (s, u) => engine.api.nameOf(s, u);
 const play = n => { let s = engine.newGame(R.startOpts); for (let i = 0; i < n; i++) s = engine.apply(s, R.actions[i]); return s; };
 
@@ -87,7 +89,7 @@ check(sh && sh.mode === 'stay', `Morwen at full Health: the bot stays (got ${sh 
 // AI choosing Bellowing Pit's Cave Troll hits (2 Trolls x 2 different creatures), not a repeated prompt.
 {
   const R2 = JSON.parse(fs.readFileSync(path.join(__dirname, 'replays', '2026-11-29-vs-ai-bellowing-pit.json'), 'utf8'));
-  const e2 = G.createEngine(db, Object.assign(G.defaultConfig(), R2.config));
+  const e2 = G.createEngine(db, saved(R2.config));
   let g = e2.newGame(R2.startOpts), ok = true, pits = [];
   for (const a of R2.actions) {
     if (g.pending && g.pending.handler === 'trollPick') pits.push({ player: g.pending.player, id: a.id });
