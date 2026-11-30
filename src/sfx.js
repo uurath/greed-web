@@ -19,6 +19,7 @@
     'save': 'a last Hero is saved',
     'turn': 'a new turn starts',
     'win': 'the game ends',
+    'chat': 'a chat message arrives in an online room',
   };
   const sfx = { map: {}, cache: {}, on: true, count: 0, last: {} };
   sfx.load = async function () {
