@@ -423,6 +423,22 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
   check('Disarmed: Gear Attack is switched off', after.attack === before.attack - 2, { before, after });
   check('Disarmed: Gear Armor still counts', after.armorMax === before.armorMax, { before, after });
 }
+// Fili Fireforge (rules 2.6, Jacob Nov 30 2026): +1 damage per Gear, none while Disarmed
+{
+  const filiHit = disarm => {
+    let s = game(['fili-fireforge', 'rix-the-ready'], ['gutsmack', 'bonnie-big-back'], ['helmet', 'helmet']);
+    clearRooms(s);
+    const f = uidOf(s, 0, 'fili-fireforge'), gut = uidOf(s, 1, 'gutsmack');
+    equip(s, 0, 'fili-fireforge', 'helmet'); equip(s, 0, 'fili-fireforge', 'helmet');
+    if (disarm) s.objs[f].conds.push({ name: 'Disarmed', until: null });
+    s = toReaction(attack(s, f, gut));
+    while (find(s, a => a.type === 'doneReacting')) s = done(s);
+    return tookCombat(s, gut);
+  };
+  const normal = filiHit(false), dis = filiHit(true);
+  check('Fili: +1 damage for each Gear (2 Gear = +2)', normal - dis === 2, { normal, dis });
+  check('Fili: no Gear bonus while Disarmed', dis > 0 && dis === normal - 2, { normal, dis });
+}
 // Worm the Avarice (Nov 30 2026 fix): "Play Hero" and "Set face down as a Trap" are two different moves
 {
   const s0 = game(['gutsmack'], ['zed-the-ripper'], ['worm-the-avarice']);
