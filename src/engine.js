@@ -109,7 +109,7 @@
       }
       log(s, `${P.name} draws ${n} card${n > 1 ? 's' : ''}.`, p);
     }
-    // Proposed 2.7 (Mitch and Jacob, Nov 30 2026): Heroes can't be stashed
+    // Rules 2.7 (Mitch and Jacob, Nov 30 2026): Heroes can't be stashed
     function canStash(s, uid) { const d = def(s, uid); return !(cfg.heroesNoStash && d && d.type === 'Hero'); }
     function stashCard(s, uid, why) {
       const o = s.objs[uid];
@@ -728,10 +728,10 @@
       if (d.type !== 'Hero' && cfg.costPlus) c += Number(cfg.costPlus) || 0;
       return c;
     }
-    // Draw Phase exhaust: half the printed cost (doc 2.6), or half the cost to play before
-    // discounts (exhaustPlayCost, Proposed 2.7). Discounts like Fili's never lower it (fixed Nov 30 2026).
+    // Draw Phase exhaust: half the printed cost (doc 2.6 and earlier), or half the cost to play before
+    // discounts (exhaustPlayCost, Rules 2.7). Discounts like Fili's never lower it (fixed Nov 30 2026).
     function exhaustValue(s, uid) { return Math.floor((cfg.exhaustPlayCost ? listCost(s, uid) : cost(s, uid, null, true)) / 2); }
-    // Room for a Hero: max 4, and (Proposed 2.7) only 1 copy of each Hero in your Party Zone.
+    // Room for a Hero: max 4, and (Rules 2.7) only 1 copy of each Hero in your Party Zone.
     function heroRoom(s, p, uid) {
       if (heroes(s, p).length >= cfg.maxHeroes) return false;
       if (cfg.uniqueHeroes && heroes(s, p).some(h => def(s, h).id === def(s, uid).id)) return false;
