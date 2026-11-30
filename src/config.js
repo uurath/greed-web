@@ -1,28 +1,28 @@
-// Greed rules config. Numbers from the rules doc (2.4), the 2.2 rulings as
+// Greed rules config. Numbers from the rules doc (2.6), the 2.2 rulings as
 // switches, and sim-test knobs. Defaults always match the doc. Flip one from the
 // Rules flags screen to test the other answer.
 (function (G) {
-  G.RULES_VERSION = '2.4';
+  G.RULES_VERSION = '2.6';
 
   // [key, default, label, group, note]
   const FLAGS = [
     // Settled numbers (doc 2.3)
     ['startingLoot', 20, 'Starting loot', 'Rules 2.3', 'Setting up'],
-    ['winLoot', 75, 'Win at end of turn with this much loot', 'Proposed (not in the doc yet)', 'Jacob and Mitch, Nov 28 2026: 75 (the 2.3 doc says 50)'],
-    ['startingHeroes', 1, 'Starting Heroes picked from your deck at setup (4 = the 2.3 setup)', 'Proposed (not in the doc yet)', 'Jacob and Mitch, Nov 28 2026: start with 1 Hero, build up to 4 by playing them from hand. The doc still says 4 basic creatures'],
-    ['mulligan', true, 'Mulligan: an opening hand with no Hero is revealed, shuffled back and redrawn until it has one (Pokemon style)', 'Proposed (not in the doc yet)', 'Jacob, Nov 29 2026. Off = the 2.3 rules (no mulligan)'],
-    ['mulliganBonus', 1, 'Mulligan: the opponent starts with this many extra cards per mulligan you take', 'Proposed (not in the doc yet)', 'Jacob, Nov 29 2026: 1 per mulligan. 0 = no extra cards'],
-    ['mulliganCancel', false, 'Mulligan: if both players mulligan, only the difference counts (Pokemon)', 'Proposed (not in the doc yet)', 'Jacob, Nov 29 2026: off, every mulligan gives the opponent a card'],
-    ['roomsBeforeDraw', true, 'Flip your Chapter 1 Encounter and resolve it before you draw your opening hand', 'Proposed (not in the doc yet)', 'Jacob, Nov 29 2026. Off = the 2.3 order (draw 7, then flip)'],
-    ['lastHeroRevive', true, 'When deaths would leave you with no Heroes, you may pay loot to keep one', 'Proposed (not in the doc yet)', 'Jacob, Nov 29 2026'],
-    ['reviveCost', 3, 'Cost (loot) to keep your last Hero', 'Proposed (not in the doc yet)', 'Picked from sims, see greed-2.4-round2-old-vs-new.md'],
-    ['reviveLimit', 1, 'Times per game each player may save their last Hero (0 = no limit)', 'Proposed (not in the doc yet)', 'Picked from sims: with no limit a Hero-light deck pays to save the same Hero every turn'],
-    ['reviveHealthPct', 50, 'A saved Hero keeps this % of its max Health (rounded up)', 'Proposed (not in the doc yet)', ''],
-    ['costPlus', 1, 'Every non-Hero card costs this much more to play (exhausting still pays half the printed cost)', 'Proposed (not in the doc yet)', 'Mitch, Nov 29 2026: cards cost more, so each turn is a real choice. Jacob, Nov 29 2026: try +1 on every card except Heroes. 0 = printed costs'],
-    ['skipEmptyReaction', true, 'Skip the Reaction Phase (and its hand-off) when the defender has no Reaction they could use', 'Proposed (not in the doc yet)', 'Jacob, Nov 29 2026. Shows the attacker that the defender had nothing to react with'],
+    ['winLoot', 75, 'Win at end of turn with this much loot', 'Rules 2.5', 'Jacob and Mitch, Nov 28 2026, in the doc since 2.5 (was 50)'],
+    ['startingHeroes', 1, 'Starting Heroes picked from your deck at setup (4 = the 2.3 setup)', 'Rules 2.5', 'Jacob and Mitch, Nov 28 2026, in the doc since 2.5: start with 1 Hero, build up to 4 by playing them from hand (was 4 basic creatures)'],
+    ['mulligan', true, 'Mulligan: an opening hand with no Hero is revealed, shuffled back and redrawn until it has one (Pokemon style)', 'Rules 2.5', 'Jacob, Nov 29 2026, in the doc since 2.5. Off = no mulligan (2.4 and earlier)'],
+    ['mulliganBonus', 1, 'Mulligan: the opponent starts with this many extra cards per mulligan you take', 'Rules 2.5', 'Jacob, Nov 29 2026, in the doc since 2.5: 1 per mulligan. 0 = no extra cards'],
+    ['mulliganCancel', false, 'Mulligan: if both players mulligan, only the difference counts (Pokemon)', 'Rules 2.5', 'Jacob, Nov 29 2026, in the doc since 2.5: off, every mulligan gives the opponent a card'],
+    ['roomsBeforeDraw', true, 'Flip your Chapter 1 Encounter and resolve it before you draw your opening hand', 'Rules 2.5', 'Jacob, Nov 29 2026, in the doc since 2.5. Off = the old order (draw 7, then flip)'],
+    ['lastHeroRevive', true, 'When deaths would leave you with no Heroes, you may pay loot to keep one', 'Rules 2.5', 'Jacob, Nov 29 2026, in the doc since 2.5 (Last stand)'],
+    ['reviveCost', 3, 'Cost (loot) to keep your last Hero', 'Rules 2.5', 'In the doc since 2.5. Picked from sims, see greed-2.4-round2-old-vs-new.md'],
+    ['reviveLimit', 1, 'Times per game each player may save their last Hero (0 = no limit)', 'Rules 2.5', 'In the doc since 2.5 (once per game). With no limit a Hero-light deck pays to save the same Hero every turn'],
+    ['reviveHealthPct', 50, 'A saved Hero keeps this % of its max Health (rounded up)', 'Rules 2.5', 'In the doc since 2.5 (half Health)'],
+    ['costPlus', 1, 'Testing only: every non-Hero card costs this much more to play (exhausting pays half the printed cost, or half the play cost with exhaustPlayCost)', 'Rules 2.5', 'From Mitch, Nov 29 2026: cards cost more, so each turn is a real choice. Jacob: +1 on every card except Heroes. In the doc since 2.5, marked Testing only. 0 = printed costs'],
+    ['skipEmptyReaction', true, 'Skip the Reaction Phase (and its hand-off) when the defender has no Reaction they could use', 'Rules 2.5', 'Jacob, Nov 29 2026, in the doc since 2.5. Shows the attacker that the defender had nothing to react with'],
     ['guildPerHeroes', 2, 'Guild: in your Start Phase, gain 1 extra loot for every this many Guild Heroes in your Party Zone (0 = the 2.3 rule: 1 loot per different Guild race at the end of your turn)', 'Rules 2.4', 'From Mitch, Nov 29 2026 (hotfix), in the doc since 2.4. Counts Guild Heroes only, not Guild Companions, and two of the same race both count'],
     ['roomNewAfterDraw', true, 'With rooms flipped before the draw, your Chapter 1 New Encounter resolves on your 1st turn, right after your Draw Phase', 'Rules 2.4', 'From Mitch, Nov 29 2026, in the doc since 2.4: the look at the top 3 should happen after you have seen your hand. Off = it resolves at setup, before your opening hand'],
-    ['mulliganByChoice', true, 'Mulligan: also allow 1 mulligan by choice when your hand has a Hero (the opponent still draws the extra card)', 'Proposed (not in the doc yet)', 'Jacob, Nov 29 2026: on. Not in Pokemon (forced only)'],
+    ['mulliganByChoice', true, 'Mulligan: also allow 1 mulligan by choice when your hand has a Hero (the opponent still draws the extra card)', 'Rules 2.5', 'Jacob, Nov 29 2026, in the doc since 2.5. Not in Pokemon (forced only)'],
     // Proposed 2.7 (Jacob and Mitch agreed in Discord, Nov 30 2026; waiting on Jacob's OK for the doc)
     ['uniqueHeroes', true, 'Only 1 copy of each Hero in your Party Zone at a time', 'Proposed (not in the doc yet)', 'Mitch and Jacob, Nov 30 2026: 3 Banshees made every attack fizzle. A copy that would come into play from an effect does not, like a 5th Hero'],
     ['heroesNoStash', true, 'Heroes can\'t be stashed', 'Proposed (not in the doc yet)', 'Mitch and Jacob, Nov 30 2026. Off = any card can be stashed'],

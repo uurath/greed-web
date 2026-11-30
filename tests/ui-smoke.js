@@ -21,6 +21,8 @@ const path = require('path');
       if (await page.$('.win')) break;
       if (await page.$('[data-ui=revealdone]')) { await page.click('[data-ui=revealdone]'); continue; }
       if (await page.$('.scrim .inspect')) { await page.click('.x-close'); continue; }
+      if (await page.$('.recap')) { await page.click('.recap button[data-ui=recapok]'); continue; }
+      if (await page.$('.stashview')) { await page.keyboard.press('Escape'); continue; }
       if (await page.$('.confirm-box')) { confirms++; await page.click(Math.random() < 0.8 ? '[data-ui=confirmyes]' : '[data-ui=confirmno]'); continue; }
       const can = await page.$$('.hcard.can, .unit.can, .mon.can, .tgt');
       if (can.length && Math.random() < 0.5) { await can[Math.floor(Math.random() * can.length)].click(); continue; }

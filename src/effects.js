@@ -682,13 +682,15 @@
 
   // ---------- passives and hooks ----------
   const hasAlive = (s, a, p, id) => a.partyCreatures(s, p).some(u => a.def(s, u).id === id && a.alive(s, u));
-  H.modifyStats = (s, a, uid, st, base) => {
-    const o = s.objs[uid], d = a.def(s, uid);
+  // note(label, change) is optional: the board's stat breakdown uses it to name each change.
+  H.modifyStats = (s, a, uid, st, base, note) => {
+    const o = s.objs[uid], d = a.def(s, uid), n = note || (() => {});
     const gear = (o.gear || []).map(g => a.def(s, g));
-    if (d.id === 'beastman') st.attack += 2 * gear.filter(g => g.tags.includes('Weapon')).length;
-    if (o.subclass && a.def(s, o.subclass).id === 'berserker') { st.attack += base.armor || 0; st.armorMax -= base.armor || 0; }
-    if (d.race === 'Dwarf' && d.id !== 'luva-lightfist' && hasAlive(s, a, o.owner, 'luva-lightfist')) { st.attack += 1; st.armorMax += 1; }
-    if (d.id === 'ghost-boy' && hasAlive(s, a, o.owner, 'ghost-girl')) st.attack += 2; // While you control Ghost Girl
+    const weapons = gear.filter(g => g.tags.includes('Weapon')).length;
+    if (d.id === 'beastman' && weapons) { st.attack += 2 * weapons; n('Beastman Passive (+2 per Weapon)', { attack: 2 * weapons }); }
+    if (o.subclass && a.def(s, o.subclass).id === 'berserker') { st.attack += base.armor || 0; st.armorMax -= base.armor || 0; if (base.armor) n('Berserker (Armor becomes Attack)', { attack: base.armor, armor: -base.armor }); }
+    if (d.race === 'Dwarf' && d.id !== 'luva-lightfist' && hasAlive(s, a, o.owner, 'luva-lightfist')) { st.attack += 1; st.armorMax += 1; n('Luva Lightfist (Dwarves +1/+1)', { attack: 1, armor: 1 }); }
+    if (d.id === 'ghost-boy' && hasAlive(s, a, o.owner, 'ghost-girl')) { st.attack += 2; n('Ghost Girl in play (+2 Attack)', { attack: 2 }); } // While you control Ghost Girl
   };
   H.modifyCost = (s, a, uid, p, c) => {
     const d = a.def(s, uid);
@@ -731,7 +733,7 @@
   H.onStash = (s, a, owner) => {
     if (s.active !== owner) return;
     a.partyCreatures(s, owner).filter(u => a.def(s, u).id === 'bonnie-big-back' && a.alive(s, u)).forEach(u => {
-      s.objs[u].mods.push({ attack: 1, until: { at: 'end', turn: s.turn + 1 } });
+      s.objs[u].mods.push({ attack: 1, why: 'Bonnie Big Back Passive (stashed a card)', until: { at: 'end', turn: s.turn + 1 } });
       a.log(s, 'Bonnie Big Back gains 1 Attack until the end of the opponent\'s turn.', owner);
     });
   };

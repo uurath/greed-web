@@ -4,6 +4,7 @@ Short sounds work best (under 1 second, except win). Keep each file under about 
 
 tap            any move button
 card-play      a card is played from hand or Stash
+draw           you draw a card (it flies into your hand)
 attack         an attack is declared
 hit            a Hero, Companion or monster takes damage
 block          Armor soaks up a hit (no Health lost)
