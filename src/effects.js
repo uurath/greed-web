@@ -145,8 +145,9 @@
   };
   H.encounters['enc-madman-s-pathway'] = {
     onFlip(s, a, p) {
-      const next = s.players[p].encDeck[0];
-      s.players[p].encounter.revealed = next || null;
+      const D = s.players[a.encHolder ? a.encHolder(p) : p];
+      const next = D.encDeck[0];
+      if (D.encounter) D.encounter.revealed = next || null;
       if (next) a.log(s, `Revealed next Encounter: ${a.db.encounters[next].name}.`, p);
     },
     endPhase(s, a, owner, v) {
@@ -260,7 +261,7 @@
     a.log(s, `${a.nameOf(s, id)} returns to the Party Zone. It cannot act until next turn.`, p);
   };
   H.encounters['enc-slave-pens'] = {
-    onFlip(s, a, p) { s.players[p].encounter.noFlee = true; },
+    onFlip(s, a, p) { const D = s.players[a.encHolder ? a.encHolder(p) : p]; if (D.encounter) D.encounter.noFlee = true; },
     endPhase(s, a, owner, v) {
       const l = liveHeroes(s, a, v).filter(u => a.heroClass(s, u) !== 'Rogue');
       if (!l.length) return;
@@ -335,7 +336,7 @@
       const top = sortedBy(s, a, all, u => a.health(s, u), true)[0];
       all.forEach(u => encDmg(s, a, u, u === top ? 4 : 1, 'Huge Red Dragon'));
     },
-    onRewards(s, a, owner) { a.gainLoot(s, owner, 10, 'Zayvrot defeated'); a.draw(s, owner, 3); },
+    onRewards(s, a, owner, dead) { const k = a.cfg.sharedEncounter ? killerOf(s, dead) : owner; a.gainLoot(s, k, 10, 'Zayvrot defeated'); a.draw(s, k, 3); },
   };
 
   // ---------- Cards ----------
@@ -404,7 +405,7 @@
     const out = [];
     sides.forEach(q => {
       if (!monstersOnly) a.partyCreatures(s, q).filter(u => a.alive(s, u) && !(H.untargetable && H.untargetable(s, a, u))).forEach(u => out.push(u));
-      a.aliveMonsters(s, q).forEach(m => out.push(m));
+      a.aliveMonsters(s, q).forEach(m => { if (!out.includes(m)) out.push(m); });
     });
     return out;
   }

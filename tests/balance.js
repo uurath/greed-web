@@ -40,6 +40,13 @@ const ARCH = {
   // Hero-light deck: only the 4 listed Heroes (with the 2.4 setup, 1 starts in play and 3 are left in 39 cards)
   lean4: { start: ['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back'],
     main: [...rep(['berserker', 'battle-axe', 'full-plate', 'tower-shield', 'one-handed-sword', 'ring-armor', 'spear', 'helmet', 'crossbow', 'sickle', 'knife'], 3), 'gladiator', 'barbarian', 'wizard-slayer'] },
+  // Gear test decks (Nov 30 2026): identical except 9 Gear cards, all at 1 loot = 1 stat
+  gearArmor: { start: ['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back'],
+    main: [...rep(['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back'], 2), ...rep(['footmen', 'giant-spider', 'zombie', 'lynx-medic', 'rusty-bear-trap'], 3), 'gladiator', 'barbarian', 'wizard-slayer', 'backpack',
+      ...rep(['helmet', 'ring-armor', 'full-plate'], 3)] },
+  gearWeapon: { start: ['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back'],
+    main: [...rep(['gutsmack', 'fili-fireforge', 'rix-the-ready', 'bonnie-big-back'], 2), ...rep(['footmen', 'giant-spider', 'zombie', 'lynx-medic', 'rusty-bear-trap'], 3), 'gladiator', 'barbarian', 'wizard-slayer', 'backpack',
+      ...rep(['sickle', 'one-handed-sword', 'battle-axe'], 3)] },
   casters: { start: ['banshee-of-lady-rose', 'phoenix', 'morwen', 'old-tombtongue'],
     main: [...rep(['lizardman', 'luva-lightfist', 'ashe-nightshade', 'werebat'], 2), ...rep(['one-handed-sword', 'sickle', 'bow', 'helmet', 'ring-armor', 'spear', 'knife', 'crossbow', 'javelin'], 3), 'backpack'] },
 };
@@ -59,15 +66,19 @@ function archDeck(name, seed) {
 function runSet(name, cfg, botOpts, N, seed0, decks, variant) {
   variant = variant || {};
   let dbv = db;
-  if (variant.rewardMult) { // test richer monsters without touching the CSV
+  if (variant.rewardMult || variant.healthMult || variant.armorMult !== undefined || variant.gearArmorMult || variant.armorGearFree) { // test numbers without touching the CSV
     dbv = JSON.parse(JSON.stringify(db));
-    Object.values(dbv.encounters).forEach(e => e.monsters.forEach(m => { m.reward = Math.round(m.reward * variant.rewardMult); }));
+    if (variant.rewardMult) Object.values(dbv.encounters).forEach(e => e.monsters.forEach(m => { m.reward = Math.round(m.reward * variant.rewardMult); }));
+    if (variant.healthMult) Object.values(dbv.encounters).forEach(e => e.monsters.forEach(m => { if (m.health > 1) m.health = Math.round(m.health * variant.healthMult); }));
+    if (variant.armorMult !== undefined) Object.values(dbv.cards).forEach(c => { if (c.armor) c.armor = Math.round(c.armor * variant.armorMult); });
+    if (variant.armorGearFree) Object.values(dbv.cards).forEach(c => { if (c.armor && c.isGear) c.cost = -1; }); // -1 + costPlus 1 = free
+    if (variant.gearArmorMult) Object.values(dbv.cards).forEach(c => { if (c.armor && c.isGear) c.armor = Math.round(c.armor * variant.gearArmorMult); });
   }
   const engine = G.createEngine(dbv, cfg);
   const bots = [G.makeSmartBot(engine, botOpts[0]), G.makeSmartBot(engine, botOpts[1])];
   const res = { name, N, wins: [0, 0], firstWins: 0, reasons: {}, rounds: [], caps: 0, crashes: 0,
     flow: {}, heroDeaths: 0, bossKills: 0, heroesReward: 0, roomsCleared: 0, flees: 0, endLoot: [],
-    dmgEnc: 0, dmgCombat: 0, reached: {}, lootAt: {} , stashHits: 0, idleTurns: 0, turnsTotal: 0, decisions: 0,
+    dmgEnc: 0, dmgCombat: 0, absorbed: 0, playerHits: 0, blankHits: 0, monsterLoot: 0, steals: 0, reached: {}, lootAt: {} , stashHits: 0, idleTurns: 0, turnsTotal: 0, decisions: 0,
     plays: 0, revives: 0, reviveOffers: 0, skips: 0, reactions: 0, hands: 0, handsNoHero: 0, mulls: 0, mullGames: 0, moreMullWins: 0, moreMullGames: 0, zeroHeroPlayers: 0, zeroHeroWins: 0, players: 0 };
   for (let g = 0; g < N; g++) {
     let s;
@@ -118,9 +129,17 @@ function runSet(name, cfg, botOpts, N, seed0, decks, variant) {
         if (/takes The Heroes' Reward/.test(l.text)) res.heroesReward++;
         if (/Huge Red Dragon is defeated/.test(l.text)) res.bossKills++;
         if (/ Flees /.test(l.text)) res.flees++;
+        if (/^\(sim\) Last hit/.test(l.text)) res.steals++;
+        if (/ gains \d+ loot \(Reward: /.test(l.text)) res.kills = (res.kills || 0) + 1;
         if (/hits the Stash/.test(l.text)) res.stashHits++;
-        m = l.text.match(/^(.*?) takes (\d+) (encounter|combat) damage/);
-        if (m && !MON.has(m[1].replace(/ \d+$/, ''))) { if (m[3] === 'encounter') res.dmgEnc += +m[2]; else res.dmgCombat += +m[2]; }
+        m = l.text.match(/^(.*?) takes (\d+) (encounter|combat|magic) damage(?: \((\d+) to Armor\))?/);
+        if (m && !MON.has(m[1].replace(/ \d+$/, ''))) {
+          const ab = +(m[4] || 0);
+          if (m[3] === 'encounter') res.dmgEnc += +m[2] - ab; else { res.dmgCombat += +m[2] - ab; res.playerHits++; if (ab >= +m[2]) res.blankHits++; }
+          res.absorbed += ab;
+        }
+        if (m && MON.has(m[1].replace(/ \d+$/, '')) && m[3] !== 'encounter') { /* monster hit */ }
+        if (/Reward|slew the last|Zayvrot defeated|hit the Loot Goblin/.test(l.text) && / gains (\d+) loot/.test(l.text)) res.monsterLoot += +l.text.match(/ gains (\d+) loot/)[1];
         m = l.text.match(/ flips (.*) \((.*)\)\./);
         if (m) res.reached[m[2]] = (res.reached[m[2]] || 0) + 1;
       });
@@ -143,7 +162,8 @@ function report(r) {
   out.push(`  Win reasons: ${Object.entries(r.reasons).map(([k, v]) => `${k} ${pct(v, done)}`).join(', ')}`);
   out.push(`  First player wins ${pct(r.firstWins, done)}. P1 vs P2 wins ${r.wins[0]}-${r.wins[1]}`);
   out.push(`  Per game: Hero deaths ${(r.heroDeaths / done).toFixed(1)}, Flees ${(r.flees / done).toFixed(1)}, Boss kills ${(r.bossKills / done).toFixed(2)}, Heroes' Reward ${(r.heroesReward / done).toFixed(2)}, Stash hits ${(r.stashHits / done).toFixed(1)}`);
-  out.push(`  Damage to Heroes and Companions: from Encounters ${(r.dmgEnc / done).toFixed(0)}, from player attacks ${(r.dmgCombat / done).toFixed(0)} per game`);
+  out.push(`  Damage to Heroes and Companions (to Health): from Encounters ${(r.dmgEnc / done).toFixed(0)}, from player attacks ${(r.dmgCombat / done).toFixed(0)} per game. Stopped by Armor ${(r.absorbed / done).toFixed(0)}. Player hits ${(r.playerHits / done).toFixed(1)}, fully blocked ${pct(r.blankHits, r.playerHits)}`);
+  out.push(`  Loot from monsters per game (both players) ${(r.monsterLoot / done).toFixed(1)}. Monsters killed for a Reward ${((r.kills || 0) / done).toFixed(1)}, finished by the player who dealt less of the damage ${pct(r.steals, r.kills || 0)}`);
   out.push(`  Rooms flipped per game: ${Object.entries(r.reached).map(([k, v]) => `${k} ${(v / done).toFixed(1)}`).join(', ')}`);
   if (r.hands) out.push(`  Opening hands with no Hero: ${pct(r.handsNoHero, r.hands)}. Mulligans per game ${(r.mulls / done).toFixed(2)} (games with any: ${pct(r.mullGames, done)}). Player who mulliganed more wins ${pct(r.moreMullWins, r.moreMullGames)} of ${r.moreMullGames}`);
   out.push(`  Cards played per player per game ${(r.plays / done / 2).toFixed(1)}. Last-Hero saves per game ${(r.revives / done).toFixed(2)} (offers ${(r.reviveOffers / done).toFixed(2)}). Reaction Phases skipped ${pct(r.skips, r.skips + r.reactions)}`);
@@ -234,11 +254,56 @@ if (require.main === module) {
     guild_old_vsWarrior: [GO, [B, B], { decks: ['guild', 'warrior'] }], guild_new_vsWarrior: [S, [B, B], { decks: ['guild', 'warrior'] }],
     guild_old_warriorVs: [GO, [B, B], { decks: ['warrior', 'guild'] }], guild_new_warriorVs: [S, [B, B], { decks: ['warrior', 'guild'] }],
   };
-  Object.assign(sets, mitch, setup, mulligan, round2, guild);
-  const groups = { current: mitch, setup, mulligan, round2, guild };
+  // Backlog 8 (Nov 30 2026): how much Armor matters, and other ways it could work. Sim tests only.
+  // Run: node tests/balance.js 400 armor
+  const AG = { aggro: { style: 'aggro' }, pve: { style: 'pve' } };
+  const armor = {
+    a_now: [S, [B, B]], a_now_aggroVsPve: [S, [AG.aggro, AG.pve]],
+    a_encHitsArmor: [Object.assign({}, S, { encounterIgnoresArmor: false }), [B, B]],
+    a_encHitsArmor_aggroVsPve: [Object.assign({}, S, { encounterIgnoresArmor: false }), [AG.aggro, AG.pve]],
+    a_noArmor: [S, [B, B], { armorMult: 0 }], a_noArmor_aggroVsPve: [S, [AG.aggro, AG.pve], { armorMult: 0 }],
+    a_halfArmor: [S, [B, B], { armorMult: 0.5 }], a_halfArmor_aggroVsPve: [S, [AG.aggro, AG.pve], { armorMult: 0.5 }],
+    a_noRefresh: [Object.assign({}, S, { armorRefresh: 'never' }), [B, B]], a_noRefresh_aggroVsPve: [Object.assign({}, S, { armorRefresh: 'never' }), [AG.aggro, AG.pve]],
+    a_gearArmorVsEnc: [Object.assign({}, S, { encounterHitsGearArmor: true }), [B, B]], a_gearArmorVsEnc_aggroVsPve: [Object.assign({}, S, { encounterHitsGearArmor: true }), [AG.aggro, AG.pve]],
+    a_refreshOppTurn: [Object.assign({}, S, { armorRefresh: 'oppTurn' }), [B, B]],
+  };
+  // Gear test: the same Warrior deck with 9 Armor Gear or 9 Weapon Gear (both 1 loot = 1 stat). The bot
+  // values both stats the same here (armW 1.2) so it plays each deck's Gear. Both seats. Run: ... armorgear
+  const EQ = { style: 'balanced', armW: 1.2 };
+  const armorgear = {
+    g_armorVsWeapon: [S, [EQ, EQ], { decks: ['gearArmor', 'gearWeapon'] }], g_weaponVsArmor: [S, [EQ, EQ], { decks: ['gearWeapon', 'gearArmor'] }],
+    g_armorVsWeapon_encHits: [Object.assign({}, S, { encounterIgnoresArmor: false }), [EQ, EQ], { decks: ['gearArmor', 'gearWeapon'] }],
+    g_weaponVsArmor_encHits: [Object.assign({}, S, { encounterIgnoresArmor: false }), [EQ, EQ], { decks: ['gearWeapon', 'gearArmor'] }],
+    g_armorVsWeapon_aggro: [S, [{ style: 'aggro', armW: 1.2 }, { style: 'aggro', armW: 1.2 }], { decks: ['gearArmor', 'gearWeapon'] }], g_weaponVsArmor_aggro: [S, [{ style: 'aggro', armW: 1.2 }, { style: 'aggro', armW: 1.2 }], { decks: ['gearWeapon', 'gearArmor'] }],
+    g_armorVsWeapon_gearEnc: [Object.assign({}, S, { encounterHitsGearArmor: true }), [EQ, EQ], { decks: ['gearArmor', 'gearWeapon'] }], g_weaponVsArmor_gearEnc: [Object.assign({}, S, { encounterHitsGearArmor: true }), [EQ, EQ], { decks: ['gearWeapon', 'gearArmor'] }],
+    g_armorFreeVsWeapon: [S, [EQ, EQ], { decks: ['gearArmor', 'gearWeapon'], armorGearFree: true }], g_weaponVsArmorFree: [S, [EQ, EQ], { decks: ['gearWeapon', 'gearArmor'], armorGearFree: true }],
+    g_armorX2VsWeapon: [S, [EQ, EQ], { decks: ['gearArmor', 'gearWeapon'], gearArmorMult: 2 }], g_weaponVsArmorX2: [S, [EQ, EQ], { decks: ['gearWeapon', 'gearArmor'], gearArmorMult: 2 }],
+    g_armorX3VsWeapon: [S, [EQ, EQ], { decks: ['gearArmor', 'gearWeapon'], gearArmorMult: 3 }], g_weaponVsArmorX3: [S, [EQ, EQ], { decks: ['gearWeapon', 'gearArmor'], gearArmorMult: 3 }],
+  };
+  // Backlog 13 (Nov 30 2026): one shared Encounter in the middle for both players. Sim tests only.
+  // Run: node tests/balance.js 400 shared
+  const SH = Object.assign({}, S, { sharedEncounter: true });
+  const sharedSets = {
+    s_now: [S, [B, B]], s_now_aggroVsPve: [S, [AG.aggro, AG.pve]], s_now_pveVsAggro: [S, [AG.pve, AG.aggro]],
+    s_shared8: [SH, [B, B]],
+    s_shared16: [Object.assign({}, SH, { sharedMids: 16 }), [B, B]],
+    s_shared8_hp15: [SH, [B, B], { healthMult: 1.5 }],
+    s_shared8_hp2: [SH, [B, B], { healthMult: 2 }],
+    s_shared8_hp15_rw15: [SH, [B, B], { healthMult: 1.5, rewardMult: 1.5 }],
+    s_shared8_hp2_rw2: [SH, [B, B], { healthMult: 2, rewardMult: 2 }],
+    s_shared16_hp15_rw15: [Object.assign({}, SH, { sharedMids: 16 }), [B, B], { healthMult: 1.5, rewardMult: 1.5 }],
+    s_shared8_hp15_rw15_aggroVsPve: [SH, [AG.aggro, AG.pve], { healthMult: 1.5, rewardMult: 1.5 }],
+    s_shared8_hp15_rw15_pveVsAggro: [SH, [AG.pve, AG.aggro], { healthMult: 1.5, rewardMult: 1.5 }],
+    s_shared8_aggroVsPve: [SH, [AG.aggro, AG.pve]], s_shared8_pveVsAggro: [SH, [AG.pve, AG.aggro]],
+    s_shared16_aggroVsPve: [Object.assign({}, SH, { sharedMids: 16 }), [AG.aggro, AG.pve]], s_shared16_pveVsAggro: [Object.assign({}, SH, { sharedMids: 16 }), [AG.pve, AG.aggro]],
+    s_shared12: [Object.assign({}, SH, { sharedMids: 12 }), [B, B]],
+    s_shared12_hp15_rw15: [Object.assign({}, SH, { sharedMids: 12 }), [B, B], { healthMult: 1.5, rewardMult: 1.5 }],
+  };
+  Object.assign(sets, mitch, setup, mulligan, round2, guild, armor, armorgear, sharedSets);
+  const groups = { current: mitch, setup, mulligan, round2, guild, armor, armorgear, shared: sharedSets };
   Object.entries(sets).forEach(([k, [cfg, bo, variant]]) => {
     if (groups[sc] ? !(k in groups[sc]) : (sc !== 'all' && sc !== k)) return;
-    if (sc === 'all' && (k in mitch || k in setup || k in mulligan || k in round2 || k in guild)) return;
+    if (sc === 'all' && (k in mitch || k in setup || k in mulligan || k in round2 || k in guild || k in armor || k in armorgear || k in sharedSets)) return;
     console.log(report(runSet(k, cfg, bo, N, 77000, variant && variant.decks, variant)));
   });
 }

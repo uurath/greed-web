@@ -168,11 +168,18 @@
         (kind === 'magic' && cfg.R30_magicIgnoresArmor);
       if (kind === 'magic' && H().armorStopsMagic && H().armorStopsMagic(s, api, uid)) ign = false;
       let left = amount, absorbed = 0;
+      // Sim test (not a rule): encounterHitsGearArmor = Encounter damage skips the Hero's own Armor but Gear Armor still stops it
+      if (ign && kind === 'encounter' && cfg.encounterHitsGearArmor && o.kind !== 'monster') {
+        const own = Math.max(0, ((def(s, uid) || {}).armor || 0));
+        absorbed = Math.min(Math.max(0, armorNow(s, uid) - own), left);
+        o.armorDmg = (o.armorDmg || 0) + absorbed; left -= absorbed;
+      }
       if (!ign && o.kind !== 'monster') {
         absorbed = Math.min(armorNow(s, uid), left);
         o.armorDmg = (o.armorDmg || 0) + absorbed; left -= absorbed;
       }
       const wasAlive = health(s, uid) > 0;
+      if (o.kind === 'monster' && shared() && (source === 0 || source === 1) && wasAlive) { o.dmgBy = o.dmgBy || [0, 0]; o.dmgBy[source] += Math.min(left, health(s, uid)); }
       o.damage = (o.damage || 0) + left;
       const hp = health(s, uid);
       log(s, `${nameOf(s, uid)} takes ${amount} ${kind === 'lose' ? 'Health loss' : kind + ' damage'}` +
@@ -230,46 +237,55 @@
     }
 
     // ---------- encounters ----------
+    // Sim test (not a rule): sharedEncounter puts one dungeon in the middle for both players.
+    // It is stored on player 0 (the dungeon holder); every player index maps to it.
+    const shared = () => !!cfg.sharedEncounter;
+    const ep = p => (shared() ? 0 : p);
     function monstersOf(s, p) {
-      const e = s.players[p].encounter;
+      const e = s.players[ep(p)].encounter;
       return e ? e.monsters.filter(m => s.objs[m] && !s.objs[m].dead) : [];
     }
     const aliveMonsters = (s, p) => monstersOf(s, p).filter(m => alive(s, m));
-    function encDef(s, p) { const e = s.players[p].encounter; return e ? db.encounters[e.id] : null; }
+    function encDef(s, p) { const e = s.players[ep(p)].encounter; return e ? db.encounters[e.id] : null; }
     function canFlee(s, p) {
-      const e = s.players[p].encounter, d = encDef(s, p);
+      const e = s.players[ep(p)].encounter, d = encDef(s, p);
       if (!e || !d) return true;
       if (d.slot === 'Boss' || d.slot === 'Mini-Boss') return false;
       return !e.noFlee;
     }
     function clearEncounter(s, p) {
-      const e = s.players[p].encounter;
+      const e = s.players[ep(p)].encounter;
       if (!e) return;
       e.monsters.forEach(m => delete s.objs[m]);
-      s.players[p].encounter = null;
+      s.players[ep(p)].encounter = null;
     }
+    function moreRooms(s, p) { const D = s.players[ep(p)]; return D.encDeck.length || (shared() ? D.encLoop : s.players[p].heroesReward); }
     function flipEncounter(s, p, opts) {
-      const P = s.players[p];
+      const P = s.players[ep(p)], F = s.players[p];
       opts = opts || {};
       if (P.encounter && aliveMonsters(s, p).length && !opts.noFlee) {
-        log(s, `${P.name} Flees ${encDef(s, p).name}. No Rewards.`, p);
+        log(s, `${F.name} Flees ${encDef(s, p).name}. No Rewards.`, p);
         if (!opts.noFleeLoss) loseLoot(s, p, cfg.fleeLoss, 'Flee');
       }
       clearEncounter(s, p);
       let id;
-      if (P.heroesReward) id = P.ch1;
+      if (shared() ? P.encLoop : P.heroesReward) id = P.ch1;
       else id = P.encDeck.shift();
       if (!id) { log(s, `${P.name}'s Encounter deck is empty.`, p); return; }
       const d = db.encounters[id];
       P.encounter = { id, monsters: [], noFlee: false };
       d.monsters.forEach(m => {
         for (let i = 1; i <= m.count; i++) {
-          P.encounter.monsters.push(newObj(s, { kind: 'monster', owner: p, enc: id,
+          P.encounter.monsters.push(newObj(s, { kind: 'monster', owner: ep(p), enc: id,
             name: m.count > 1 ? `${m.name} ${i}` : m.name, base: m.name,
             maxHealth: m.health, reward: monsterReward(m), damage: 0 }));
         }
       });
-      log(s, `${P.name} flips ${d.name} (${d.slot}).`, p);
+      log(s, `${F.name} flips ${d.name} (${d.slot}).`, p);
+      if (opts.deferNew && d.newEncounter && d.newEncounter !== '(blank)' && shared()) {
+        s.players.forEach(Q => { Q.ch1Pending = id; }); // each player gets the Chapter 1 New Encounter on their 1st turn
+        return;
+      }
       if (opts.deferNew && d.newEncounter && d.newEncounter !== '(blank)') {
         P.encounter.newPending = true;
         log(s, `New Encounter waits for ${P.name}'s 1st turn, after their Draw Phase: ${d.newEncounter}`, p);
@@ -277,9 +293,10 @@
       }
       resolveNewEncounter(s, p);
     }
+    function opts2(s, p) { const Q = s.players[p]; if (Q.ch1Pending) { const id = Q.ch1Pending; Q.ch1Pending = null; return id; } return s.players[ep(p)].encounter.id; }
     function resolveNewEncounter(s, p) {
-      const P = s.players[p], id = P.encounter.id, d = db.encounters[id];
-      P.encounter.newPending = false;
+      const P = s.players[ep(p)], id = opts2(s, p), d = db.encounters[id];
+      if (P.encounter) P.encounter.newPending = false;
       if (d.newEncounter && d.newEncounter !== '(blank)') log(s, `New Encounter: ${d.newEncounter}`, p);
       const h = H().encounters[id];
       if (h && h.onFlip) h.onFlip(s, api, p);
@@ -396,6 +413,15 @@
         P.encDeck = (opts.stacked ? deck.mids.slice() : shuffle(s, deck.mids.slice())).concat([deck.boss]);
         P.encDeck.unshift(deck.ch1);
       }
+      if (shared()) {
+        // one dungeon: Chapter 1 and Boss from player 1's list, mid-tier cards from both lists
+        // (sharedMids of them, default 8), shuffled, Boss on the bottom
+        const D = s.players[0], L = [s.players[0].deckList, s.players[1].deckList];
+        const n = Number(cfg.sharedMids) || 8;
+        const pool = shuffle(s, L[0].mids.concat(L[1].mids)).slice(0, n);
+        D.encDeck = [L[0].ch1].concat(pool, [L[0].boss]);
+        s.players[1].encDeck = [];
+      }
       s.setup = { first: opts.first, picks: s.players.some(P => P.startPicks), stacked: !!opts.stacked };
       log(s, `New game. Rules ${cfg.rulesVersion}. Seed ${seed}.`);
       if (s.players.some(P => P.startPicks)) log(s, `Setup: each player picks ${cfg.startingHeroes} starting Hero${cfg.startingHeroes > 1 ? 'es' : ''} from their deck, face down. More Heroes come in from your hand, 1 per turn, up to ${cfg.maxHeroes}.`);
@@ -406,7 +432,7 @@
       for (let p = 0; p < 2; p++) if (s.setup.picks && !s.setup.stacked) shuffle(s, s.players[p].deck); // picked from the open deck list, then shuffle
       // Proposed 2.4 (Jacob, Nov 29 2026): flip your Chapter 1 Encounter and resolve it before you draw
       // Proposed 2.4 (from Mitch, Nov 29 2026): the room's New Encounter waits for your 1st turn, after your Draw Phase
-      if (cfg.roomsBeforeDraw) { for (let p = 0; p < 2; p++) flipEncounter(s, p, { deferNew: !!cfg.roomNewAfterDraw }); s.setup.flipped = true; }
+      if (cfg.roomsBeforeDraw) { for (let p = 0; p < (shared() ? 1 : 2); p++) flipEncounter(s, p, { deferNew: !!cfg.roomNewAfterDraw }); s.setup.flipped = true; }
       for (let p = 0; p < 2; p++) {
         draw(s, p, cfg.startHand);
         log(s, `${pname(s, p)}'s party: ${s.players[p].party.map(u => nameOf(s, u)).join(', ') || 'none'}.`, p);
@@ -499,7 +525,10 @@
             if (o.heroic && o.heroicTurn < s.turn) revertHeroic(s, u);
           });
           // Armor Up
-          P.party.forEach(u => { s.objs[u].armorDmg = 0; });
+          // Sim tests (not rules): armorRefresh 'never' = Armor is a one-time buffer; 'oppTurn' = refresh the
+          // other player's Armor now, so it is full when you attack them and your own-turn Counterattack hits stick
+          if (cfg.armorRefresh === 'oppTurn') s.players[opp(p)].party.forEach(u => { s.objs[u].armorDmg = 0; });
+          else if (cfg.armorRefresh !== 'never') P.party.forEach(u => { s.objs[u].armorDmg = 0; });
           log(s, 'Armor Up: Armor refreshed.', p);
           if (H().startOfTurn) H().startOfTurn(s, api, p);
           if (s.turn === 1) { log(s, 'First player skips the Draw Phase on turn 1.', p); s.phase = 'dungeon'; }
@@ -509,10 +538,9 @@
         if (s.phase === 'dungeon') {
           const p = s.active;
           // a Chapter 1 room flipped at setup resolves its New Encounter now, after the Draw Phase
-          if (s.players[p].encounter && s.players[p].encounter.newPending) { resolveNewEncounter(s, p); continue; }
+          if (s.players[p].ch1Pending || (!shared() && s.players[p].encounter && s.players[p].encounter.newPending)) { resolveNewEncounter(s, p); continue; }
           if (!aliveMonsters(s, p).length) {
-            const P = s.players[p];
-            if (P.encDeck.length || P.heroesReward) { log(s, 'No monsters alive: forced flip.', p); s.phase = 'precombat'; flipEncounter(s, p); continue; }
+            if (moreRooms(s, p)) { log(s, 'No monsters alive: forced flip.', p); s.phase = 'precombat'; flipEncounter(s, p); continue; }
             s.phase = 'precombat'; continue;
           }
           return; // player chooses flip or stay
@@ -542,8 +570,8 @@
     function endStep(s, step) {
       const p = s.active, o = opp(p);
       if (step === 'encOwn' || step === 'encOpp') {
-        const owner = step === 'encOwn' ? p : o;
-        if (step === 'encOpp' && !s.flags.attackedOpp) return;
+        const owner = step === 'encOwn' ? ep(p) : o;
+        if (step === 'encOpp' && (shared() || !s.flags.attackedOpp)) return;
         if (!aliveMonsters(s, owner).length) return;
         const d = encDef(s, owner);
         log(s, `End Phase: ${d.name} (${pname(s, owner)}'s) hits ${pname(s, p)}. ${d.endPhase}`, p);
@@ -553,7 +581,7 @@
         return;
       }
       if (step === 'rewards') {
-        for (const owner of [p, o]) {
+        for (const owner of (shared() ? [0] : [p, o])) {
           const e = s.players[owner].encounter;
           if (!e) continue;
           const dead = e.monsters.filter(m => s.objs[m] && !s.objs[m].dead && health(s, m) <= 0);
@@ -563,13 +591,17 @@
             const mo = s.objs[m];
             const killer = (mo.killer === 0 || mo.killer === 1) ? mo.killer : p;
             if (!(h && h.skipBaseReward)) if (mo.reward) gainLoot(s, killer, mo.reward, `Reward: ${mo.name}`);
+            if (shared() && mo.dmgBy && mo.dmgBy[1 - killer] > mo.dmgBy[killer]) log(s, `(sim) Last hit: ${pname(s, killer)} finished ${mo.name} after ${pname(s, 1 - killer)} dealt most of its damage (${mo.dmgBy[1 - killer]} to ${mo.dmgBy[killer]}).`, killer);
             mo.dead = true; mo.rewardTo = killer;
           });
           if (h && h.onRewards) h.onRewards(s, api, owner, dead);
           const d = db.encounters[e.id];
           if (d.slot === 'Boss' && dead.length && !monstersOf(s, owner).length) {
             const killer = s.objs[dead[0]].rewardTo;
-            if (killer === owner && !s.players[owner].heroesReward) {
+            if (shared()) {
+              s.players[0].encLoop = true;
+              if (!s.players[killer].heroesReward) { s.players[killer].heroesReward = true; log(s, `${pname(s, killer)} takes The Heroes' Reward.`, killer); }
+            } else if (killer === owner && !s.players[owner].heroesReward) {
               s.players[owner].heroesReward = true;
               log(s, `${pname(s, owner)} takes The Heroes' Reward: draw 2 each Draw Phase, Dungeon Update flips back to Chapter 1.`, owner);
             }
@@ -680,11 +712,11 @@
       const o = s.objs[attacker], p = o.owner, q = opp(p);
       const out = [];
       const charmed = hasCond(o, 'Charmed');
-      const myEnc = s.players[p].encounter;
+      const myEnc = s.players[ep(p)].encounter;
       const pens = myEnc && myEnc.id === 'enc-slave-pens' && aliveMonsters(s, p).length && heroClass(s, attacker) !== 'Rogue';
       if (!charmed) aliveMonsters(s, p).forEach(m => out.push(m));
       if (pens) return out;
-      if (!charmed) aliveMonsters(s, q).forEach(m => out.push(m));
+      if (!charmed && !shared()) aliveMonsters(s, q).forEach(m => out.push(m));
       if (s.turn === 1) return out; // first player's first turn: monsters only
       partyCreatures(s, q).forEach(u => {
         if (!alive(s, u)) return;
@@ -734,7 +766,7 @@
         return A;
       }
       if (s.phase === 'dungeon') {
-        if (canFlee(s, p) && (P.encDeck.length || P.heroesReward)) A.push({ type: 'dungeon', mode: 'flip', label: `Flee and flip next (lose ${cfg.fleeLoss} loot)` });
+        if (canFlee(s, p) && moreRooms(s, p)) A.push({ type: 'dungeon', mode: 'flip', label: `Flee and flip next (lose ${cfg.fleeLoss} loot)` });
         A.push({ type: 'dungeon', mode: 'stay', label: 'Stay in this room' });
         return A;
       }
@@ -1134,7 +1166,7 @@
     const api = { enterCombat, db, cfg, rand, randInt, pick, shuffle, log, obj, def, nameOf, pname, newObj, creatureInit, gainLoot, loseLoot,
       stealLoot, moveTo, removeFromZones, draw, stashCard, exhaustCard, isHero, partyCreatures, heroes, heroClass, hasCond, addCond,
       untilEndOfThisTurn, untilStartOfNext, untilEndOfNext, stats, health, armorNow, alive, damage, heal, monstersOf,
-      aliveMonsters, encDef, flipEncounter, ask, opp, zoneOf, cost, actor };
+      aliveMonsters, encDef, flipEncounter, ask, opp, encHolder: ep, zoneOf, cost, actor };
 
     return { cfg, db, newGame, legalActions, apply, actor, api, previewEnd, stats: (s, u) => stats(s, u),
       health: (s, u) => health(s, u), armorNow: (s, u) => armorNow(s, u), alive: (s, u) => alive(s, u),

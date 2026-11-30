@@ -18,7 +18,7 @@
     }
     // Rough End Phase damage your own room deals you per turn
     function roomThreat(s, p) {
-      const e = s.players[p].encounter; if (!e) return 0;
+      const e = s.players[A.encHolder(p)].encounter; if (!e) return 0;
       const alive = A.aliveMonsters(s, p).length;
       const map = { 'enc-lightfist-inn': 3, 'enc-fireforge-tavern': 3, 'enc-stockade': 3, 'enc-ambush-at-the-inn': 6,
         'enc-local-graveyard': 2 * alive, 'enc-watch-house-on-fire': 3 * alive, 'enc-the-dark-gates': 6,
@@ -32,7 +32,7 @@
     function lethalRoom(s, p) {
       const hs = myHeroes(s, p);
       if (!hs.length) return false;
-      const e = s.players[p].encounter;
+      const e = s.players[A.encHolder(p)].encounter;
       let threat = roomThreat(s, p);
       if (e && e.id === 'enc-den-of-scattered-bones') threat -= hs.filter(h => A.stats(s, h).attack > 0 && s.objs[h].entered !== s.turn).length;
       const ignores = engine.cfg.encounterIgnoresArmor;
@@ -41,7 +41,7 @@
     }
     function gearValue(s, p, d, host) {
       // 1 loot = 1 Attack or 1 Armor; Armor is worth less when Encounter damage ignores it
-      const armW = engine.cfg.encounterIgnoresArmor ? 0.5 : 0.9;
+      const armW = opts.armW !== undefined ? opts.armW : (engine.cfg.encounterIgnoresArmor ? 0.5 : 0.9); // armW: sim override
       let v = (d.attack || 0) * 1.2 + (d.armor || 0) * armW;
       if (!d.attack && !d.armor) v = d.ranged ? 0.8 : 0.3; // Reactions / Ranged only
       const hd = A.def(s, host);
@@ -98,8 +98,8 @@
         if (left <= 0) return; // overkill
         let v = 0;
         if (t.kind === 'monster') {
-          if (opts.style === 'aggro' && t.owner === q) return;
-          const own = t.owner === p;
+          if (opts.style === 'aggro' && t.owner === q && !engine.cfg.sharedEncounter) return;
+          const own = engine.cfg.sharedEncounter ? true : t.owner === p;
           const alive = A.aliveMonsters(s, t.owner);
           const encLeft = alive.reduce((x, m) => x + Math.max(0, A.health(s, m) - (planned[m] || 0)), 0);
           const reward = (t.reward || 0) + (A.encDef(s, t.owner).id === 'enc-zayvrot-the-red-death' && own ? 10 : 0);
