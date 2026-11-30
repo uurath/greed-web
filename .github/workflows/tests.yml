@@ -24,6 +24,8 @@ jobs:
         run: node tests/ai.js 12
       - name: Online play (hidden info, reconnects)
         run: node tests/online.js 40
+      - name: Replays of real games
+        run: node tests/replays.js
       - name: Card rules checks
         run: node tests/cards.js
       - name: dist/ matches the source
