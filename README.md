@@ -1,6 +1,6 @@
 # Greed (browser build)
 
-Playtest build of Greed, rules 2.3 plus the Proposed 2.4 changes (1 starting Hero, Pokemon-style mulligan, rooms before the draw, 75 loot to win, cards cost 1 more, a once-per-game last stand). Each one is a switch on the Rules flags screen. Hot-seat (two players, one screen), Play vs AI, or Online with a room code, plus a Tutorial that teaches a new player in a guided game. Dark card-table UI: real card frames, a fanned hand carousel, tap to aim, attack arrows, a first-rooms reveal, a "Race to 75" bar with a How to win screen, and move hints (the best move by the math gets a green star and a one-line reason; turn them off with the Hints button).
+Playtest build of Greed, rules 2.6 (from 2.5: 1 starting Hero, Pokemon-style mulligan, rooms before the draw, 75 loot to win, cards cost 1 more for testing, a once-per-game last stand; 2.6: a Disarmed Fili gets no Gear bonus). Each one is a switch on the Rules flags screen. Hot-seat (two players, one screen), Play vs AI, or Online with a room code, plus a Tutorial that teaches a new player in a guided game. Dark card-table UI: real card frames, a fanned hand carousel, tap to aim, attack arrows, a first-rooms reveal, a "Race to 75" bar with a How to win screen, and move hints (the best move by the math gets a green star and a one-line reason; turn them off with the Hints button).
 
 ## Play
 

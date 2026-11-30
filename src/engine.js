@@ -170,6 +170,35 @@
       st.attack = Math.max(0, st.attack); st.armorMax = Math.max(0, st.armorMax);
       return st;
     }
+    // The same sum as stats(), line by line, for the board's stat breakdown. Display only: never
+    // used by the rules. Attack bonuses that only count when the creature attacks or reacts are
+    // listed apart, since they aren't part of its Attack until then.
+    function statParts(s, uid) {
+      const o = s.objs[uid];
+      if (!o || o.kind === 'monster' || !o.conds) return null;
+      const base = o.heroic ? def(s, o.heroic) : def(s, uid);
+      const parts = [{ label: o.heroic ? base.name + ' (Heroic Class)' : 'Printed', kind: 'base', attack: base.attack || 0, armor: base.armor || 0, health: base.health || 0 }];
+      const disarmed = hasCond(o, 'Disarmed');
+      const sub = o.subclass ? def(s, o.subclass) : null;
+      const berserk = sub && sub.id === 'berserker';
+      (o.gear || []).forEach(g => {
+        const gd = def(s, g);
+        if (!gd.attack && !gd.armor) return;
+        const armor = berserk ? 0 : gd.armor || 0; // Disarmed keeps Gear Armor, loses Gear Attack
+        if (disarmed && gd.attack) parts.push({ label: gd.name + ' (Disarmed: no Attack)', kind: 'off', uid: g, attack: 0, armor, health: 0 });
+        else parts.push({ label: gd.name, kind: 'gear', uid: g, attack: disarmed ? 0 : gd.attack || 0, armor, health: 0 });
+      });
+      (o.mods || []).forEach(m => { if (m.attack || m.armor) parts.push({ label: m.why || 'Card effect', kind: 'mod', attack: m.attack || 0, armor: m.armor || 0, health: 0 }); });
+      if (H().modifyStats) {
+        const st = { maxHealth: 0, attack: 0, armorMax: 0, ranged: false };
+        H().modifyStats(s, api, uid, st, base, (label, d) => parts.push(Object.assign({ label, kind: 'passive', attack: 0, armor: 0, health: 0 }, d)));
+      }
+      const total = stats(s, uid), sum = k => parts.reduce((n, x) => n + (x[k] || 0), 0);
+      const rest = { attack: total.attack - sum('attack'), armor: total.armorMax - sum('armor'), health: total.maxHealth - sum('health') };
+      if (rest.attack || rest.armor || rest.health) parts.push(Object.assign({ label: rest.attack < 0 || rest.armor < 0 ? 'Can\'t go below 0' : 'Other effects', kind: 'other' }, rest));
+      const bonus = r => { try { return H().attackBonus ? H().attackBonus(s, api, uid, 'stash', r) : 0; } catch (e) { return 0; } };
+      return { total, parts, whenAttacking: bonus(false), whenReacting: bonus(true) };
+    }
     function health(s, uid) { const o = s.objs[uid]; return stats(s, uid).maxHealth - (o.damage || 0); }
     function armorNow(s, uid) { const o = s.objs[uid]; return Math.max(0, stats(s, uid).armorMax - (o.armorDmg || 0)); }
     function alive(s, uid) { const o = s.objs[uid]; return !!o && !o.dead && health(s, uid) > 0; }
@@ -1162,7 +1191,7 @@
       untilEndOfThisTurn, untilStartOfNext, untilEndOfNext, stats, health, armorNow, alive, damage, heal, monstersOf,
       aliveMonsters, encDef, flipEncounter, ask, opp, zoneOf, cost, actor };
 
-    return { cfg, db, newGame, legalActions, apply, actor, api, previewEnd, stats: (s, u) => stats(s, u),
+    return { cfg, db, newGame, legalActions, apply, actor, api, previewEnd, stats: (s, u) => stats(s, u), statParts: (s, u) => statParts(s, u),
       health: (s, u) => health(s, u), armorNow: (s, u) => armorNow(s, u), alive: (s, u) => alive(s, u),
       def: (s, u) => def(s, u), nameOf: (s, u) => nameOf(s, u), zoneOf: (s, u) => zoneOf(s, u),
       canFlee: (s, p) => canFlee(s, p), aliveMonsters: (s, p) => aliveMonsters(s, p), encDef: (s, p) => encDef(s, p) };
