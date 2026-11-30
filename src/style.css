@@ -692,3 +692,39 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   @keyframes fx-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
   .fx-hit::before { animation: none !important; opacity: .5; }
 }
+
+/* tutorial: the coach box, the menu card and the spotlight */
+.tut-cta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; margin-bottom: 10px;
+  border: 1px solid var(--gold-lo); background: linear-gradient(135deg, rgba(61,45,20,.9), rgba(30,22,18,.95)); }
+.tut-cta > span:first-child { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; }
+.tut-cta b { font-family: var(--f-title); font-size: 16px; color: var(--gold-hi); }
+.tut-cta small { color: var(--ink-dim); font-size: 13px; line-height: 1.3; }
+.tut-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.coach { flex: none; position: relative; z-index: 5; border: 1px solid var(--gold); border-radius: 12px; padding: 8px 12px 10px;
+  background: linear-gradient(rgba(48,36,18,.97), rgba(28,21,16,.98)); box-shadow: 0 0 0 1px rgba(212,166,74,.15), 0 8px 22px rgba(0,0,0,.5);
+  font-size: 14px; line-height: 1.35; animation: coach-in .3s ease-out both; }
+.coach.quiet { border-color: var(--line); background: rgba(30,23,18,.9); box-shadow: none; padding: 6px 12px 8px; }
+.coach.quiet p { color: var(--ink-dim); font-size: 13px; }
+.coach .co-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.coach .co-n { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); flex: 1 1 auto; }
+.coach .co-head .btn { padding: 2px 10px; min-height: 26px; font-size: 12.5px; }
+.coach .co-title { display: block; font-family: var(--f-title); font-size: 16px; color: var(--gold-hi); margin: 1px 0 2px; }
+.coach p { margin: 0; color: var(--ink); }
+.coach .co-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.coach.doing { border-color: var(--life); box-shadow: 0 0 0 1px rgba(134,194,155,.25), 0 8px 22px rgba(0,0,0,.5); }
+.coach.doing .co-title::before { content: "★ "; color: var(--life); }
+.pk-body > .coach { width: min(100%, 560px); text-align: left; }
+.coach-box { padding: 0; width: min(92vw, 440px); border: none; background: none; }
+.coach-box .coach { font-size: 15px; padding: 12px 16px 14px; }
+.coach-box .co-title { font-size: 20px; }
+@keyframes coach-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.tut-spot { outline: 3px solid var(--gold-hi) !important; outline-offset: 3px; border-radius: 10px; animation: tut-spot 1.4s ease-in-out infinite; }
+@keyframes tut-spot { 50% { outline-color: rgba(241,210,138,.35); } }
+@media (max-width: 700px) {
+  .coach { padding: 6px 10px 8px; font-size: 13.5px; }
+  .coach .co-title { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .coach, .tut-spot { animation: none; } }
+.tut-scrim, .picker ~ .scrim { z-index: 90; }
+.table.tut .tray.idle { display: none; } /* the coach says what to do */
+.coach-box { text-align: left; }

@@ -1,6 +1,6 @@
 # Greed (browser build)
 
-Playtest build of Greed, rules 2.3 plus the Proposed 2.4 changes (1 starting Hero, Pokemon-style mulligan, rooms before the draw, 75 loot to win, cards cost 1 more, a once-per-game last stand). Each one is a switch on the Rules flags screen. Hot-seat (two players, one screen), Play vs AI, or Online with a room code. Dark card-table UI: real card frames, a fanned hand carousel, tap to aim, attack arrows, a first-rooms reveal, and move hints (the best move by the math gets a green star; turn them off with the Hints button).
+Playtest build of Greed, rules 2.3 plus the Proposed 2.4 changes (1 starting Hero, Pokemon-style mulligan, rooms before the draw, 75 loot to win, cards cost 1 more, a once-per-game last stand). Each one is a switch on the Rules flags screen. Hot-seat (two players, one screen), Play vs AI, or Online with a room code, plus a Tutorial that teaches a new player in a guided game. Dark card-table UI: real card frames, a fanned hand carousel, tap to aim, attack arrows, a first-rooms reveal, and move hints (the best move by the math gets a green star; turn them off with the Hints button).
 
 ## Play
 
@@ -32,6 +32,6 @@ Drop images into `art/` named by card or Encounter ID (`gutsmack.png`), then run
 
 - `src/engine.js` rules, `src/effects.js` card and Encounter handlers by ID, `src/config.js` rules numbers and open-ruling switches, `src/ui.js` screen.
 - `python3 build.py` bundles everything into `dist/index.html` (itch.io, play.uurath.com) and `dist/greed-artifact.html`.
-- `node tests/sim.js 300` runs bot-vs-bot crash checks. `node tests/balance.js 400 base` runs balance sims with the test bot. `node tests/ai.js 40` checks the AI (fair play, win rates). `node tests/online.js 60` checks online play (hidden info, reconnects) and `node tests/ui-online.js` plays a host and a guest in two browsers. `node tests/ui-smoke.js`, `node tests/ui-ai.js`, `node tests/ui-setup.js` and `node tests/ui-round2.js` run headless browser checks. `node tests/balance.js 1000 mulligan` compares the mulligan on and off.
+- `node tests/sim.js 300` runs bot-vs-bot crash checks. `node tests/balance.js 400 base` runs balance sims with the test bot. `node tests/ai.js 40` checks the AI (fair play, win rates). `node tests/online.js 60` checks online play (hidden info, reconnects) and `node tests/ui-online.js` plays a host and a guest in two browsers. `node tests/ui-smoke.js`, `node tests/ui-ai.js`, `node tests/ui-setup.js`, `node tests/ui-round2.js` and `node tests/ui-tutorial.js` run headless browser checks. `node tests/tutorial.js` plays the tutorial through and checks the numbers its text quotes. `node tests/balance.js 1000 mulligan` compares the mulligan on and off.
 
 See `docs/DESIGN.md` for how it fits together.

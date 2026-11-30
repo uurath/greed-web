@@ -172,6 +172,16 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 - **Testing alone.** `?net=local` swaps WebRTC for BroadcastChannel, so two tabs of one browser can play each other. `?peer=host:port` points at your own PeerJS server.
 - **Tests.** `node tests/online.js 60`: redaction checked over every few states of 60 bot games for both seats, then host and guest over an in-memory network (a dropped link mid-game, a stale move, a third player, leaving and coming back, Keep or Mulligan over the network). `node tests/ui-online.js`: desktop host and phone guest in separate browsers over real WebRTC with a local PeerJS server (`npm i peer`; falls back to `?net=local` without it), including both tabs reloading mid-game.
 
+## Tutorial (`src/tutorial.js`)
+"Play the tutorial" on the menu starts a guided game against the AI (about 5 minutes, 28 short steps).
+- Stacked decks: `engine.newGame({ stacked: true })` keeps each Main deck in the listed order (top first, starting Heroes at the bottom) and the Encounter deck in the listed order. Nothing is shuffled at setup, the AI goes first and the seed is fixed, so the lesson plays the same every time.
+- The AI follows a script for rounds 1 and 2 (`T.aiMove`): it picks Gutsmack, keeps, plays Beastman on turn 1 without attacking, attacks your Heroes on turn 3 and never reacts. After that the normal AI takes over.
+- Each step is `info` (read, Next), `do` (only the taught move is legal on screen; it gets the hint star and halo, and its target the red ring) or `end`. The coach box sits between the two halves of the table (top of the page on the setup screens). Undo, Fixes and Hints are hidden; the AI waits while a page is up.
+- Covers: Hero pick, the first room and New Encounter, mulligan, the table, turn phases, Draw Phase stash, the Stash and Stash Actions, Dungeon Update (stay or Flee), playing cards (1 of each type, Heroes free and draw 1), On Play and Equip (X), Traps, attacking, Main Actions, Reactions, Counterattack, springing a Trap, Armor and Armor Up, a forced flip, card costs (+1 Proposed 2.4), killing a Hero, Rewards, the End Phase and its preview, how to win.
+- Open rulings it steers around: nobody attacks on turn 1 (R34), no Fili (R23), Worm (R35), older Heroes' Action lines (R11) or positive conditions (R07).
+- Skip ends the lesson and the game carries on as a normal game vs the AI (or go to the menu). Progress saves to `greed.tutsave` (never over your real game), so "Resume tutorial" picks up at the same step after a reload.
+- `node tests/tutorial.js` plays it through headless and checks the facts the text quotes (who attacks whom, Armor numbers, costs). If card or Encounter data changes break the lesson, this test fails in CI. `node tests/ui-tutorial.js` taps through it in a browser on desktop and phone.
+
 ## Next milestones
 
 1. Jacob playtests hot-seat, logs bugs with Copy replay.
