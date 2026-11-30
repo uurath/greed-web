@@ -741,6 +741,220 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .coach-box { text-align: left; }
 
 </style>
+<style>
+/* Card collection (src/collection.js): a full-screen view over the menu. Search and sort on
+   top, filters in a sidebar on wide screens and a bottom sheet on phones, cards in a grid
+   or a compact list, and a big view with Previous and Next. Uses the colours in style.css. */
+.menu-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: -6px; }
+.menu-links .btn { flex: 1 1 auto; padding: 10px 14px; }
+.menu-links .btn .ic { font-size: 22px; color: var(--gold); }
+.menu-links .btn > span { display: flex; flex-direction: column; gap: 1px; font-family: var(--f-title); font-weight: 700; font-size: 15px; }
+.menu-links .btn small { font-family: var(--f-body); font-weight: 400; font-size: 12.5px; color: var(--ink-faint); }
+
+.coll { position: fixed; inset: 0; z-index: 80; overflow: auto; overscroll-behavior: contain; color: var(--ink);
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 0%, rgba(212,166,74,.10), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 40%, #221a15 0%, var(--bg1) 55%, var(--bg0) 100%) fixed;
+  background-color: var(--bg0); }
+.coll .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.coll-top { position: sticky; top: 0; z-index: 5; padding-top: calc(6px + env(safe-area-inset-top, 0px)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.coll-top h1.logo { margin: 0; font-weight: 400; outline: none; }
+.coll-tabs { display: flex; gap: 2px; background: #15110e; border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.coll-tab { padding: 6px 12px; border-radius: 7px; font-family: var(--f-title); font-weight: 700; font-size: 14px; color: var(--ink-dim); min-height: 34px; }
+.coll-tab[aria-selected=true] { background: linear-gradient(#e7c068, #b8862f); color: #24170a; }
+.coll-tab .n { font-family: var(--f-body); font-weight: 400; font-size: 12px; opacity: .75; }
+
+.coll-body { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 20px; max-width: 1480px; margin: 0 auto;
+  padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.coll-main { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+
+/* search, sort, layout */
+.coll-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; position: sticky; top: 52px; z-index: 4; padding: 6px 0;
+  background: linear-gradient(var(--bg1) 70%, transparent); }
+.coll-search { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; background: #15110e; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; min-height: 42px; }
+.coll-search:focus-within { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold-lo); }
+.coll-search .ic { color: var(--ink-faint); font-size: 18px; }
+.coll-search input { flex: 1; min-width: 0; background: none; border: 0; color: var(--ink); font: inherit; font-size: 16px; padding: 9px 0; outline: none; }
+.coll-search input::placeholder { color: var(--ink-faint); }
+.coll-sort { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(#3a2e25, #2b221b); border: 1px solid var(--line); border-radius: 9px; padding: 0 4px 0 10px; min-height: 42px; }
+.coll-sort .ic { color: var(--ink-faint); }
+.coll-sort select { background: none; border: 0; color: var(--ink); font: inherit; font-size: 15px; padding: 8px 4px; min-height: 40px; }
+.coll-sort select option { background: #1f1915; }
+.coll-dir { min-height: 42px; font-size: 14px; }
+.coll-views { display: inline-flex; gap: 2px; }
+.coll-views .btn { min-height: 36px; width: 40px; justify-content: center; font-size: 17px; padding: 0; }
+.coll-views .btn[aria-pressed=true] { border-color: var(--gold); color: var(--gold-hi); background: linear-gradient(rgba(212,166,74,.18), #2b221b); }
+.coll-filter-btn { display: none; min-height: 42px; }
+.coll-badge { display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: var(--gold); color: #24170a;
+  font-size: 12px; font-weight: 700; line-height: 1; font-family: var(--f-body); letter-spacing: 0; text-transform: none; }
+.coll-badge[hidden] { display: none; }
+.coll-active { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.coll-active:empty { display: none; }
+.coll-countrow { display: flex; align-items: center; gap: 8px; }
+.coll-count { flex: 1; margin: 0; color: var(--ink-faint); font-size: 13px; }
+
+/* filters */
+.coll-side { position: sticky; top: 64px; align-self: start; max-height: calc(100vh - 80px); overflow: auto; display: flex; flex-direction: column; gap: 6px;
+  background: rgba(38,30,25,.6); border: 1px solid var(--line-soft); border-radius: 14px; padding: 12px; }
+.coll-side-head { display: flex; align-items: center; gap: 8px; }
+.coll-side-head h2 { flex: 1; margin: 0; font-family: var(--f-title); font-size: 17px; color: var(--gold-hi); }
+.coll-sheet-x, .coll-sheet-foot { display: none; }
+.coll-facets { display: flex; flex-direction: column; }
+.facet { border-top: 1px solid var(--line-soft); padding: 4px 0 8px; }
+.facet > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; padding: 8px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-dim); font-weight: 700; }
+.facet > summary::-webkit-details-marker { display: none; }
+.facet > summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border-right: 2px solid var(--ink-faint); border-bottom: 2px solid var(--ink-faint); transform: rotate(45deg) translateY(-2px); transition: transform .15s; }
+.facet:not([open]) > summary::after { transform: rotate(-45deg); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 4px 10px; border-radius: 16px; border: 1px solid var(--line); background: #15110e;
+  color: var(--ink); font-size: 13.5px; line-height: 1.1; }
+.chip .n { color: var(--ink-faint); font-size: 12px; }
+.chip:hover:not(:disabled) { border-color: var(--ink-faint); }
+.chip[aria-pressed=true], .chip.on { border-color: var(--gold); background: linear-gradient(rgba(212,166,74,.22), rgba(212,166,74,.08)); color: var(--gold-hi); }
+.chip[aria-pressed=true] .n { color: var(--gold); }
+.chip:disabled { opacity: .35; cursor: default; }
+.chip .ic { font-size: 11px; opacity: .8; }
+.coll-mins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.coll-mins .field { font-size: 12.5px; }
+.coll-mins input[type=number] { width: 100%; min-width: 0; min-height: 38px; padding: 6px 8px; }
+.coll-blank { border-top: 1px solid var(--line-soft); padding-top: 10px; margin-top: 2px; }
+.coll-blank span { display: flex; flex-direction: column; font-size: 14px; }
+.coll-blank small { color: var(--ink-faint); font-size: 12px; }
+
+/* results */
+.coll-results.grid { --cw: 178px; display: grid; grid-template-columns: repeat(auto-fill, var(--cw)); justify-content: space-evenly; align-items: start; gap: 22px 14px; padding: 6px 2px 12px; }
+.coll-tile { position: relative; border-radius: 12px; transition: transform .12s; }
+.coll-tile { display: block; }
+.coll-tile .cf { --w: var(--cw); height: calc(var(--cw) * 1.4); aspect-ratio: auto; }
+.coll-tile:hover { transform: translateY(-3px); }
+.coll-tile:hover .cf { box-shadow: inset 0 0 0 .1em rgba(0,0,0,.7), 0 0 0 2px rgba(241,210,138,.6), 0 .6em 1.4em rgba(0,0,0,.6); }
+.coll-tile:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 4px; }
+.coll-status { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  background: #2a2219; border: 1px solid var(--line); color: var(--ink-dim); white-space: nowrap; }
+.coll-tile .coll-status { position: absolute; top: calc(var(--cw) * .19); right: calc(var(--cw) * .07); z-index: 3; box-shadow: 0 2px 6px rgba(0,0,0,.6); }
+.coll-status.s-draft { color: #f1d28a; border-color: #7d5a1f; background: #2e2412; }
+.coll-status.s-placeholder { color: #c3b2ef; border-color: #5d4f8a; background: #221d33; }
+.coll-status.s-blank { color: var(--ink-faint); }
+.coll-results.list { display: flex; flex-direction: column; gap: 6px; }
+.coll-row { --tc: var(--t-other); display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px 12px 8px 10px; border-radius: 10px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 14%, #1d1713), #17120e); border: 1px solid var(--line-soft); border-left: 4px solid var(--tc); }
+.coll-row:hover { border-color: var(--ink-faint); border-left-color: var(--tc); }
+.coll-row:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.coll-row.k-enc { --tc: #b8b0bd; }
+.coll-coin { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-family: var(--f-title); font-weight: 700; color: #2a1906;
+  background: radial-gradient(circle at 35% 30%, #f6dc96, #c9963c 55%, #8a6220); border: 1.5px solid #3a2608; }
+.coll-coin.none { background: #2a2219; color: var(--ink-faint); border-color: var(--line); }
+.coll-coin.ch { background: radial-gradient(circle at 35% 30%, #d9d3dd, #6d6672); border-color: #2a272d; }
+.coll-row-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.coll-row-main b { font-family: var(--f-title); font-size: 15px; }
+.coll-row-main small { flex-basis: 100%; color: color-mix(in srgb, var(--tc) 55%, var(--ink-dim)); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+.coll-row-text { flex-basis: 100%; color: var(--ink-dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coll-row-stats { flex: none; display: flex; gap: 4px; }
+.coll-empty { padding: 40px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--ink-dim); grid-column: 1 / -1; }
+.coll-empty p { margin: 0; }
+
+/* the big view */
+.coll-detail[hidden] { display: none; }
+.coll-detail .scrim { z-index: 10; overflow: auto; }
+.coll-inspect { max-width: 820px; }
+.coll-inspect .i-card .cf.big { --w: min(320px, 80vw); }
+.coll-dhead { display: flex; align-items: flex-start; gap: 10px; }
+.coll-dhead h2 { flex: 1; color: var(--gold-hi); }
+.coll-dhead .x-close { position: static; }
+.coll-nav { display: flex; align-items: center; gap: 8px; }
+.coll-nav .btn { flex: 1; justify-content: center; }
+.coll-pos { color: var(--ink-faint); font-size: 13px; white-space: nowrap; }
+
+/* phones and narrow windows: filters become a bottom sheet */
+@media (max-width: 900px) {
+  .coll-body { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 6px; }
+  .coll-filter-btn { display: inline-flex; }
+  .coll-side { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; top: auto; max-height: 82vh; max-height: 82dvh; border-radius: 16px 16px 0 0; padding: 14px 16px 0;
+    background: linear-gradient(#241c17, #15110e); border: 1px solid var(--line); box-shadow: 0 -16px 40px rgba(0,0,0,.65);
+    transform: translateY(105%); visibility: hidden; transition: transform .2s ease, visibility 0s .2s; }
+  .coll.sheet-open .coll-side { transform: none; visibility: visible; transition: transform .2s ease; }
+  .coll.sheet-open::after { content: ""; position: fixed; inset: 0; z-index: 15; background: rgba(8,6,5,.6); }
+  .coll-sheet-x { display: inline-flex; }
+  .coll-sheet-foot { display: block; position: sticky; bottom: 0; padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, #15110e 30%); }
+  .coll-sheet-foot .btn { width: 100%; justify-content: center; font-family: var(--f-title); font-size: 16px; min-height: 46px; }
+  .coll-tools { top: 50px; }
+}
+@media (max-width: 700px) {
+  .coll-top { flex-wrap: wrap; row-gap: 6px; }
+  .coll-top .logo { font-size: 24px; }
+  .coll-tabs { order: 5; flex: 1 1 100%; }
+  .coll-tab { flex: 1; }
+  .coll-tools { top: 92px; }
+  .coll-search { flex-basis: 100%; }
+  .coll-sort { flex: 1 1 auto; }
+  .coll-sort select { flex: 1; min-width: 0; }
+  .coll-results.grid { --cw: min(190px, calc((100vw - 50px) / 2)); gap: 16px 10px; }
+  .coll-tools { gap: 6px; }
+  .coll-detail .scrim { align-items: flex-start; }
+  .coll-inspect { flex-direction: column; align-items: center; gap: 14px; overflow: visible; max-height: none; padding-top: 34px; }
+  .coll-inspect .i-card .cf.big { --w: min(290px, 74vw); }
+  .coll-dhead .x-close { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: 12px; z-index: 12; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
+  .coll-inspect .i-info { width: 100%; }
+  .coll-nav { position: sticky; bottom: 0; padding: 10px 0 calc(8px + env(safe-area-inset-bottom, 0px)); background: #120e0b; border-top: 1px solid var(--line-soft); box-shadow: 0 -10px 20px #120e0b; }
+}
+@media (prefers-reduced-motion: reduce) { .coll-tile, .coll-side { transition: none !important; } .coll-tile:hover { transform: none; } }
+
+</style>
+<style>
+/* Room chat (src/chat.js): a panel on the right on wide screens, a bottom sheet on phones,
+   a Chat button with an unread badge in the top bar, and a small pop-up for new messages. */
+.chat-btn { position: relative; }
+.chat-btn.on { border-color: var(--gold); color: var(--gold-hi); }
+.chat-unread { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--blood-hi); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 2px var(--bg0); }
+.chat-unread[hidden] { display: none; }
+.lobby-chat { margin-top: -4px; }
+
+.chat { position: fixed; z-index: 85; top: calc(56px + env(safe-area-inset-top, 0px)); right: 12px; width: min(360px, calc(100vw - 24px)); max-height: min(560px, calc(100vh - 140px));
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: 14px;
+  background: linear-gradient(#241c17, #15110e); border: 1px solid var(--line); box-shadow: 0 18px 40px rgba(0,0,0,.65); color: var(--ink); }
+.chat[hidden] { display: none; }
+.chat-head { display: flex; align-items: center; gap: 8px; }
+.chat-head h2 { flex: 1; margin: 0; font-family: var(--f-title); font-size: 17px; color: var(--gold-hi); }
+.chat-quiet { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink-faint); cursor: pointer; }
+.chat-quiet input { accent-color: var(--gold); width: 16px; height: 16px; margin: 0; }
+.chat-head .btn.icon { width: 34px; min-height: 34px; font-size: 15px; }
+.chat-log { flex: 1 1 auto; min-height: 140px; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; overscroll-behavior: contain; }
+.chat-msg { max-width: 85%; display: flex; flex-direction: column; gap: 2px; }
+.chat-msg.me { align-self: flex-end; align-items: flex-end; }
+.chat-meta { font-size: 11.5px; color: var(--ink-faint); }
+.chat-meta b { color: var(--ink-dim); }
+.chat-text { padding: 7px 11px; border-radius: 12px; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; white-space: pre-wrap;
+  background: #2a221c; border: 1px solid var(--line-soft); border-bottom-left-radius: 4px; }
+.chat-msg.me .chat-text { background: linear-gradient(rgba(212,166,74,.24), rgba(212,166,74,.12)); border-color: var(--gold-lo); border-radius: 12px 12px 4px 12px; }
+.chat-empty { margin: auto; color: var(--ink-faint); font-size: 13.5px; text-align: center; padding: 20px 8px; }
+.chat-quick { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.chat-quick::-webkit-scrollbar { display: none; }
+.chat-quick .chip { flex: none; min-height: 32px; padding: 4px 10px; border-radius: 16px; border: 1px solid var(--line); background: #15110e; color: var(--ink); font-size: 13px; }
+.chat-quick .chip:hover { border-color: var(--gold); color: var(--gold-hi); }
+.chat-form { display: flex; gap: 8px; }
+.chat-form input { flex: 1; min-width: 0; background: #0f0c0a; border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; color: var(--ink); font: inherit; font-size: 16px; min-height: 42px; }
+.chat-form input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold-lo); }
+.chat .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+#chat-toast { position: fixed; z-index: 86; top: calc(56px + env(safe-area-inset-top, 0px)); right: 12px; max-width: min(340px, calc(100vw - 24px));
+  display: flex; gap: 8px; align-items: flex-start; text-align: left; padding: 9px 12px; border-radius: 12px; font-size: 14px; line-height: 1.3;
+  background: linear-gradient(#2e241c, #1b1511); border: 1px solid var(--gold-lo); box-shadow: 0 10px 28px rgba(0,0,0,.6); color: var(--ink);
+  animation: chat-in .18s ease-out; }
+#chat-toast[hidden] { display: none; }
+#chat-toast .ic { color: var(--gold); font-size: 17px; margin-top: 1px; }
+#chat-toast span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+#chat-toast b { color: var(--gold-hi); }
+@keyframes chat-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (max-width: 700px) {
+  .chat { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 62vh; max-height: 62dvh; border-radius: 16px 16px 0 0;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -16px 40px rgba(0,0,0,.65); }
+  #chat-toast { left: 12px; right: 12px; max-width: none; top: calc(52px + env(safe-area-inset-top, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { #chat-toast { animation: none; } }
+
+</style>
 <script type="text/csv" id="csv-cards">
 Name,Cost,Type,Subtype,Play As,Class,Tribe,Health,Attack,Armor,Tags,Passive,Free Action,Quick Action,Main Action,Reaction,On Play,On Death,When Attacking,Other Effects,Status,Source,Notes,ID
 Gutsmack,,Hero,,,Warrior,Undead,10,3,5,,"After you stash one of your undead Companions, recover 3 Health to this Hero.",,Pay 1 loot to Rally (3) an undead. That Companion is exhausted at the end of your opponent's turn.,,"When one of your creatures is targeted by a non-spell attack, change the target to an undead creature you control.",,,,,Final,Warrior Handbook,,gutsmack
@@ -1179,6 +1393,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     'save': 'a last Hero is saved',
     'turn': 'a new turn starts',
     'win': 'the game ends',
+    'chat': 'a chat message arrives in an online room',
   };
   const sfx = { map: {}, cache: {}, on: true, count: 0, last: {} };
   sfx.load = async function () {
@@ -3815,7 +4030,14 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
 // (The host's own browser does hold everything, the same as a dealer. Fine between friends.)
 (function (G) {
   const online = G.online = G.online || {};
-  online.PROTO = 1;
+  online.PROTO = 2; // 2: room chat
+  // Chat: the host keeps the room's messages (the last CHAT_KEEP), stamps each one with who sent
+  // it and when, and sends it to both screens, so both see the same list in the same order. A
+  // guest that comes back gets the whole list again. Plain text only, CHAT_MAX characters.
+  online.CHAT_MAX = 200;
+  online.CHAT_KEEP = 80;
+  online.CHAT_RATE = { n: 6, ms: 8000 }; // more than n messages in ms from the guest are dropped
+  online.cleanChat = t => String(t === null || t === undefined ? '' : t).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, online.CHAT_MAX);
   online.T = { ping: 2000, dead: 9000, backoff: [800, 1500, 2500, 4000] }; // ms; tests shorten these
 
   // ---------- what one seat may see ----------
@@ -3859,7 +4081,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
 
   // ---------- host ----------
   // hooks: onReady(), onStatus(kind, detail), onError(msg), onGuest(info), onGuestGone(why),
-  //        onAction(action, n), onHints(on)
+  //        onAction(action, n), onHints(on), onChat(msg)
+  // opts.chat: messages from before a reload of the host's tab, to carry on with
   online.host = function (opts, hooks) {
     const T = Object.assign({}, online.T, opts.timing || {});
     const tr = opts.transport || G.net.transport();
@@ -3867,6 +4090,13 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     let guest = opts.guest ? { token: opts.guest.token, name: opts.guest.name, link: null, alive: false } : null;
     let closed = false;
     const H = (k, ...a) => hooks[k] && hooks[k](...a);
+    const chat = (opts.chat || []).slice(-online.CHAT_KEEP);
+    let chatN = chat.reduce((n, m) => Math.max(n, m.id || 0), 0), recent = [];
+    function addChat(from, name, text) {
+      const m = { t: 'chat', id: ++chatN, from, name, text, at: Date.now() };
+      chat.push(m); if (chat.length > online.CHAT_KEEP) chat.shift();
+      return m;
+    }
     const room = tr.listen(opts.code, {
       onReady: () => H('onReady'), onStatus: (k, d) => H('onStatus', k, d), onError: m => H('onError', m),
       onLink: link => {
@@ -3886,12 +4116,22 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
             link.send({ t: 'welcome', seat: 1, hostName: opts.hostName, code: opts.code });
             if (cache.start) { link.send(cache.start); if (cache.state) link.send(cache.state); if (cache.hint) link.send(cache.hint); }
             else if (cache.lobby) link.send(cache.lobby);
+            link.send({ t: 'chatlog', list: chat });
             H('onGuest', { name: guest.name, token: guest.token, rejoin, hints: guest.hints });
             return;
           }
           if (!bound) return;
           if (m.t === 'act') H('onAction', m.a, m.n);
           else if (m.t === 'hints') { guest.hints = !!m.on; H('onHints', guest.hints); }
+          else if (m.t === 'chat') {
+            const text = online.cleanChat(m.text), now = Date.now();
+            recent = recent.filter(t => now - t < online.CHAT_RATE.ms);
+            if (!text) return;
+            if (recent.length >= online.CHAT_RATE.n) { link.send({ t: 'flash', msg: 'Slow down a little: chat waits a few seconds.', chat: true }); return; }
+            recent.push(now);
+            const c = addChat(1, guest.name, text);
+            link.send(c); H('onChat', c);
+          }
           else if (m.t === 'sync') { if (cache.start) { link.send(cache.start); if (cache.state) link.send(cache.state); } else if (cache.lobby) link.send(cache.lobby); }
           else if (m.t === 'bye') { guest.alive = false; guest.link = null; link.onclose = null; link.close(); H('onGuestGone', 'left'); }
         };
@@ -3913,6 +4153,14 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         if (live()) guest.link.send(msg);
       },
       say(msg) { if (live()) guest.link.send(msg); }, // not kept for a rejoin
+      chat(text) { // the host's own message; returns it (or null if empty)
+        const t = online.cleanChat(text);
+        if (!t) return null;
+        const c = addChat(0, opts.hostName || 'Host', t);
+        if (live()) guest.link.send(c);
+        return c;
+      },
+      chatLog: () => chat.slice(),
       guest: () => (guest ? { name: guest.name, token: guest.token, online: !!live(), hints: !!guest.hints } : null),
       close() {
         closed = true;
@@ -3924,7 +4172,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
 
   // ---------- guest ----------
   // hooks: onStatus(kind)  'connecting' | 'connected' | 'lost' | 'no-room' | 'server'
-  //        onWelcome(m), onReject(why), onLobby(m), onStart(m), onState(m), onHint(m), onFlash(m), onBye(m)
+  //        onWelcome(m), onReject(why), onLobby(m), onStart(m), onState(m), onHint(m), onFlash(m), onBye(m),
+  //        onChat(m), onChatLog(list)
   online.guest = function (opts, hooks) {
     const T = Object.assign({}, online.T, opts.timing || {});
     const tr = opts.transport || G.net.transport();
@@ -3945,7 +4194,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
             if (m.t === 'welcome') { tries = 0; H('onStatus', 'connected'); H('onWelcome', m); return; }
             if (m.t === 'reject') { stopped = true; H('onReject', m.why); l.onclose = null; l.close(); return; }
             if (m.t === 'bye') { stopped = true; l.onclose = null; l.close(); H('onBye', m); return; }
-            const k = { lobby: 'onLobby', start: 'onStart', state: 'onState', hint: 'onHint', flash: 'onFlash' }[m.t];
+            if (m.t === 'chatlog') { H('onChatLog', Array.isArray(m.list) ? m.list : []); return; }
+            const k = { lobby: 'onLobby', start: 'onStart', state: 'onState', hint: 'onHint', flash: 'onFlash', chat: 'onChat' }[m.t];
             if (k) H(k, m);
           };
           l.onclose = () => { clearInterval(beat); if (link === l) link = null; H('onStatus', 'lost', tries + 1); again(); };
@@ -3971,6 +4221,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     return {
       send,
       act: (a, n) => send({ t: 'act', a, n }),
+      chat(text) { const t = online.cleanChat(text); return !!t && send({ t: 'chat', text: t }); }, // false: not connected right now
       setHints(on) { hints = !!on; send({ t: 'hints', on: hints }); },
       sync: () => send({ t: 'sync' }),
       connected: () => !!(link && link.open),
@@ -3982,6 +4233,637 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       },
     };
   };
+})(globalThis.Greed = globalThis.Greed || {});
+
+</script>
+<script>
+// Greed room chat: the panel, the unread badge and the pop-up for a new message. Online only.
+// The messages themselves travel through src/online.js (the host keeps the list and stamps each
+// message, so both players see the same order). ui.js connects it to a room with attach() and
+// draws the Chat button in the top bar with buttonHTML(). The panel lives outside #app, so a
+// new game state redrawing the board never wipes a half-typed message.
+(function (G) {
+  const esc = t => String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem('greed.' + k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem('greed.' + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
+  };
+  const ICON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>';
+  const X = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 4.2L12 10.6l6.4-6.4 1.4 1.4-6.4 6.4 6.4 6.4-1.4 1.4-6.4-6.4-6.4 6.4-1.4-1.4 6.4-6.4-6.4-6.4z"/></svg>';
+  // one tap messages, the usual set for a card game
+  const QUICK = ['Good luck!', 'Nice play!', 'Thinking...', 'Oops', 'Well played', 'Good game'];
+
+  const C = G.chatUI = { msgs: [], open: false, unread: 0, api: null, el: null, toastTimer: null, quiet: store.get('chatquiet') === true };
+  const fmtTime = at => { try { return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
+
+  // api: { seat, send(text) -> true | false (not connected) }
+  C.attach = function (api) {
+    C.api = api; C.msgs = []; C.unread = 0; C.open = false;
+    if (C.el) C.el.remove();
+    const el = C.el = document.createElement('section');
+    el.className = 'chat'; el.hidden = true;
+    el.setAttribute('aria-label', 'Room chat');
+    el.innerHTML = `<header class="chat-head"><h2>Room chat</h2>
+        <label class="chat-quiet" title="No pop-ups for new messages"><input type="checkbox" ${C.quiet ? 'checked' : ''}> Quiet</label>
+        <button class="btn small icon" data-chat="close" aria-label="Close chat">${X}</button></header>
+      <div class="chat-log" role="log" aria-live="polite" aria-relevant="additions"></div>
+      <div class="chat-quick" role="group" aria-label="Quick messages">${QUICK.map(q => `<button class="chip" data-chat="quick" data-t="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <form class="chat-form" autocomplete="off"><label class="sr" for="chat-in">Message</label>
+        <input id="chat-in" type="text" maxlength="${(G.online && G.online.CHAT_MAX) || 200}" placeholder="Say something..." enterkeyhint="send" autocomplete="off">
+        <button class="btn gold" type="submit">Send</button></form>`;
+    document.body.appendChild(el);
+    el.addEventListener('click', ev => {
+      const t = ev.target.closest('[data-chat]');
+      if (!t) return;
+      if (t.dataset.chat === 'close') C.toggle(false);
+      if (t.dataset.chat === 'quick') C.send(t.dataset.t);
+    });
+    el.addEventListener('change', ev => { if (ev.target.closest('.chat-quiet')) { C.quiet = ev.target.checked; store.set('chatquiet', C.quiet); } });
+    el.querySelector('form').addEventListener('submit', ev => {
+      ev.preventDefault();
+      const inp = el.querySelector('#chat-in');
+      if (C.send(inp.value)) inp.value = '';
+    });
+    el.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.stopPropagation(); C.toggle(false); } });
+    draw(); badge();
+  };
+  C.detach = function () {
+    if (C.el) C.el.remove();
+    C.el = null; C.api = null; C.msgs = []; C.unread = 0; C.open = false;
+    const t = document.getElementById('chat-toast'); if (t) t.remove();
+  };
+  C.active = () => !!C.api;
+  C.send = function (text) {
+    if (!C.api) return false;
+    const ok = C.api.send(text);
+    if (!ok && C.api.onFail) C.api.onFail();
+    return !!ok;
+  };
+  // the whole list (a guest joining or coming back gets it from the host)
+  C.setLog = function (list) {
+    C.msgs = (list || []).slice();
+    draw();
+  };
+  C.add = function (m) {
+    if (!m || C.msgs.some(x => x.id === m.id)) return;
+    C.msgs.push(m);
+    if (C.msgs.length > 200) C.msgs.shift();
+    draw();
+    if (C.api && m.from !== C.api.seat) {
+      if (!C.open) { C.unread++; badge(); if (!C.quiet) toast(m); }
+      if (G.sfx) G.sfx.play('chat');
+    }
+  };
+  C.toggle = function (on) {
+    if (!C.el) return;
+    C.open = on === undefined ? !C.open : !!on;
+    C.el.hidden = !C.open;
+    if (C.open) {
+      C.unread = 0; badge(); hideToast();
+      const log = C.el.querySelector('.chat-log'); log.scrollTop = log.scrollHeight;
+      // a phone keyboard popping up over the board is annoying: only focus the box with a mouse
+      if (matchMedia('(hover: hover) and (pointer: fine)').matches) C.el.querySelector('#chat-in').focus();
+      else C.el.querySelector('[data-chat=close]').focus({ preventScroll: true });
+    } else {
+      const b = document.querySelector('.chat-btn'); if (b) b.focus({ preventScroll: true });
+    }
+    badge();
+  };
+  // the Chat button for a top bar; ui.js handles data-ui="chat"
+  C.buttonHTML = function () {
+    if (!C.api) return '';
+    const n = C.unread;
+    return `<button class="btn small chat-btn${C.open ? ' on' : ''}" data-ui="chat" aria-pressed="${C.open}" aria-label="Room chat${n ? `, ${n} unread` : ''}">${ICON}<span class="lbl">Chat</span><span class="chat-unread"${n ? '' : ' hidden'}>${n}</span></button>`;
+  };
+  function badge() {
+    document.querySelectorAll('.chat-btn').forEach(b => {
+      const u = b.querySelector('.chat-unread');
+      if (u) { u.hidden = !C.unread; u.textContent = C.unread; }
+      b.classList.toggle('on', C.open); b.setAttribute('aria-pressed', String(C.open));
+      b.setAttribute('aria-label', 'Room chat' + (C.unread ? `, ${C.unread} unread` : ''));
+    });
+  }
+  function draw() {
+    if (!C.el) return;
+    const log = C.el.querySelector('.chat-log');
+    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    const me = C.api ? C.api.seat : -1;
+    log.innerHTML = C.msgs.length ? C.msgs.map(m => `<div class="chat-msg ${m.from === me ? 'me' : 'them'}"><span class="chat-meta"><b>${esc(m.from === me ? 'You' : m.name)}</b> ${esc(fmtTime(m.at))}</span><span class="chat-text">${esc(m.text)}</span></div>`).join('')
+      : '<p class="chat-empty">No messages yet. Say hi, or tap a quick message.</p>';
+    if (atEnd || C.msgs.length && C.msgs[C.msgs.length - 1].from === me) log.scrollTop = log.scrollHeight;
+  }
+  function toast(m) {
+    let t = document.getElementById('chat-toast');
+    if (!t) {
+      t = document.createElement('button'); t.id = 'chat-toast'; t.type = 'button';
+      t.addEventListener('click', () => C.toggle(true));
+      document.body.appendChild(t);
+    }
+    t.innerHTML = `${ICON}<span><b>${esc(m.name)}</b> ${esc(m.text)}</span>`;
+    t.setAttribute('aria-label', `New chat message from ${m.name}: ${m.text}. Open chat`);
+    t.hidden = false;
+    clearTimeout(C.toastTimer); C.toastTimer = setTimeout(hideToast, 4500);
+  }
+  function hideToast() { const t = document.getElementById('chat-toast'); if (t) t.hidden = true; clearTimeout(C.toastTimer); }
+})(globalThis.Greed = globalThis.Greed || {});
+
+</script>
+<script>
+// Greed card collection: every card and Encounter from the workbook CSVs, with search, filters,
+// sorting and a big view. Opened from the main menu (or a link ending in #collection).
+// Two halves: a pure part (items, query, facet counts, URL state) that the node tests load,
+// and a DOM part (open/close) that draws over the menu. Card faces come from ui.js (G.cardUI),
+// so a card looks the same here as in a game. Nothing here is card-specific: the filter values
+// are read from the data, so new types, classes or biomes in the sheet show up on their own.
+//
+// How the filters behave (the usual faceted-search rules):
+//  - inside one filter group, picks are OR (Hero or Spell); across groups they are AND
+//  - each chip shows how many results it would give with the other groups' picks applied
+//  - chips that would give 0 results are greyed out, unless already picked
+//  - the search matches every word anywhere in the name, type line or card text
+//  - the whole view (tab, search, filters, sort) lives in the address, so a link reopens it
+(function (G) {
+  const C = G.collection = G.collection || {};
+
+  // ---------- pure part ----------
+  const KINDS = ['Passive', 'Free Action', 'Quick Action', 'Main Action', 'Reaction', 'On Play', 'On Death', 'When Attacking'];
+  const TYPE_ORDER = ['Hero', 'Heroic Class', 'Subclass', 'Companion', 'Spell', 'Item', 'Trap'];
+  const STATUS_ORDER = ['Final', 'Draft', 'Placeholder', 'Blank'];
+  const COST_ORDER = ['0', '1', '2', '3', '4', '5+', 'None'];
+  const costKey = c => (c.cost === null || c.cost === undefined ? 'None' : c.cost >= 5 ? '5+' : String(c.cost));
+
+  // [key, label, getter (string, array or null), preferred order]
+  C.FACETS = {
+    cards: [
+      ['type', 'Type', c => c.type, TYPE_ORDER],
+      ['sub', 'Item kind', c => (c.type === 'Item' && c.subtype ? c.subtype : null), ['Gear', 'Tool', 'Consumable', 'Simple item']],
+      ['cls', 'Class', c => c.cls || 'No class', ['Warrior', 'Rogue', 'Priest', 'Wizard', 'Neutral', 'No class']],
+      ['tribe', 'Tribe', c => c.tribeBase || null, ['Undead', 'Beast', 'Guild', 'Neutral']],
+      ['race', 'Race', c => c.race || null, []],
+      ['cost', 'Cost', costKey, COST_ORDER],
+      ['abil', 'Abilities', c => c.kinds, KINDS],
+      ['kw', 'Keywords', c => c.kws, []],
+      ['status', 'Status', c => c.status || 'Final', STATUS_ORDER],
+    ],
+    encounters: [
+      ['chapter', 'Chapter', e => (e.chapter === null ? null : String(e.chapter)), ['1', '2', '3', '4', '5']],
+      ['slot', 'Slot', e => e.slot || null, ['Starting', 'Mid-tier', 'Mini-Boss', 'Boss']],
+      ['biome', 'Biome', e => e.biome || null, []],
+      ['status', 'Status', e => e.status || 'Final', STATUS_ORDER],
+    ],
+  };
+  C.MINS = { cards: [['hp', 'Health', c => c.health], ['atk', 'Attack', c => c.attack], ['arm', 'Armor', c => c.armor]], encounters: [] };
+  const nul = v => (v === null || v === undefined ? null : v);
+  C.SORTS = {
+    cards: [
+      ['name', 'Name', () => 0],
+      ['cost', 'Cost', c => nul(c.cost)],
+      ['type', 'Type', c => { const i = TYPE_ORDER.indexOf(c.type); return i < 0 ? 99 : i; }],
+      ['hp', 'Health', c => nul(c.health)],
+      ['atk', 'Attack', c => nul(c.attack)],
+      ['arm', 'Armor', c => nul(c.armor)],
+      ['status', 'Status', c => { const i = STATUS_ORDER.indexOf(c.status); return i < 0 ? 99 : i; }],
+    ],
+    encounters: [
+      ['chapter', 'Chapter', e => nul(e.chapter)],
+      ['name', 'Name', () => 0],
+      ['hp', 'Monster Health', e => e.totalHealth],
+      ['loot', 'Reward loot', e => e.totalLoot],
+    ],
+  };
+
+  const typeLineOf = c => [c.type, c.subtype, c.cls && c.cls !== 'Neutral' ? c.cls : '', c.tribe, c.tags && c.tags.join(' ')].filter(Boolean).join(' ');
+  // The list each tab shows, with the extra fields the filters read.
+  C.items = function (db) {
+    const kwIn = t => (G.keywordsIn ? G.keywordsIn(t).filter(k => (G.KEYWORD_INLINE || []).includes(k)) : []);
+    const cards = Object.values(db.cards).map(c => Object.assign({}, c, {
+      kinds: KINDS.filter(k => c.effects && c.effects[k]),
+      kws: kwIn(c.allText + ' ' + (c.playAs || '')),
+      hay: [c.name, typeLineOf(c), c.allText, c.playAs, c.race, c.id].join(' ').toLowerCase(),
+    }));
+    const encounters = Object.values(db.encounters).map(e => {
+      const totalHealth = e.monsters.reduce((s, m) => s + m.count * m.health, 0);
+      const totalLoot = e.monsters.reduce((s, m) => s + m.count * m.reward, 0);
+      return Object.assign({}, e, { totalHealth, totalLoot,
+        hay: [e.name, e.slot, 'chapter ' + e.chapter, e.biome, e.newEncounter, e.monstersText, e.endPhase, e.reward, e.monsters.map(m => m.name).join(' '), e.id].join(' ').toLowerCase() });
+    });
+    return { cards, encounters };
+  };
+
+  C.defaults = () => ({ tab: 'cards', q: '', f: {}, min: {}, blank: false, sort: 'name', dir: 1, card: null });
+  const vals = v => (v === null || v === undefined ? [] : Array.isArray(v) ? v : [v]);
+  const words = q => String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  // The tab's items before any filter: blank cards (names only, no text yet) are hidden unless asked for.
+  C.base = (items, st) => (st.tab === 'encounters' ? items.encounters : items.cards.filter(c => st.blank || !c.blank));
+  // Does item x pass every filter, leaving out the facet `skip` (for that facet's own counts)?
+  function passes(x, st, skip) {
+    const ws = words(st.q);
+    if (ws.length && !ws.every(w => x.hay.includes(w))) return false;
+    for (const [k, , get] of C.FACETS[st.tab]) {
+      if (k === skip) continue;
+      const picked = st.f[k];
+      if (picked && picked.length && !vals(get(x)).some(v => picked.includes(v))) return false;
+    }
+    for (const [k, , get] of C.MINS[st.tab]) {
+      const m = st.min[k];
+      if (m !== null && m !== undefined && m !== '' && !(get(x) !== null && get(x) !== undefined && get(x) >= +m)) return false;
+    }
+    return true;
+  }
+  C.query = function (items, st) {
+    const sorts = C.SORTS[st.tab];
+    const s = sorts.find(x => x[0] === st.sort) || sorts[0];
+    const dir = st.dir === -1 ? -1 : 1;
+    return C.base(items, st).filter(x => passes(x, st, null)).sort((a, b) => {
+      const va = s[2](a), vb = s[2](b);
+      if (va !== vb) {
+        if (va === null) return 1; if (vb === null) return -1; // blanks last either way
+        return (va < vb ? -1 : 1) * dir;
+      }
+      return a.name.localeCompare(b.name) * (s[0] === 'name' ? dir : 1);
+    });
+  };
+  // Every value of every facet, in a sensible order, with its count given the other filters.
+  C.facets = function (items, st) {
+    const base = C.base(items, st);
+    return C.FACETS[st.tab].map(([k, label, get, order]) => {
+      const all = new Set();
+      base.forEach(x => vals(get(x)).forEach(v => all.add(v)));
+      const counts = {};
+      base.forEach(x => { if (passes(x, st, k)) vals(get(x)).forEach(v => { counts[v] = (counts[v] || 0) + 1; }); });
+      const rank = v => { const i = order.indexOf(v); return i < 0 ? 1e3 : i; };
+      const list = [...all].sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b), undefined, { numeric: true }));
+      return { k, label, values: list.map(v => ({ v, n: counts[v] || 0, on: (st.f[k] || []).includes(v) })) };
+    }).filter(f => f.values.length > 1 || f.values.some(v => v.on)); // a filter with one value can't narrow anything
+  };
+  C.activeCount = st => Object.values(st.f).reduce((n, a) => n + (a ? a.length : 0), 0) +
+    Object.values(st.min).filter(v => v !== null && v !== undefined && v !== '').length;
+
+  // URL state: #collection?tab=cards&q=fire&type=Hero,Spell&hp=10&sort=cost&dir=desc&card=gutsmack
+  C.toHash = function (st) {
+    const p = new URLSearchParams();
+    if (st.tab !== 'cards') p.set('tab', st.tab);
+    if (st.q) p.set('q', st.q);
+    Object.entries(st.f).forEach(([k, a]) => { if (a && a.length) p.set(k, a.join('~')); });
+    Object.entries(st.min).forEach(([k, v]) => { if (v !== null && v !== undefined && v !== '') p.set(k, v); });
+    if (st.blank) p.set('blank', '1');
+    const d = C.defaults();
+    if (st.sort !== (st.tab === 'encounters' ? 'chapter' : d.sort)) p.set('sort', st.sort);
+    if (st.dir === -1) p.set('dir', 'desc');
+    if (st.card) p.set('card', st.card);
+    const q = p.toString();
+    return '#collection' + (q ? '?' + q : '');
+  };
+  C.fromHash = function (hash) {
+    const st = C.defaults();
+    const m = /^#collection(?:\?(.*))?$/.exec(hash || '');
+    if (!m) return null;
+    const p = new URLSearchParams(m[1] || '');
+    if (p.get('tab') === 'encounters') { st.tab = 'encounters'; st.sort = 'chapter'; }
+    st.q = p.get('q') || '';
+    C.FACETS[st.tab].forEach(([k]) => { if (p.get(k)) st.f[k] = p.get(k).split('~').filter(Boolean); });
+    C.MINS[st.tab].forEach(([k]) => { const v = p.get(k); if (v !== null && v !== '' && !isNaN(+v)) st.min[k] = +v; });
+    st.blank = p.get('blank') === '1';
+    if (C.SORTS[st.tab].some(s => s[0] === p.get('sort'))) st.sort = p.get('sort');
+    st.dir = p.get('dir') === 'desc' ? -1 : 1;
+    st.card = p.get('card') || null;
+    return st;
+  };
+
+  // ---------- DOM part ----------
+  if (typeof document === 'undefined') return;
+  const esc = t => String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const SVG = {
+    back: '<path d="M10.5 4.5L3 12l7.5 7.5 1.4-1.4L6.8 13H21v-2H6.8l5.1-5.1z"/>',
+    search: '<path fill-rule="evenodd" d="M10 3a7 7 0 1 0 4.2 12.6l5.6 5.6 1.4-1.4-5.6-5.6A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/>',
+    filter: '<path d="M3 5h18v2l-7 7v5l-4 2v-7L3 7z"/>',
+    grid: '<path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/>',
+    list: '<path d="M3 4h4v4H3zM9 5h12v2H9zM3 10h4v4H3zM9 11h12v2H9zM3 16h4v4H3zM9 17h12v2H9z"/>',
+    sort: '<path d="M7 3l4 5H8v13H6V8H3zM17 21l-4-5h3V3h2v13h3z"/>',
+    prev: '<path d="M15.4 4.6L8 12l7.4 7.4 1.4-1.4-6-6 6-6z"/>',
+    next: '<path d="M8.6 4.6L16 12l-7.4 7.4-1.4-1.4 6-6-6-6z"/>',
+    x: '<path d="M5.6 4.2L12 10.6l6.4-6.4 1.4 1.4-6.4 6.4 6.4 6.4-1.4 1.4-6.4-6.4-6.4 6.4-1.4-1.4 6.4-6.4-6.4-6.4z"/>',
+  };
+  const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${SVG[n]}</svg>`;
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem('greed.' + k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem('greed.' + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
+  };
+
+  let V = null; // the open view: { root, st, items, opts, view, sheet, closed, pushed }
+  let ignorePop = false;
+
+  C.isOpen = () => !!V;
+  // opts: { db, config, ui: G.cardUI, onClose, state (optional starting state) }
+  C.open = function (opts) {
+    if (V) C.close(true);
+    const st = opts.state || C.fromHash(location.hash) || C.defaults();
+    V = { st, items: C.items(opts.db), opts, view: store.get('collview') === 'list' ? 'list' : 'grid', sheet: false, closed: {}, pushed: false, lastFocus: null };
+    const root = V.root = document.createElement('div');
+    root.className = 'coll';
+    root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'coll-title');
+    root.innerHTML = shellHTML();
+    document.body.appendChild(root);
+    root.addEventListener('click', onClick);
+    root.addEventListener('input', onInput);
+    root.addEventListener('change', onChange);
+    root.addEventListener('toggle', onToggle, true);
+    root.addEventListener('touchstart', ev => { const t = ev.touches[0]; V && (V.touch = ev.target.closest('.coll-detail') ? { x: t.clientX, y: t.clientY } : null); }, { passive: true });
+    root.addEventListener('touchend', ev => { // swipe the big view left or right for the next or previous card
+      const s0 = V && V.touch, t = ev.changedTouches[0]; if (!s0) return; V.touch = null;
+      const dx = t.clientX - s0.x, dy = t.clientY - s0.y;
+      if (Math.abs(dx) > 60 && Math.abs(dy) < 45) stepCard(dx < 0 ? 1 : -1);
+    }, { passive: true });
+    document.addEventListener('keydown', onKey, true);
+    if (!/^#collection/.test(location.hash)) {
+      try { history.pushState({ greedCollection: 1 }, '', C.toHash(st)); V.pushed = true; } catch (e) { /* sandboxed page */ }
+    }
+    update();
+    const h = root.querySelector('#coll-title'); if (h) h.focus({ preventScroll: true });
+    if (st.card) openCard(st.card);
+  };
+  C.close = function (quiet) {
+    if (!V) return;
+    const v = V; V = null;
+    document.removeEventListener('keydown', onKey, true);
+    v.root.remove();
+    if (!quiet) {
+      if (v.pushed) { ignorePop = true; try { history.back(); } catch (e) { ignorePop = false; } }
+      else setHash('');
+      if (v.opts.onClose) v.opts.onClose();
+    }
+  };
+  function setHash(h) {
+    try { const u = new URL(location.href); u.hash = h; history.replaceState(history.state, '', u.toString()); } catch (e) { /* sandboxed page */ }
+  }
+  window.addEventListener('popstate', () => {
+    if (ignorePop) { ignorePop = false; return; }
+    if (V && !/^#collection/.test(location.hash)) { const v = V; v.pushed = false; C.close(true); if (v.opts.onClose) v.opts.onClose(); }
+  });
+
+  // --- markup ---
+  function shellHTML() {
+    const st = V.st, it = V.items;
+    const nCards = it.cards.filter(c => !c.blank).length;
+    const sorts = C.SORTS[st.tab];
+    return `<header class="topbar coll-top">
+        <button class="btn small" data-col="close" aria-label="Back to the menu">${ic('back')}<span class="lbl">Menu</span></button>
+        <h1 class="logo" id="coll-title" tabindex="-1">Collection</h1><span class="sp"></span>
+        <div class="coll-tabs" role="tablist" aria-label="What to show">
+          <button role="tab" class="coll-tab" data-col="tab" data-v="cards" aria-selected="${st.tab === 'cards'}">Cards <span class="n">${nCards}</span></button>
+          <button role="tab" class="coll-tab" data-col="tab" data-v="encounters" aria-selected="${st.tab === 'encounters'}">Encounters <span class="n">${it.encounters.length}</span></button>
+        </div>
+      </header>
+      <div class="coll-body">
+        <aside class="coll-side" id="coll-filters" aria-label="Filters"></aside>
+        <main class="coll-main">
+          <div class="coll-tools">
+            <label class="coll-search">${ic('search')}<input id="coll-q" type="search" data-col="q" placeholder="Search names and card text" aria-label="Search names and card text" autocomplete="off" spellcheck="false" value="${esc(st.q)}"></label>
+            <button class="btn coll-filter-btn" data-col="sheet" aria-controls="coll-filters" aria-expanded="false">${ic('filter')}<span>Filters</span><span class="coll-badge" hidden></span></button>
+            <label class="coll-sort"><span class="sr">Sort by</span>${ic('sort')}<select data-col="sort" aria-label="Sort by">${sorts.map(s => `<option value="${s[0]}"${s[0] === st.sort ? ' selected' : ''}>${esc(s[1])}</option>`).join('')}</select></label>
+            <button class="btn coll-dir" data-col="dir" aria-label="Sort direction"></button>
+          </div>
+          <div class="coll-active" aria-label="Active filters"></div>
+          <div class="coll-countrow"><p class="coll-count" role="status" aria-live="polite"></p>
+            <div class="coll-views" role="group" aria-label="Layout">
+              <button class="btn small" data-col="view" data-v="grid" aria-label="Card grid" aria-pressed="${V.view === 'grid'}">${ic('grid')}</button>
+              <button class="btn small" data-col="view" data-v="list" aria-label="Compact list" aria-pressed="${V.view === 'list'}">${ic('list')}</button>
+            </div></div>
+          <div class="coll-results"></div>
+        </main>
+      </div>
+      <div class="coll-detail" hidden></div>`;
+  }
+  function sideHTML(facets, nShown) {
+    const st = V.st;
+    let h = `<div class="coll-side-head"><h2>Filters</h2><button class="btn small ghost" data-col="clear"${C.activeCount(st) ? '' : ' disabled'}>Clear all</button>
+      <button class="btn small icon coll-sheet-x" data-col="sheet" aria-label="Close filters">${ic('x')}</button></div><div class="coll-facets">`;
+    facets.forEach(f => {
+      h += `<details class="facet" data-k="${esc(f.k)}"${V.closed[f.k] ? '' : ' open'}><summary>${esc(f.label)}${(st.f[f.k] || []).length ? ` <span class="coll-badge">${st.f[f.k].length}</span>` : ''}</summary>
+        <div class="chips" role="group" aria-label="${esc(f.label)}">${f.values.map(v => `<button class="chip" data-col="facet" data-k="${esc(f.k)}" data-v="${esc(v.v)}" aria-pressed="${v.on}"${!v.on && !v.n ? ' disabled' : ''}>${esc(v.v)} <span class="n">${v.n}</span></button>`).join('')}</div></details>`;
+    });
+    const mins = C.MINS[st.tab];
+    if (mins.length) {
+      h += `<details class="facet" data-k="_stats"${V.closed._stats ? '' : ' open'}><summary>Stats (at least)</summary><div class="coll-mins">${mins.map(([k, label]) =>
+        `<label class="field">${esc(label)}<input type="number" inputmode="numeric" min="0" step="1" data-col="min" data-k="${k}" value="${st.min[k] === undefined || st.min[k] === null ? '' : esc(st.min[k])}" placeholder="any"></label>`).join('')}</div></details>`;
+    }
+    if (st.tab === 'cards') {
+      const nb = V.items.cards.filter(c => c.blank).length;
+      if (nb) h += `<label class="check coll-blank"><input type="checkbox" data-col="blank"${st.blank ? ' checked' : ''}> <span>Show blank cards (${nb})<small>Names from the card lists, no text or stats yet</small></span></label>`;
+    }
+    h += `</div><div class="coll-sheet-foot"><button class="btn gold" data-col="sheet">Show ${nShown} ${st.tab === 'cards' ? (nShown === 1 ? 'card' : 'cards') : (nShown === 1 ? 'Encounter' : 'Encounters')}</button></div>`;
+    return h;
+  }
+  function activeHTML() {
+    const st = V.st, chips = [];
+    if (st.q) chips.push(`<button class="chip on" data-col="unq" aria-label="Remove search ${esc(st.q)}">“${esc(st.q)}” ${ic('x')}</button>`);
+    C.FACETS[st.tab].forEach(([k, label]) => (st.f[k] || []).forEach(v => chips.push(`<button class="chip on" data-col="facet" data-k="${esc(k)}" data-v="${esc(v)}" aria-label="Remove filter ${esc(label)}: ${esc(v)}">${esc(v)} ${ic('x')}</button>`)));
+    C.MINS[st.tab].forEach(([k, label]) => { const v = st.min[k]; if (v !== null && v !== undefined && v !== '') chips.push(`<button class="chip on" data-col="unmin" data-k="${k}" aria-label="Remove filter ${esc(label)} at least ${esc(v)}">${esc(label)} ${esc(v)}+ ${ic('x')}</button>`); });
+    if (chips.length > 1) chips.push('<button class="btn small ghost" data-col="clear">Clear all</button>');
+    return chips.join('');
+  }
+  const statusPill = s => (s && s !== 'Final' ? `<span class="coll-status s-${esc(s.toLowerCase())}">${esc(s)}</span>` : '');
+  function tileHTML(x) {
+    const ui = V.opts.ui, st = V.st;
+    const face = st.tab === 'encounters' ? ui.encFace(x) : ui.cardFace(x);
+    const label = st.tab === 'encounters' ? `${x.name}, ${x.slot} Encounter, chapter ${x.chapter}` : `${x.name}, ${ui.typeLine(x)}`;
+    return `<button class="coll-tile" data-col="open" data-id="${esc(x.id)}" aria-label="${esc(label)}">${face}${statusPill(x.status)}</button>`;
+  }
+  function firstLine(x) {
+    if (V.st.tab === 'encounters') return x.monstersText || '';
+    const k = Object.keys(x.effects || {})[0];
+    return k ? (k === 'Other Effects' ? '' : k + ': ') + x.effects[k] : x.playAs ? 'Play as: ' + x.playAs : '';
+  }
+  function rowHTML(x) {
+    const ui = V.opts.ui, enc = V.st.tab === 'encounters';
+    const stats = enc ? `<span class="bdg hp" title="Monster Health">${x.totalHealth}</span><span class="bdg loot" title="Reward loot">${x.totalLoot}</span>`
+      : `${x.attack !== null ? `<span class="bdg atk" title="Attack">${x.health === null ? '+' : ''}${x.attack}</span>` : ''}${x.armor ? `<span class="bdg arm" title="Armor">${x.health === null ? '+' : ''}${x.armor}</span>` : ''}${x.health !== null ? `<span class="bdg hp" title="Health">${x.health}</span>` : ''}`;
+    const cost = x.cost === null && x.type === 'Hero' ? ((V.opts.config || {}).blankHeroCost || 0) : x.cost; // Heroes: blank cost plays as 0, as on the card face
+    const coin = enc ? `<span class="coll-coin ch" title="Chapter ${esc(x.chapter)}">${esc(x.chapter)}</span>` : `<span class="coll-coin${cost === null ? ' none' : ''}" title="${cost === null ? 'No printed cost' : 'Cost ' + cost}">${cost === null ? '-' : cost}</span>`;
+    const kind = enc ? 'enc' : ({ 'Hero': 'hero', 'Heroic Class': 'heroic', 'Subclass': 'subclass', 'Companion': 'companion', 'Item': 'item', 'Spell': 'spell', 'Trap': 'trap' }[x.type] || 'other');
+    return `<button class="coll-row k-${kind}" data-col="open" data-id="${esc(x.id)}">${coin}
+      <span class="coll-row-main"><b>${esc(x.name)}</b>${statusPill(x.status)}<small>${esc(enc ? `${x.slot} · Chapter ${x.chapter}${x.biome ? ' · ' + x.biome : ''}` : ui.typeLine(x))}</small><span class="coll-row-text">${esc(firstLine(x))}</span></span>
+      <span class="coll-row-stats">${stats}</span></button>`;
+  }
+
+  // --- drawing ---
+  function update() {
+    const st = V.st, root = V.root;
+    const focus = rememberFocus();
+    const list = V.list = C.query(V.items, st);
+    const total = C.base(V.items, st).length;
+    const facets = C.facets(V.items, st);
+    root.querySelector('.coll-side').innerHTML = sideHTML(facets, list.length);
+    root.querySelector('.coll-active').innerHTML = activeHTML();
+    const noun = st.tab === 'cards' ? 'cards' : 'Encounters';
+    root.querySelector('.coll-count').textContent = list.length === total ? `${total} ${noun}` : `Showing ${list.length} of ${total} ${noun}`;
+    const n = C.activeCount(st), badge = root.querySelector('.coll-filter-btn .coll-badge');
+    badge.hidden = !n; badge.textContent = n;
+    const dir = root.querySelector('.coll-dir'), sortName = (C.SORTS[st.tab].find(s => s[0] === st.sort) || [])[1] || '';
+    const numeric = st.sort !== 'name';
+    dir.textContent = numeric ? (st.dir === 1 ? 'Low first' : 'High first') : (st.dir === 1 ? 'A to Z' : 'Z to A');
+    dir.setAttribute('aria-label', `Sort direction: ${dir.textContent}. Sorted by ${sortName}.`);
+    root.querySelectorAll('.coll-tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === st.tab)));
+    root.querySelectorAll('[data-col=view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === V.view)));
+    const res = root.querySelector('.coll-results');
+    res.className = 'coll-results ' + (V.view === 'list' ? 'list' : 'grid');
+    res.innerHTML = list.length ? list.map(V.view === 'list' ? rowHTML : tileHTML).join('')
+      : `<div class="coll-empty"><p>No ${noun} match${st.q ? ` “${esc(st.q)}”` : ''}${n ? ' with these filters' : ''}.</p>${n || st.q ? '<button class="btn" data-col="clearall">Clear search and filters</button>' : ''}</div>`;
+    restoreFocus(focus);
+    writeHash();
+  }
+  function writeHash() { if (V) setHash(C.toHash(V.st)); }
+  function rememberFocus() {
+    const a = document.activeElement;
+    if (!a || !V.root.contains(a) || !a.dataset || !a.dataset.col) return null;
+    return { col: a.dataset.col, k: a.dataset.k, v: a.dataset.v, s: a.selectionStart, e: a.selectionEnd };
+  }
+  function restoreFocus(f) {
+    if (!f) return;
+    const sel = `[data-col="${f.col}"]` + (f.k ? `[data-k="${CSS.escape(f.k)}"]` : '') + (f.v !== undefined ? `[data-v="${CSS.escape(f.v)}"]` : '');
+    const el = V.root.querySelector('.coll-side ' + sel) || V.root.querySelector(sel);
+    if (el && document.activeElement !== el) {
+      el.focus({ preventScroll: true });
+      if (f.s !== null && f.s !== undefined && el.setSelectionRange && el.type !== 'number') { try { el.setSelectionRange(f.s, f.e); } catch (e) { /* not a text field */ } }
+    }
+  }
+  function setSheet(on) {
+    V.sheet = on;
+    V.root.classList.toggle('sheet-open', on);
+    const b = V.root.querySelector('.coll-filter-btn'); b.setAttribute('aria-expanded', String(on));
+    if (on) { const h = V.root.querySelector('.coll-side .chip, .coll-side summary'); if (h) h.focus({ preventScroll: true }); }
+    else b.focus({ preventScroll: true });
+  }
+
+  // --- the big view ---
+  function openCard(id) {
+    const x = (V.st.tab === 'encounters' ? V.items.encounters : V.items.cards).find(c => c.id === id);
+    if (!x) { V.st.card = null; writeHash(); return; }
+    if (!V.list.some(c => c.id === id)) V.list = V.list.concat([x]); // linked straight to a card the filters hide
+    const ae = document.activeElement;
+    if (!V.lastFocus && ae && ae.dataset && ae.dataset.col === 'open') V.lastFocus = ae.dataset.id;
+    V.st.card = id; writeHash();
+    const d = V.root.querySelector('.coll-detail');
+    d.innerHTML = detailHTML(x);
+    d.hidden = false;
+    const btn = d.querySelector('[data-col=closecard]'); if (btn) btn.focus({ preventScroll: true });
+  }
+  function closeCard() {
+    const d = V.root.querySelector('.coll-detail');
+    d.hidden = true; d.innerHTML = ''; V.st.card = null; writeHash();
+    const id = V.lastFocus; V.lastFocus = null;
+    const el = id && V.root.querySelector(`.coll-results [data-id="${CSS.escape(id)}"]`);
+    if (el) el.focus({ preventScroll: false });
+  }
+  function stepCard(dx) {
+    const i = V.list.findIndex(c => c.id === V.st.card);
+    if (i < 0 || !V.list.length) return;
+    const nx = V.list[(i + dx + V.list.length) % V.list.length];
+    V.lastFocus = nx.id;
+    openCard(nx.id);
+  }
+  function row(k, v) { return v === null || v === undefined || v === '' ? '' : `<p><b>${esc(k)}:</b> ${esc(v)}</p>`; }
+  function detailHTML(x) {
+    const ui = V.opts.ui, cfg = V.opts.config || {}, enc = V.st.tab === 'encounters';
+    const i = V.list.findIndex(c => c.id === x.id), n = V.list.length;
+    let info = '';
+    if (enc) {
+      info += `<div class="i-block"><h3>Encounter</h3>${row('Slot', x.slot)}${row('Chapter', x.chapter)}${row('Biome', x.biome)}${row('Status', x.status)}</div>`;
+      if (x.monsters.length) info += `<div class="i-block"><h3>Monsters</h3>${x.monsters.map(m => `<p><b>${m.count > 1 ? m.count + ' × ' : ''}${esc(m.name)}</b>: ${m.health} Health, ${m.reward} loot${m.count > 1 ? ' each' : ''}${m.notes ? `. ${esc(m.notes)}` : ''}</p>`).join('')}
+        <p class="i-meta">Total ${x.totalHealth} Health, ${x.totalLoot} loot.</p></div>`;
+    } else {
+      const stats = [x.health !== null ? `${x.health} Health` : '', x.attack !== null ? `${x.health === null ? '+' : ''}${x.attack} Attack` : '', x.armor !== null && x.armor !== undefined ? `${x.health === null ? '+' : ''}${x.armor} Armor` : ''].filter(Boolean).join(', ');
+      let cost;
+      if (x.cost === null || x.cost === undefined) cost = x.type === 'Hero' ? `Blank. Heroes cost ${cfg.blankHeroCost || 0} for now.` : 'No cost yet.';
+      else cost = `${x.cost} loot printed` + (cfg.costPlus && x.type !== 'Hero' ? `, ${x.cost + cfg.costPlus} in the build right now (cost +${cfg.costPlus} test)` : '') + '.';
+      const play = x.blank ? 'Blank card: name only, not in test decks yet.' : x.playable ? 'In the random test decks.' : 'Not in the random test decks (needs stats or text).';
+      info += `<div class="i-block"><h3>Card</h3>${row('Type', ui.typeLine(x))}${row('Cost', cost)}${row('Stats', stats)}${row('Play as', x.playAs)}${row('Status', x.status)}<p class="i-meta">${esc(play)}</p></div>`;
+      const kws = x.kws.concat(x.kinds).filter((k, j, a) => a.indexOf(k) === j && G.KEYWORDS && G.KEYWORDS[k]);
+      if (kws.length) info += `<div class="i-block"><h3>Keywords</h3>${kws.map(k => `<p><b>${esc(k)}:</b> ${esc(G.KEYWORDS[k])}</p>`).join('')}</div>`;
+    }
+    info += `<div class="i-block"><h3>From the workbook</h3>${row('Source', x.source)}${row('Notes', x.notes)}${row('ID', x.id)}</div>`;
+    return `<div class="scrim center" data-col="closecard"><div class="inspect coll-inspect" role="dialog" aria-modal="true" aria-labelledby="coll-dname" data-col="stay">
+        <div class="i-card">${enc ? ui.encFace(x, 'big') : ui.cardFace(x, { cls: 'big' })}</div>
+        <div class="i-info">
+          <div class="coll-dhead"><h2 id="coll-dname">${esc(x.name)}</h2><button class="btn small icon x-close" data-col="closecard" aria-label="Close">${ic('x')}</button></div>
+          ${info}
+          <div class="coll-nav"><button class="btn" data-col="prev" aria-label="Previous"${n > 1 ? '' : ' disabled'}>${ic('prev')}<span>Previous</span></button>
+            <span class="coll-pos">${i + 1} of ${n}</span>
+            <button class="btn" data-col="next" aria-label="Next"${n > 1 ? '' : ' disabled'}><span>Next</span>${ic('next')}</button></div>
+        </div></div></div>`;
+  }
+
+  // --- events ---
+  function onClick(ev) {
+    const t = ev.target.closest('[data-col]');
+    if (!t || !V) return;
+    const c = t.dataset.col, st = V.st;
+    if (c === 'stay' || c === 'q' || c === 'min' || c === 'sort' || c === 'blank') return; // clicks inside the dialog or on a field
+    if (c === 'closecard') { if (t.classList.contains('scrim') && ev.target !== t) return; closeCard(); return; }
+    if (c === 'close') { C.close(); return; }
+    if (c === 'open') { V.lastFocus = t.dataset.id; openCard(t.dataset.id); return; }
+    if (c === 'prev') { stepCard(-1); return; }
+    if (c === 'next') { stepCard(1); return; }
+    if (c === 'sheet') { setSheet(!V.sheet); return; }
+    if (c === 'tab') {
+      if (st.tab === t.dataset.v) return;
+      V.st = Object.assign(C.defaults(), { tab: t.dataset.v, sort: t.dataset.v === 'encounters' ? 'chapter' : 'name', blank: st.blank });
+      const q = V.root.querySelector('#coll-q'); if (q) q.value = '';
+      const sel = V.root.querySelector('select[data-col=sort]');
+      sel.innerHTML = C.SORTS[V.st.tab].map(s => `<option value="${s[0]}"${s[0] === V.st.sort ? ' selected' : ''}>${esc(s[1])}</option>`).join('');
+      update(); return;
+    }
+    if (c === 'facet') {
+      const a = st.f[t.dataset.k] = (st.f[t.dataset.k] || []).slice();
+      const j = a.indexOf(t.dataset.v);
+      if (j >= 0) a.splice(j, 1); else a.push(t.dataset.v);
+      if (!a.length) delete st.f[t.dataset.k];
+      update(); return;
+    }
+    if (c === 'unq') { st.q = ''; V.root.querySelector('#coll-q').value = ''; update(); return; }
+    if (c === 'unmin') { delete st.min[t.dataset.k]; update(); return; }
+    if (c === 'clear' || c === 'clearall') {
+      st.f = {}; st.min = {};
+      if (c === 'clearall') { st.q = ''; V.root.querySelector('#coll-q').value = ''; }
+      update(); return;
+    }
+    if (c === 'dir') { st.dir = -st.dir; update(); return; }
+    if (c === 'view') { V.view = t.dataset.v; store.set('collview', V.view); update(); }
+  }
+  let qTimer = null;
+  function onInput(ev) {
+    const t = ev.target;
+    if (!V || !t.dataset) return;
+    if (t.dataset.col === 'q') { clearTimeout(qTimer); qTimer = setTimeout(() => { if (V) { V.st.q = t.value.trim(); update(); } }, 120); }
+    if (t.dataset.col === 'min') { const v = t.value; if (v === '') delete V.st.min[t.dataset.k]; else if (!isNaN(+v)) V.st.min[t.dataset.k] = +v; update(); }
+  }
+  function onChange(ev) {
+    const t = ev.target;
+    if (!V || !t.dataset) return;
+    if (t.dataset.col === 'sort') {
+      V.st.sort = t.value;
+      V.st.dir = ['hp', 'atk', 'arm', 'loot'].includes(t.value) ? -1 : 1; // biggest first is what you want for stats
+      update();
+    }
+    if (t.dataset.col === 'blank') { V.st.blank = t.checked; update(); }
+  }
+  function onToggle(ev) {
+    const d = ev.target;
+    if (V && d.classList && d.classList.contains('facet')) V.closed[d.dataset.k] = !d.open;
+  }
+  function onKey(ev) {
+    if (!V) return;
+    const detail = !V.root.querySelector('.coll-detail').hidden;
+    if (ev.key === 'Escape') {
+      ev.preventDefault(); ev.stopPropagation();
+      if (detail) closeCard(); else if (V.sheet) setSheet(false);
+      else if (document.activeElement && document.activeElement.id === 'coll-q' && V.st.q) { V.st.q = ''; document.activeElement.value = ''; update(); }
+      else C.close();
+      return;
+    }
+    if (detail && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { ev.preventDefault(); stepCard(ev.key === 'ArrowLeft' ? -1 : 1); return; }
+    if (!detail && ev.key === '/' && document.activeElement && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { ev.preventDefault(); V.root.querySelector('#coll-q').focus(); }
+  }
 })(globalThis.Greed = globalThis.Greed || {});
 
 </script>
@@ -4232,8 +5114,9 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     app.net = { role: 'host', seat: 0, code: r.code, name: r.name, config: r.config || G.defaultConfig(), first: r.first || 'roll', gameId: r.gameId || null, status: 'opening', guestSaved: r.guest || null, guestHints: false };
     setUrl('host', r.code);
     const n = app.net;
+    const oldChat = store.get('net.chat');
     try {
-      n.sess = G.online.host({ code: r.code, hostName: r.name, guest: r.guest }, {
+      n.sess = G.online.host({ code: r.code, hostName: r.name, guest: r.guest, chat: oldChat && oldChat.code === r.code ? oldChat.list : [] }, {
         onReady: () => { n.status = 'open'; netRender(); },
         onStatus: (k) => { n.status = k; netRender(); },
         onError: m => { n.status = 'error'; n.error = m; netRender(); },
@@ -4246,8 +5129,10 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         onGuestGone: why => { flash(why === 'left' ? `${peerName()} left the room. They can come back with the same code.` : `Lost the connection to ${peerName()}. Waiting for them to come back.`); netRender(); },
         onAction: (a, k) => netGuestAction(a, k),
         onHints: on => { n.guestHints = on; netHint(); },
+        onChat: m => { chatSave(); if (G.chatUI) G.chatUI.add(m); },
       });
     } catch (e) { n.status = 'error'; n.error = e.message; }
+    chatAttach();
     netRemember();
   }
   function netLobbyPush() {
@@ -4345,8 +5230,11 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         onHint: m => { if (m.gameId === n.gameId && m.n === n.n && m.h && app.state) { app.hint = { state: app.state, h: m.h }; if (app.overlay !== 'setup') applyHint(); } },
         onFlash: m => { n.busy = false; flash(m.msg); netRender(); },
         onBye: () => { const who = peerName(); netLeave(); app.overlay = 'setup'; render(); flash(`${who} closed the room.`); },
+        onChat: m => { if (G.chatUI) G.chatUI.add(m); },
+        onChatLog: list => { if (G.chatUI) G.chatUI.setLog(list); },
       });
     } catch (e) { n.status = 'error'; n.error = e.message; }
+    chatAttach();
     render();
   }
   function guestAct(a) {
@@ -4365,13 +5253,31 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
   }
 
   // ----- both -----
+  // Room chat (src/chat.js draws it; src/online.js carries it). The host keeps the list and
+  // saves it with the room, so reopening the room after a reload keeps the conversation.
+  function chatAttach() {
+    const n = app.net;
+    if (!G.chatUI || !n || !n.sess) return;
+    G.chatUI.attach({
+      seat: n.seat,
+      send: text => {
+        if (!app.net || !app.net.sess) return false;
+        if (isHost()) { const m = app.net.sess.chat(text); if (m) { chatSave(); G.chatUI.add(m); } return !!m; }
+        return app.net.sess.chat(text);
+      },
+      onFail: () => flash('Not connected right now, so the message was not sent. It is still in the box.'),
+    });
+    if (isHost()) G.chatUI.setLog(n.sess.chatLog());
+  }
+  function chatSave() { if (isHost() && app.net.sess) store.set('net.chat', { code: app.net.code, list: app.net.sess.chatLog() }); }
   function netLeave() {
     const n = app.net;
     if (!n) return;
     try { if (n.sess) n.sess.close(); } catch (e) { /* already closed */ }
     clearTimeout(n.hintTimer); clearTimeout(n.busyTimer);
     store.set(n.role === 'host' ? 'net.host' : 'net.guest', null);
-    if (n.role === 'host') store.set('netsave', null);
+    if (n.role === 'host') { store.set('netsave', null); store.set('net.chat', null); }
+    if (G.chatUI) G.chatUI.detach();
     app.net = null; app.state = null; app.engine = null; app.history = []; app.actions = []; clearSel(); app.drawer = null; app.confirm = null;
     setUrl(null);
   }
@@ -4488,13 +5394,14 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         ${n.lobby && n.lobby.rules ? `<p class="note center">Rules: ${esc(n.lobby.rules)}.</p>` : ''}
         <div class="start-acts"><button class="btn ghost" data-ui="netleave">Leave room</button></div>`;
     }
-    return `<div class="menu lobby"><div class="box"><h1>Greed</h1><div class="tagline">Online room</div>
+    const chatRow = G.chatUI && G.chatUI.active() ? `<div class="net-row center lobby-chat">${G.chatUI.buttonHTML()}</div>` : '';
+    return `<div class="menu lobby"><div class="box"><h1>Greed</h1><div class="tagline">Online room</div>${chatRow}
       <div class="card-panel">${body}${st ? `<p class="net-status" role="status">${esc(st)}</p>` : ''}</div></div></div>`;
   }
   function netPill() {
     if (!app.net) return '';
     const on = peerOnline(), name = peerName();
-    return `<span class="net-pill ${on ? 'on' : 'off'}" role="status" title="${esc(on ? `${name} is connected` : `${name} is not connected`)} · room ${esc(app.net.code)}"><span class="dot" aria-hidden="true"></span><span class="lbl">${esc(name)}</span><span class="sr">${on ? 'connected' : 'not connected'}</span></span>`;
+    return `<span class="net-pill ${on ? 'on' : 'off'}" role="status" title="${esc(on ? `${name} is connected` : `${name} is not connected`)} · room ${esc(app.net.code)}"><span class="dot" aria-hidden="true"></span><span class="lbl">${esc(name)}</span><span class="sr">${on ? 'connected' : 'not connected'}</span></span>${G.chatUI ? G.chatUI.buttonHTML() : ''}`;
   }
   // the guest can't play without the host: cover the board until the link is back
   function netLostHTML() {
@@ -4618,7 +5525,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     return fxList(effects).filter(([k]) => k !== 'Other Effects').map(([k]) => `<b class="k ${kslug(k)}">${esc(k)}</b>`).join('');
   }
   function costOf(uid, d) {
-    const base = d.type === 'Hero' && (d.cost === null || d.cost === undefined) ? E().cfg.blankHeroCost : d.cost;
+    const base = d.type === 'Hero' && (d.cost === null || d.cost === undefined) ? (E() ? E().cfg : (app.config || G.defaultConfig())).blankHeroCost : d.cost;
     if (uid && isObj(uid)) { try { return { now: E().api.cost(S(), uid, S().objs[uid].owner), base }; } catch (e) { /* fall through */ } }
     return { now: base, base };
   }
@@ -5044,6 +5951,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     let h = `<div class="menu"><div class="box"><h1>Greed</h1><div class="tagline">A dungeon-crawl card game · rules ${esc(G.RULES_VERSION)}</div>
       <div class="tut-cta"><span><b>New to Greed?</b><small>Learn to play in a guided game against the AI. About 5 minutes.</small></span>
         <span class="tut-btns"><button class="btn gold" data-ui="tutorial">Play the tutorial</button>${(store.get('tutsave') || {}).tut ? '<button class="btn" data-ui="tutresume">Resume tutorial</button>' : ''}</span></div>
+      ${G.collection ? `<div class="menu-links"><button class="btn" data-ui="collection">${ic('deck')}<span>Card collection<small>Every card and Encounter, with search and filters</small></span></button></div>` : ''}
       <div class="card-panel">
       <div class="modes" role="radiogroup" aria-label="Mode">
         <label class="mode"><input type="radio" name="mode" value="hotseat" ${mode === 'hotseat' ? 'checked' : ''}><span><b>Hot-seat</b><small>2 players, 1 screen</small></span></label>
@@ -5539,6 +6447,12 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       if (a) act(a);
     }, 450);
   }
+  // the card collection (src/collection.js) draws over the menu and leaves the game alone
+  function openCollection(state) {
+    if (!G.collection) return;
+    G.collection.open({ db: app.db, config: Object.assign(G.defaultConfig(), app.config || {}), ui: G.cardUI, state,
+      onClose: () => { const b = $('[data-ui=collection]'); if (b) b.focus(); } });
+  }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); flash('Copied.'); }
     catch (e) { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;inset:20%;z-index:99'; document.body.appendChild(ta); ta.select(); flash('Select all and copy the text box.'); setTimeout(() => ta.remove(), 15000); }
@@ -5587,6 +6501,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       newGame({ seed: +$('#seed').value || 1, names: [$('#n0').value || 'Player 1', app.bot ? aiName() : ($('#n1').value || 'Player 2')], first: f === 'roll' ? undefined : +f });
     }
     if (u === 'tutorial') startTutorial();
+    if (u === 'collection') openCollection();
+    if (u === 'chat' && G.chatUI) G.chatUI.toggle();
     if (u === 'tutresume') { if (app.net) netLeave(); app.pickOnline = false; replay(store.get('tutsave')); }
     if (u === 'tutnext') { app.tut.i++; save(); render(); }
     if (u === 'tutskip') { app.confirm = { tutskip: true }; render(); }
@@ -5662,9 +6578,12 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     if (netBoot()) return; // an online room to open again or join (?host= / ?room= in the address)
     const boot = data => { if (data && data.save && data.save.actions) replay(data.save); else render(); };
     if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+    if (G.collection && /^#collection/.test(location.hash)) openCollection(); // a link straight to the collection
+    window.addEventListener('hashchange', () => { if (G.collection && !G.collection.isOpen() && /^#collection/.test(location.hash)) openCollection(); });
   };
   G._app = app;
   G._ui = { render, act }; // for tests
+  G.cardUI = { cardFace, encFace, typeLine }; // card faces for the collection
 })(globalThis.Greed = globalThis.Greed || {});
 
 </script>

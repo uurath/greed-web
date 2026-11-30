@@ -244,8 +244,9 @@
     app.net = { role: 'host', seat: 0, code: r.code, name: r.name, config: r.config || G.defaultConfig(), first: r.first || 'roll', gameId: r.gameId || null, status: 'opening', guestSaved: r.guest || null, guestHints: false };
     setUrl('host', r.code);
     const n = app.net;
+    const oldChat = store.get('net.chat');
     try {
-      n.sess = G.online.host({ code: r.code, hostName: r.name, guest: r.guest }, {
+      n.sess = G.online.host({ code: r.code, hostName: r.name, guest: r.guest, chat: oldChat && oldChat.code === r.code ? oldChat.list : [] }, {
         onReady: () => { n.status = 'open'; netRender(); },
         onStatus: (k) => { n.status = k; netRender(); },
         onError: m => { n.status = 'error'; n.error = m; netRender(); },
@@ -258,8 +259,10 @@
         onGuestGone: why => { flash(why === 'left' ? `${peerName()} left the room. They can come back with the same code.` : `Lost the connection to ${peerName()}. Waiting for them to come back.`); netRender(); },
         onAction: (a, k) => netGuestAction(a, k),
         onHints: on => { n.guestHints = on; netHint(); },
+        onChat: m => { chatSave(); if (G.chatUI) G.chatUI.add(m); },
       });
     } catch (e) { n.status = 'error'; n.error = e.message; }
+    chatAttach();
     netRemember();
   }
   function netLobbyPush() {
@@ -357,8 +360,11 @@
         onHint: m => { if (m.gameId === n.gameId && m.n === n.n && m.h && app.state) { app.hint = { state: app.state, h: m.h }; if (app.overlay !== 'setup') applyHint(); } },
         onFlash: m => { n.busy = false; flash(m.msg); netRender(); },
         onBye: () => { const who = peerName(); netLeave(); app.overlay = 'setup'; render(); flash(`${who} closed the room.`); },
+        onChat: m => { if (G.chatUI) G.chatUI.add(m); },
+        onChatLog: list => { if (G.chatUI) G.chatUI.setLog(list); },
       });
     } catch (e) { n.status = 'error'; n.error = e.message; }
+    chatAttach();
     render();
   }
   function guestAct(a) {
@@ -377,13 +383,31 @@
   }
 
   // ----- both -----
+  // Room chat (src/chat.js draws it; src/online.js carries it). The host keeps the list and
+  // saves it with the room, so reopening the room after a reload keeps the conversation.
+  function chatAttach() {
+    const n = app.net;
+    if (!G.chatUI || !n || !n.sess) return;
+    G.chatUI.attach({
+      seat: n.seat,
+      send: text => {
+        if (!app.net || !app.net.sess) return false;
+        if (isHost()) { const m = app.net.sess.chat(text); if (m) { chatSave(); G.chatUI.add(m); } return !!m; }
+        return app.net.sess.chat(text);
+      },
+      onFail: () => flash('Not connected right now, so the message was not sent. It is still in the box.'),
+    });
+    if (isHost()) G.chatUI.setLog(n.sess.chatLog());
+  }
+  function chatSave() { if (isHost() && app.net.sess) store.set('net.chat', { code: app.net.code, list: app.net.sess.chatLog() }); }
   function netLeave() {
     const n = app.net;
     if (!n) return;
     try { if (n.sess) n.sess.close(); } catch (e) { /* already closed */ }
     clearTimeout(n.hintTimer); clearTimeout(n.busyTimer);
     store.set(n.role === 'host' ? 'net.host' : 'net.guest', null);
-    if (n.role === 'host') store.set('netsave', null);
+    if (n.role === 'host') { store.set('netsave', null); store.set('net.chat', null); }
+    if (G.chatUI) G.chatUI.detach();
     app.net = null; app.state = null; app.engine = null; app.history = []; app.actions = []; clearSel(); app.drawer = null; app.confirm = null;
     setUrl(null);
   }
@@ -500,13 +524,14 @@
         ${n.lobby && n.lobby.rules ? `<p class="note center">Rules: ${esc(n.lobby.rules)}.</p>` : ''}
         <div class="start-acts"><button class="btn ghost" data-ui="netleave">Leave room</button></div>`;
     }
-    return `<div class="menu lobby"><div class="box"><h1>Greed</h1><div class="tagline">Online room</div>
+    const chatRow = G.chatUI && G.chatUI.active() ? `<div class="net-row center lobby-chat">${G.chatUI.buttonHTML()}</div>` : '';
+    return `<div class="menu lobby"><div class="box"><h1>Greed</h1><div class="tagline">Online room</div>${chatRow}
       <div class="card-panel">${body}${st ? `<p class="net-status" role="status">${esc(st)}</p>` : ''}</div></div></div>`;
   }
   function netPill() {
     if (!app.net) return '';
     const on = peerOnline(), name = peerName();
-    return `<span class="net-pill ${on ? 'on' : 'off'}" role="status" title="${esc(on ? `${name} is connected` : `${name} is not connected`)} · room ${esc(app.net.code)}"><span class="dot" aria-hidden="true"></span><span class="lbl">${esc(name)}</span><span class="sr">${on ? 'connected' : 'not connected'}</span></span>`;
+    return `<span class="net-pill ${on ? 'on' : 'off'}" role="status" title="${esc(on ? `${name} is connected` : `${name} is not connected`)} · room ${esc(app.net.code)}"><span class="dot" aria-hidden="true"></span><span class="lbl">${esc(name)}</span><span class="sr">${on ? 'connected' : 'not connected'}</span></span>${G.chatUI ? G.chatUI.buttonHTML() : ''}`;
   }
   // the guest can't play without the host: cover the board until the link is back
   function netLostHTML() {
@@ -630,7 +655,7 @@
     return fxList(effects).filter(([k]) => k !== 'Other Effects').map(([k]) => `<b class="k ${kslug(k)}">${esc(k)}</b>`).join('');
   }
   function costOf(uid, d) {
-    const base = d.type === 'Hero' && (d.cost === null || d.cost === undefined) ? E().cfg.blankHeroCost : d.cost;
+    const base = d.type === 'Hero' && (d.cost === null || d.cost === undefined) ? (E() ? E().cfg : (app.config || G.defaultConfig())).blankHeroCost : d.cost;
     if (uid && isObj(uid)) { try { return { now: E().api.cost(S(), uid, S().objs[uid].owner), base }; } catch (e) { /* fall through */ } }
     return { now: base, base };
   }
@@ -1056,6 +1081,7 @@
     let h = `<div class="menu"><div class="box"><h1>Greed</h1><div class="tagline">A dungeon-crawl card game · rules ${esc(G.RULES_VERSION)}</div>
       <div class="tut-cta"><span><b>New to Greed?</b><small>Learn to play in a guided game against the AI. About 5 minutes.</small></span>
         <span class="tut-btns"><button class="btn gold" data-ui="tutorial">Play the tutorial</button>${(store.get('tutsave') || {}).tut ? '<button class="btn" data-ui="tutresume">Resume tutorial</button>' : ''}</span></div>
+      ${G.collection ? `<div class="menu-links"><button class="btn" data-ui="collection">${ic('deck')}<span>Card collection<small>Every card and Encounter, with search and filters</small></span></button></div>` : ''}
       <div class="card-panel">
       <div class="modes" role="radiogroup" aria-label="Mode">
         <label class="mode"><input type="radio" name="mode" value="hotseat" ${mode === 'hotseat' ? 'checked' : ''}><span><b>Hot-seat</b><small>2 players, 1 screen</small></span></label>
@@ -1551,6 +1577,12 @@
       if (a) act(a);
     }, 450);
   }
+  // the card collection (src/collection.js) draws over the menu and leaves the game alone
+  function openCollection(state) {
+    if (!G.collection) return;
+    G.collection.open({ db: app.db, config: Object.assign(G.defaultConfig(), app.config || {}), ui: G.cardUI, state,
+      onClose: () => { const b = $('[data-ui=collection]'); if (b) b.focus(); } });
+  }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); flash('Copied.'); }
     catch (e) { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;inset:20%;z-index:99'; document.body.appendChild(ta); ta.select(); flash('Select all and copy the text box.'); setTimeout(() => ta.remove(), 15000); }
@@ -1599,6 +1631,8 @@
       newGame({ seed: +$('#seed').value || 1, names: [$('#n0').value || 'Player 1', app.bot ? aiName() : ($('#n1').value || 'Player 2')], first: f === 'roll' ? undefined : +f });
     }
     if (u === 'tutorial') startTutorial();
+    if (u === 'collection') openCollection();
+    if (u === 'chat' && G.chatUI) G.chatUI.toggle();
     if (u === 'tutresume') { if (app.net) netLeave(); app.pickOnline = false; replay(store.get('tutsave')); }
     if (u === 'tutnext') { app.tut.i++; save(); render(); }
     if (u === 'tutskip') { app.confirm = { tutskip: true }; render(); }
@@ -1674,7 +1708,10 @@
     if (netBoot()) return; // an online room to open again or join (?host= / ?room= in the address)
     const boot = data => { if (data && data.save && data.save.actions) replay(data.save); else render(); };
     if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+    if (G.collection && /^#collection/.test(location.hash)) openCollection(); // a link straight to the collection
+    window.addEventListener('hashchange', () => { if (G.collection && !G.collection.isOpen() && /^#collection/.test(location.hash)) openCollection(); });
   };
   G._app = app;
   G._ui = { render, act }; // for tests
+  G.cardUI = { cardFace, encFace, typeLine }; // card faces for the collection
 })(globalThis.Greed = globalThis.Greed || {});
