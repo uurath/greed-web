@@ -900,6 +900,61 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) { .coll-tile, .coll-side { transition: none !important; } .coll-tile:hover { transform: none; } }
 
 </style>
+<style>
+/* Room chat (src/chat.js): a panel on the right on wide screens, a bottom sheet on phones,
+   a Chat button with an unread badge in the top bar, and a small pop-up for new messages. */
+.chat-btn { position: relative; }
+.chat-btn.on { border-color: var(--gold); color: var(--gold-hi); }
+.chat-unread { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--blood-hi); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 2px var(--bg0); }
+.chat-unread[hidden] { display: none; }
+.lobby-chat { margin-top: -4px; }
+
+.chat { position: fixed; z-index: 85; top: calc(56px + env(safe-area-inset-top, 0px)); right: 12px; width: min(360px, calc(100vw - 24px)); max-height: min(560px, calc(100vh - 140px));
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: 14px;
+  background: linear-gradient(#241c17, #15110e); border: 1px solid var(--line); box-shadow: 0 18px 40px rgba(0,0,0,.65); color: var(--ink); }
+.chat[hidden] { display: none; }
+.chat-head { display: flex; align-items: center; gap: 8px; }
+.chat-head h2 { flex: 1; margin: 0; font-family: var(--f-title); font-size: 17px; color: var(--gold-hi); }
+.chat-quiet { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink-faint); cursor: pointer; }
+.chat-quiet input { accent-color: var(--gold); width: 16px; height: 16px; margin: 0; }
+.chat-head .btn.icon { width: 34px; min-height: 34px; font-size: 15px; }
+.chat-log { flex: 1 1 auto; min-height: 140px; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; overscroll-behavior: contain; }
+.chat-msg { max-width: 85%; display: flex; flex-direction: column; gap: 2px; }
+.chat-msg.me { align-self: flex-end; align-items: flex-end; }
+.chat-meta { font-size: 11.5px; color: var(--ink-faint); }
+.chat-meta b { color: var(--ink-dim); }
+.chat-text { padding: 7px 11px; border-radius: 12px; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; white-space: pre-wrap;
+  background: #2a221c; border: 1px solid var(--line-soft); border-bottom-left-radius: 4px; }
+.chat-msg.me .chat-text { background: linear-gradient(rgba(212,166,74,.24), rgba(212,166,74,.12)); border-color: var(--gold-lo); border-radius: 12px 12px 4px 12px; }
+.chat-empty { margin: auto; color: var(--ink-faint); font-size: 13.5px; text-align: center; padding: 20px 8px; }
+.chat-quick { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.chat-quick::-webkit-scrollbar { display: none; }
+.chat-quick .chip { flex: none; min-height: 32px; padding: 4px 10px; border-radius: 16px; border: 1px solid var(--line); background: #15110e; color: var(--ink); font-size: 13px; }
+.chat-quick .chip:hover { border-color: var(--gold); color: var(--gold-hi); }
+.chat-form { display: flex; gap: 8px; }
+.chat-form input { flex: 1; min-width: 0; background: #0f0c0a; border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; color: var(--ink); font: inherit; font-size: 16px; min-height: 42px; }
+.chat-form input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold-lo); }
+.chat .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+#chat-toast { position: fixed; z-index: 86; top: calc(56px + env(safe-area-inset-top, 0px)); right: 12px; max-width: min(340px, calc(100vw - 24px));
+  display: flex; gap: 8px; align-items: flex-start; text-align: left; padding: 9px 12px; border-radius: 12px; font-size: 14px; line-height: 1.3;
+  background: linear-gradient(#2e241c, #1b1511); border: 1px solid var(--gold-lo); box-shadow: 0 10px 28px rgba(0,0,0,.6); color: var(--ink);
+  animation: chat-in .18s ease-out; }
+#chat-toast[hidden] { display: none; }
+#chat-toast .ic { color: var(--gold); font-size: 17px; margin-top: 1px; }
+#chat-toast span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+#chat-toast b { color: var(--gold-hi); }
+@keyframes chat-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (max-width: 700px) {
+  .chat { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 62vh; max-height: 62dvh; border-radius: 16px 16px 0 0;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -16px 40px rgba(0,0,0,.65); }
+  #chat-toast { left: 12px; right: 12px; max-width: none; top: calc(52px + env(safe-area-inset-top, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { #chat-toast { animation: none; } }
+
+</style>
 <script type="text/csv" id="csv-cards">
 Name,Cost,Type,Subtype,Play As,Class,Tribe,Health,Attack,Armor,Tags,Passive,Free Action,Quick Action,Main Action,Reaction,On Play,On Death,When Attacking,Other Effects,Status,Source,Notes,ID
 Gutsmack,,Hero,,,Warrior,Undead,10,3,5,,"After you stash one of your undead Companions, recover 3 Health to this Hero.",,Pay 1 loot to Rally (3) an undead. That Companion is exhausted at the end of your opponent's turn.,,"When one of your creatures is targeted by a non-spell attack, change the target to an undead creature you control.",,,,,Final,Warrior Handbook,,gutsmack
@@ -1338,6 +1393,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     'save': 'a last Hero is saved',
     'turn': 'a new turn starts',
     'win': 'the game ends',
+    'chat': 'a chat message arrives in an online room',
   };
   const sfx = { map: {}, cache: {}, on: true, count: 0, last: {} };
   sfx.load = async function () {
@@ -3974,7 +4030,14 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
 // (The host's own browser does hold everything, the same as a dealer. Fine between friends.)
 (function (G) {
   const online = G.online = G.online || {};
-  online.PROTO = 1;
+  online.PROTO = 2; // 2: room chat
+  // Chat: the host keeps the room's messages (the last CHAT_KEEP), stamps each one with who sent
+  // it and when, and sends it to both screens, so both see the same list in the same order. A
+  // guest that comes back gets the whole list again. Plain text only, CHAT_MAX characters.
+  online.CHAT_MAX = 200;
+  online.CHAT_KEEP = 80;
+  online.CHAT_RATE = { n: 6, ms: 8000 }; // more than n messages in ms from the guest are dropped
+  online.cleanChat = t => String(t === null || t === undefined ? '' : t).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, online.CHAT_MAX);
   online.T = { ping: 2000, dead: 9000, backoff: [800, 1500, 2500, 4000] }; // ms; tests shorten these
 
   // ---------- what one seat may see ----------
@@ -4018,7 +4081,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
 
   // ---------- host ----------
   // hooks: onReady(), onStatus(kind, detail), onError(msg), onGuest(info), onGuestGone(why),
-  //        onAction(action, n), onHints(on)
+  //        onAction(action, n), onHints(on), onChat(msg)
+  // opts.chat: messages from before a reload of the host's tab, to carry on with
   online.host = function (opts, hooks) {
     const T = Object.assign({}, online.T, opts.timing || {});
     const tr = opts.transport || G.net.transport();
@@ -4026,6 +4090,13 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     let guest = opts.guest ? { token: opts.guest.token, name: opts.guest.name, link: null, alive: false } : null;
     let closed = false;
     const H = (k, ...a) => hooks[k] && hooks[k](...a);
+    const chat = (opts.chat || []).slice(-online.CHAT_KEEP);
+    let chatN = chat.reduce((n, m) => Math.max(n, m.id || 0), 0), recent = [];
+    function addChat(from, name, text) {
+      const m = { t: 'chat', id: ++chatN, from, name, text, at: Date.now() };
+      chat.push(m); if (chat.length > online.CHAT_KEEP) chat.shift();
+      return m;
+    }
     const room = tr.listen(opts.code, {
       onReady: () => H('onReady'), onStatus: (k, d) => H('onStatus', k, d), onError: m => H('onError', m),
       onLink: link => {
@@ -4045,12 +4116,22 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
             link.send({ t: 'welcome', seat: 1, hostName: opts.hostName, code: opts.code });
             if (cache.start) { link.send(cache.start); if (cache.state) link.send(cache.state); if (cache.hint) link.send(cache.hint); }
             else if (cache.lobby) link.send(cache.lobby);
+            link.send({ t: 'chatlog', list: chat });
             H('onGuest', { name: guest.name, token: guest.token, rejoin, hints: guest.hints });
             return;
           }
           if (!bound) return;
           if (m.t === 'act') H('onAction', m.a, m.n);
           else if (m.t === 'hints') { guest.hints = !!m.on; H('onHints', guest.hints); }
+          else if (m.t === 'chat') {
+            const text = online.cleanChat(m.text), now = Date.now();
+            recent = recent.filter(t => now - t < online.CHAT_RATE.ms);
+            if (!text) return;
+            if (recent.length >= online.CHAT_RATE.n) { link.send({ t: 'flash', msg: 'Slow down a little: chat waits a few seconds.', chat: true }); return; }
+            recent.push(now);
+            const c = addChat(1, guest.name, text);
+            link.send(c); H('onChat', c);
+          }
           else if (m.t === 'sync') { if (cache.start) { link.send(cache.start); if (cache.state) link.send(cache.state); } else if (cache.lobby) link.send(cache.lobby); }
           else if (m.t === 'bye') { guest.alive = false; guest.link = null; link.onclose = null; link.close(); H('onGuestGone', 'left'); }
         };
@@ -4072,6 +4153,14 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         if (live()) guest.link.send(msg);
       },
       say(msg) { if (live()) guest.link.send(msg); }, // not kept for a rejoin
+      chat(text) { // the host's own message; returns it (or null if empty)
+        const t = online.cleanChat(text);
+        if (!t) return null;
+        const c = addChat(0, opts.hostName || 'Host', t);
+        if (live()) guest.link.send(c);
+        return c;
+      },
+      chatLog: () => chat.slice(),
       guest: () => (guest ? { name: guest.name, token: guest.token, online: !!live(), hints: !!guest.hints } : null),
       close() {
         closed = true;
@@ -4083,7 +4172,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
 
   // ---------- guest ----------
   // hooks: onStatus(kind)  'connecting' | 'connected' | 'lost' | 'no-room' | 'server'
-  //        onWelcome(m), onReject(why), onLobby(m), onStart(m), onState(m), onHint(m), onFlash(m), onBye(m)
+  //        onWelcome(m), onReject(why), onLobby(m), onStart(m), onState(m), onHint(m), onFlash(m), onBye(m),
+  //        onChat(m), onChatLog(list)
   online.guest = function (opts, hooks) {
     const T = Object.assign({}, online.T, opts.timing || {});
     const tr = opts.transport || G.net.transport();
@@ -4104,7 +4194,8 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
             if (m.t === 'welcome') { tries = 0; H('onStatus', 'connected'); H('onWelcome', m); return; }
             if (m.t === 'reject') { stopped = true; H('onReject', m.why); l.onclose = null; l.close(); return; }
             if (m.t === 'bye') { stopped = true; l.onclose = null; l.close(); H('onBye', m); return; }
-            const k = { lobby: 'onLobby', start: 'onStart', state: 'onState', hint: 'onHint', flash: 'onFlash' }[m.t];
+            if (m.t === 'chatlog') { H('onChatLog', Array.isArray(m.list) ? m.list : []); return; }
+            const k = { lobby: 'onLobby', start: 'onStart', state: 'onState', hint: 'onHint', flash: 'onFlash', chat: 'onChat' }[m.t];
             if (k) H(k, m);
           };
           l.onclose = () => { clearInterval(beat); if (link === l) link = null; H('onStatus', 'lost', tries + 1); again(); };
@@ -4130,6 +4221,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     return {
       send,
       act: (a, n) => send({ t: 'act', a, n }),
+      chat(text) { const t = online.cleanChat(text); return !!t && send({ t: 'chat', text: t }); }, // false: not connected right now
       setHints(on) { hints = !!on; send({ t: 'hints', on: hints }); },
       sync: () => send({ t: 'sync' }),
       connected: () => !!(link && link.open),
@@ -4141,6 +4233,138 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
       },
     };
   };
+})(globalThis.Greed = globalThis.Greed || {});
+
+</script>
+<script>
+// Greed room chat: the panel, the unread badge and the pop-up for a new message. Online only.
+// The messages themselves travel through src/online.js (the host keeps the list and stamps each
+// message, so both players see the same order). ui.js connects it to a room with attach() and
+// draws the Chat button in the top bar with buttonHTML(). The panel lives outside #app, so a
+// new game state redrawing the board never wipes a half-typed message.
+(function (G) {
+  const esc = t => String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem('greed.' + k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem('greed.' + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
+  };
+  const ICON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>';
+  const X = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 4.2L12 10.6l6.4-6.4 1.4 1.4-6.4 6.4 6.4 6.4-1.4 1.4-6.4-6.4-6.4 6.4-1.4-1.4 6.4-6.4-6.4-6.4z"/></svg>';
+  // one tap messages, the usual set for a card game
+  const QUICK = ['Good luck!', 'Nice play!', 'Thinking...', 'Oops', 'Well played', 'Good game'];
+
+  const C = G.chatUI = { msgs: [], open: false, unread: 0, api: null, el: null, toastTimer: null, quiet: store.get('chatquiet') === true };
+  const fmtTime = at => { try { return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
+
+  // api: { seat, send(text) -> true | false (not connected) }
+  C.attach = function (api) {
+    C.api = api; C.msgs = []; C.unread = 0; C.open = false;
+    if (C.el) C.el.remove();
+    const el = C.el = document.createElement('section');
+    el.className = 'chat'; el.hidden = true;
+    el.setAttribute('aria-label', 'Room chat');
+    el.innerHTML = `<header class="chat-head"><h2>Room chat</h2>
+        <label class="chat-quiet" title="No pop-ups for new messages"><input type="checkbox" ${C.quiet ? 'checked' : ''}> Quiet</label>
+        <button class="btn small icon" data-chat="close" aria-label="Close chat">${X}</button></header>
+      <div class="chat-log" role="log" aria-live="polite" aria-relevant="additions"></div>
+      <div class="chat-quick" role="group" aria-label="Quick messages">${QUICK.map(q => `<button class="chip" data-chat="quick" data-t="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <form class="chat-form" autocomplete="off"><label class="sr" for="chat-in">Message</label>
+        <input id="chat-in" type="text" maxlength="${(G.online && G.online.CHAT_MAX) || 200}" placeholder="Say something..." enterkeyhint="send" autocomplete="off">
+        <button class="btn gold" type="submit">Send</button></form>`;
+    document.body.appendChild(el);
+    el.addEventListener('click', ev => {
+      const t = ev.target.closest('[data-chat]');
+      if (!t) return;
+      if (t.dataset.chat === 'close') C.toggle(false);
+      if (t.dataset.chat === 'quick') C.send(t.dataset.t);
+    });
+    el.addEventListener('change', ev => { if (ev.target.closest('.chat-quiet')) { C.quiet = ev.target.checked; store.set('chatquiet', C.quiet); } });
+    el.querySelector('form').addEventListener('submit', ev => {
+      ev.preventDefault();
+      const inp = el.querySelector('#chat-in');
+      if (C.send(inp.value)) inp.value = '';
+    });
+    el.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.stopPropagation(); C.toggle(false); } });
+    draw(); badge();
+  };
+  C.detach = function () {
+    if (C.el) C.el.remove();
+    C.el = null; C.api = null; C.msgs = []; C.unread = 0; C.open = false;
+    const t = document.getElementById('chat-toast'); if (t) t.remove();
+  };
+  C.active = () => !!C.api;
+  C.send = function (text) {
+    if (!C.api) return false;
+    const ok = C.api.send(text);
+    if (!ok && C.api.onFail) C.api.onFail();
+    return !!ok;
+  };
+  // the whole list (a guest joining or coming back gets it from the host)
+  C.setLog = function (list) {
+    C.msgs = (list || []).slice();
+    draw();
+  };
+  C.add = function (m) {
+    if (!m || C.msgs.some(x => x.id === m.id)) return;
+    C.msgs.push(m);
+    if (C.msgs.length > 200) C.msgs.shift();
+    draw();
+    if (C.api && m.from !== C.api.seat) {
+      if (!C.open) { C.unread++; badge(); if (!C.quiet) toast(m); }
+      if (G.sfx) G.sfx.play('chat');
+    }
+  };
+  C.toggle = function (on) {
+    if (!C.el) return;
+    C.open = on === undefined ? !C.open : !!on;
+    C.el.hidden = !C.open;
+    if (C.open) {
+      C.unread = 0; badge(); hideToast();
+      const log = C.el.querySelector('.chat-log'); log.scrollTop = log.scrollHeight;
+      // a phone keyboard popping up over the board is annoying: only focus the box with a mouse
+      if (matchMedia('(hover: hover) and (pointer: fine)').matches) C.el.querySelector('#chat-in').focus();
+      else C.el.querySelector('[data-chat=close]').focus({ preventScroll: true });
+    } else {
+      const b = document.querySelector('.chat-btn'); if (b) b.focus({ preventScroll: true });
+    }
+    badge();
+  };
+  // the Chat button for a top bar; ui.js handles data-ui="chat"
+  C.buttonHTML = function () {
+    if (!C.api) return '';
+    const n = C.unread;
+    return `<button class="btn small chat-btn${C.open ? ' on' : ''}" data-ui="chat" aria-pressed="${C.open}" aria-label="Room chat${n ? `, ${n} unread` : ''}">${ICON}<span class="lbl">Chat</span><span class="chat-unread"${n ? '' : ' hidden'}>${n}</span></button>`;
+  };
+  function badge() {
+    document.querySelectorAll('.chat-btn').forEach(b => {
+      const u = b.querySelector('.chat-unread');
+      if (u) { u.hidden = !C.unread; u.textContent = C.unread; }
+      b.classList.toggle('on', C.open); b.setAttribute('aria-pressed', String(C.open));
+      b.setAttribute('aria-label', 'Room chat' + (C.unread ? `, ${C.unread} unread` : ''));
+    });
+  }
+  function draw() {
+    if (!C.el) return;
+    const log = C.el.querySelector('.chat-log');
+    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    const me = C.api ? C.api.seat : -1;
+    log.innerHTML = C.msgs.length ? C.msgs.map(m => `<div class="chat-msg ${m.from === me ? 'me' : 'them'}"><span class="chat-meta"><b>${esc(m.from === me ? 'You' : m.name)}</b> ${esc(fmtTime(m.at))}</span><span class="chat-text">${esc(m.text)}</span></div>`).join('')
+      : '<p class="chat-empty">No messages yet. Say hi, or tap a quick message.</p>';
+    if (atEnd || C.msgs.length && C.msgs[C.msgs.length - 1].from === me) log.scrollTop = log.scrollHeight;
+  }
+  function toast(m) {
+    let t = document.getElementById('chat-toast');
+    if (!t) {
+      t = document.createElement('button'); t.id = 'chat-toast'; t.type = 'button';
+      t.addEventListener('click', () => C.toggle(true));
+      document.body.appendChild(t);
+    }
+    t.innerHTML = `${ICON}<span><b>${esc(m.name)}</b> ${esc(m.text)}</span>`;
+    t.setAttribute('aria-label', `New chat message from ${m.name}: ${m.text}. Open chat`);
+    t.hidden = false;
+    clearTimeout(C.toastTimer); C.toastTimer = setTimeout(hideToast, 4500);
+  }
+  function hideToast() { const t = document.getElementById('chat-toast'); if (t) t.hidden = true; clearTimeout(C.toastTimer); }
 })(globalThis.Greed = globalThis.Greed || {});
 
 </script>
@@ -4890,8 +5114,9 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     app.net = { role: 'host', seat: 0, code: r.code, name: r.name, config: r.config || G.defaultConfig(), first: r.first || 'roll', gameId: r.gameId || null, status: 'opening', guestSaved: r.guest || null, guestHints: false };
     setUrl('host', r.code);
     const n = app.net;
+    const oldChat = store.get('net.chat');
     try {
-      n.sess = G.online.host({ code: r.code, hostName: r.name, guest: r.guest }, {
+      n.sess = G.online.host({ code: r.code, hostName: r.name, guest: r.guest, chat: oldChat && oldChat.code === r.code ? oldChat.list : [] }, {
         onReady: () => { n.status = 'open'; netRender(); },
         onStatus: (k) => { n.status = k; netRender(); },
         onError: m => { n.status = 'error'; n.error = m; netRender(); },
@@ -4904,8 +5129,10 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         onGuestGone: why => { flash(why === 'left' ? `${peerName()} left the room. They can come back with the same code.` : `Lost the connection to ${peerName()}. Waiting for them to come back.`); netRender(); },
         onAction: (a, k) => netGuestAction(a, k),
         onHints: on => { n.guestHints = on; netHint(); },
+        onChat: m => { chatSave(); if (G.chatUI) G.chatUI.add(m); },
       });
     } catch (e) { n.status = 'error'; n.error = e.message; }
+    chatAttach();
     netRemember();
   }
   function netLobbyPush() {
@@ -5003,8 +5230,11 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         onHint: m => { if (m.gameId === n.gameId && m.n === n.n && m.h && app.state) { app.hint = { state: app.state, h: m.h }; if (app.overlay !== 'setup') applyHint(); } },
         onFlash: m => { n.busy = false; flash(m.msg); netRender(); },
         onBye: () => { const who = peerName(); netLeave(); app.overlay = 'setup'; render(); flash(`${who} closed the room.`); },
+        onChat: m => { if (G.chatUI) G.chatUI.add(m); },
+        onChatLog: list => { if (G.chatUI) G.chatUI.setLog(list); },
       });
     } catch (e) { n.status = 'error'; n.error = e.message; }
+    chatAttach();
     render();
   }
   function guestAct(a) {
@@ -5023,13 +5253,31 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
   }
 
   // ----- both -----
+  // Room chat (src/chat.js draws it; src/online.js carries it). The host keeps the list and
+  // saves it with the room, so reopening the room after a reload keeps the conversation.
+  function chatAttach() {
+    const n = app.net;
+    if (!G.chatUI || !n || !n.sess) return;
+    G.chatUI.attach({
+      seat: n.seat,
+      send: text => {
+        if (!app.net || !app.net.sess) return false;
+        if (isHost()) { const m = app.net.sess.chat(text); if (m) { chatSave(); G.chatUI.add(m); } return !!m; }
+        return app.net.sess.chat(text);
+      },
+      onFail: () => flash('Not connected right now, so the message was not sent. It is still in the box.'),
+    });
+    if (isHost()) G.chatUI.setLog(n.sess.chatLog());
+  }
+  function chatSave() { if (isHost() && app.net.sess) store.set('net.chat', { code: app.net.code, list: app.net.sess.chatLog() }); }
   function netLeave() {
     const n = app.net;
     if (!n) return;
     try { if (n.sess) n.sess.close(); } catch (e) { /* already closed */ }
     clearTimeout(n.hintTimer); clearTimeout(n.busyTimer);
     store.set(n.role === 'host' ? 'net.host' : 'net.guest', null);
-    if (n.role === 'host') store.set('netsave', null);
+    if (n.role === 'host') { store.set('netsave', null); store.set('net.chat', null); }
+    if (G.chatUI) G.chatUI.detach();
     app.net = null; app.state = null; app.engine = null; app.history = []; app.actions = []; clearSel(); app.drawer = null; app.confirm = null;
     setUrl(null);
   }
@@ -5146,13 +5394,14 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
         ${n.lobby && n.lobby.rules ? `<p class="note center">Rules: ${esc(n.lobby.rules)}.</p>` : ''}
         <div class="start-acts"><button class="btn ghost" data-ui="netleave">Leave room</button></div>`;
     }
-    return `<div class="menu lobby"><div class="box"><h1>Greed</h1><div class="tagline">Online room</div>
+    const chatRow = G.chatUI && G.chatUI.active() ? `<div class="net-row center lobby-chat">${G.chatUI.buttonHTML()}</div>` : '';
+    return `<div class="menu lobby"><div class="box"><h1>Greed</h1><div class="tagline">Online room</div>${chatRow}
       <div class="card-panel">${body}${st ? `<p class="net-status" role="status">${esc(st)}</p>` : ''}</div></div></div>`;
   }
   function netPill() {
     if (!app.net) return '';
     const on = peerOnline(), name = peerName();
-    return `<span class="net-pill ${on ? 'on' : 'off'}" role="status" title="${esc(on ? `${name} is connected` : `${name} is not connected`)} · room ${esc(app.net.code)}"><span class="dot" aria-hidden="true"></span><span class="lbl">${esc(name)}</span><span class="sr">${on ? 'connected' : 'not connected'}</span></span>`;
+    return `<span class="net-pill ${on ? 'on' : 'off'}" role="status" title="${esc(on ? `${name} is connected` : `${name} is not connected`)} · room ${esc(app.net.code)}"><span class="dot" aria-hidden="true"></span><span class="lbl">${esc(name)}</span><span class="sr">${on ? 'connected' : 'not connected'}</span></span>${G.chatUI ? G.chatUI.buttonHTML() : ''}`;
   }
   // the guest can't play without the host: cover the board until the link is back
   function netLostHTML() {
@@ -6253,6 +6502,7 @@ Huge Red Dragon,"Zayvrot, the Red Death",1,50,0,50,0,Owner gains 10 loot and dra
     }
     if (u === 'tutorial') startTutorial();
     if (u === 'collection') openCollection();
+    if (u === 'chat' && G.chatUI) G.chatUI.toggle();
     if (u === 'tutresume') { if (app.net) netLeave(); app.pickOnline = false; replay(store.get('tutsave')); }
     if (u === 'tutnext') { app.tut.i++; save(); render(); }
     if (u === 'tutskip') { app.confirm = { tutskip: true }; render(); }

@@ -17,6 +17,8 @@ Pick **Card collection** on the menu to browse every card and Encounter from the
 3. Guest: open the game (or the link), pick **Online**, type your name and the code, tap **Join**.
 4. Host: pick who goes first and tap **Start game**. The host's rules flags are used.
 
+**Chat:** in a room, the Chat button (top bar, or in the lobby) opens room chat, with quick messages like Good luck and Good game. New messages show a badge and a short pop-up (tick Quiet to turn the pop-ups off). The host keeps the conversation, so it survives either player reloading.
+
 If a tab drops or a phone goes to sleep, open the same page again: the game picks up where it was. Free, no account (PeerJS introduces the two browsers, then they talk directly). `?net=local` plays two tabs of one browser against each other for testing.
 
 ## Update card data
@@ -36,6 +38,6 @@ Drop images into `art/` named by card or Encounter ID (`gutsmack.png`), then run
 
 - `src/engine.js` rules, `src/effects.js` card and Encounter handlers by ID, `src/config.js` rules numbers and open-ruling switches, `src/ui.js` screen.
 - `python3 build.py` bundles everything into `dist/index.html` (itch.io, play.uurath.com) and `dist/greed-artifact.html`.
-- `node tests/sim.js 300` runs bot-vs-bot crash checks. `node tests/balance.js 400 base` runs balance sims with the test bot. `node tests/ai.js 40` checks the AI (fair play, win rates). `node tests/online.js 60` checks online play (hidden info, reconnects) and `node tests/ui-online.js` plays a host and a guest in two browsers. `node tests/ui-smoke.js`, `node tests/ui-ai.js`, `node tests/ui-setup.js`, `node tests/ui-round2.js` and `node tests/ui-tutorial.js` run headless browser checks. `node tests/collection.js` and `node tests/ui-collection.js` check the card collection. `node tests/tutorial.js` plays the tutorial through and checks the numbers its text quotes. `node tests/balance.js 1000 mulligan` compares the mulligan on and off.
+- `node tests/sim.js 300` runs bot-vs-bot crash checks. `node tests/balance.js 400 base` runs balance sims with the test bot. `node tests/ai.js 40` checks the AI (fair play, win rates). `node tests/online.js 60` checks online play (hidden info, reconnects) and `node tests/ui-online.js` plays a host and a guest in two browsers, and `node tests/ui-chat.js` checks the room chat. `node tests/ui-smoke.js`, `node tests/ui-ai.js`, `node tests/ui-setup.js`, `node tests/ui-round2.js` and `node tests/ui-tutorial.js` run headless browser checks. `node tests/collection.js` and `node tests/ui-collection.js` check the card collection. `node tests/tutorial.js` plays the tutorial through and checks the numbers its text quotes. `node tests/balance.js 1000 mulligan` compares the mulligan on and off.
 
 See `docs/DESIGN.md` for how it fits together.
