@@ -141,7 +141,8 @@ const path = require('path');
     check((seen['fx-coin'] || 0) > 0, `${name}: coins jump out of the chest on a loot gain`);
     const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     check(!hscroll, `${name}: no sideways scroll`);
-    await page.evaluate(() => document.querySelectorAll('.recap, .banner').forEach(e => e.remove()));
+    await page.mouse.move(2, 2);
+    await page.evaluate(() => { document.querySelectorAll('.recap, .banner').forEach(e => e.remove()); const pv = document.querySelector('.preview'); if (pv) pv.hidden = true; });
     await page.screenshot({ path: `${out}/board-${name}-table.png` });
     await page.close();
   }
