@@ -191,3 +191,14 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 3. Deck builder (pick 4 starters, 36 cards, Encounter deck) instead of random test decks.
 4. Play vs AI is in (see above). Next for the AI: let it build its own deck once the deck builder exists.
 5. Online play is in (see above). Next: itch.io, then play.uurath.com. Later maybe a spectator seat and a take-back request.
+
+## Card collection (`src/collection.js`, `src/collection.css`, Nov 30 2026)
+
+- **What it is.** A full-screen view over the menu (Card collection button) that lists every card and Encounter from the loaded CSVs, so it always matches the workbook (including CSVs picked on the setup screen). Card faces come from `ui.js` (`Greed.cardUI`), so a card looks the same as in a game. It never touches the game state.
+- **Filters** follow the usual faceted-search rules: OR inside a group (Hero or Spell), AND across groups, live counts on every chip (counted with the other groups applied), chips with 0 results greyed out. Groups: Type, Item kind, Class, Tribe, Race, Cost (0 to 4, 5+, None), Abilities (Passive, Reaction...), Keywords (Rally, Equip, Flee...), Status, and minimum Health, Attack and Armor. Encounters: Chapter, Slot, Biome, Status. The values are read from the data, so a new class or biome in the sheet shows up on its own.
+- **Search** matches every word anywhere in the name, type line or card text (Encounters: monster names too). Sort by name, cost, type, stats or status (Encounters: chapter, name, total monster Health, total Reward loot); blanks sort last.
+- **Blank cards** (names only, 64 at the moment) are hidden until "Show blank cards" is ticked, so the grid shows real cards first.
+- **Links.** The view lives in the address hash: `#collection?type=Hero~Spell&cls=Warrior&hp=10&sort=cost&dir=desc&card=gutsmack`. Opening such a link goes straight there; the phone's Back button closes the collection. Grid or list layout is remembered on the device.
+- **Big view.** Tap a card: big card, printed and in-build cost (with the cost +1 test), stats, keyword glossary, status, source, workbook notes and ID; Encounters list their monsters with totals. Previous and Next buttons, arrow keys, or a swipe on a phone. Escape closes the big view, then the filter sheet, then the collection.
+- **Layout.** Wide screens: filters in a sticky sidebar. Under 900px: a Filters button with a count badge opens a bottom sheet with a "Show N cards" button. Two cards per row on a phone.
+- Tests: `node tests/collection.js` (search, filters, counts, sorting, links; in CI) and `node tests/ui-collection.js` (desktop and phone in a headless browser).

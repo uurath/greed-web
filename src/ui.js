@@ -630,7 +630,7 @@
     return fxList(effects).filter(([k]) => k !== 'Other Effects').map(([k]) => `<b class="k ${kslug(k)}">${esc(k)}</b>`).join('');
   }
   function costOf(uid, d) {
-    const base = d.type === 'Hero' && (d.cost === null || d.cost === undefined) ? E().cfg.blankHeroCost : d.cost;
+    const base = d.type === 'Hero' && (d.cost === null || d.cost === undefined) ? (E() ? E().cfg : (app.config || G.defaultConfig())).blankHeroCost : d.cost;
     if (uid && isObj(uid)) { try { return { now: E().api.cost(S(), uid, S().objs[uid].owner), base }; } catch (e) { /* fall through */ } }
     return { now: base, base };
   }
@@ -1056,6 +1056,7 @@
     let h = `<div class="menu"><div class="box"><h1>Greed</h1><div class="tagline">A dungeon-crawl card game · rules ${esc(G.RULES_VERSION)}</div>
       <div class="tut-cta"><span><b>New to Greed?</b><small>Learn to play in a guided game against the AI. About 5 minutes.</small></span>
         <span class="tut-btns"><button class="btn gold" data-ui="tutorial">Play the tutorial</button>${(store.get('tutsave') || {}).tut ? '<button class="btn" data-ui="tutresume">Resume tutorial</button>' : ''}</span></div>
+      ${G.collection ? `<div class="menu-links"><button class="btn" data-ui="collection">${ic('deck')}<span>Card collection<small>Every card and Encounter, with search and filters</small></span></button></div>` : ''}
       <div class="card-panel">
       <div class="modes" role="radiogroup" aria-label="Mode">
         <label class="mode"><input type="radio" name="mode" value="hotseat" ${mode === 'hotseat' ? 'checked' : ''}><span><b>Hot-seat</b><small>2 players, 1 screen</small></span></label>
@@ -1551,6 +1552,12 @@
       if (a) act(a);
     }, 450);
   }
+  // the card collection (src/collection.js) draws over the menu and leaves the game alone
+  function openCollection(state) {
+    if (!G.collection) return;
+    G.collection.open({ db: app.db, config: Object.assign(G.defaultConfig(), app.config || {}), ui: G.cardUI, state,
+      onClose: () => { const b = $('[data-ui=collection]'); if (b) b.focus(); } });
+  }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); flash('Copied.'); }
     catch (e) { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;inset:20%;z-index:99'; document.body.appendChild(ta); ta.select(); flash('Select all and copy the text box.'); setTimeout(() => ta.remove(), 15000); }
@@ -1599,6 +1606,7 @@
       newGame({ seed: +$('#seed').value || 1, names: [$('#n0').value || 'Player 1', app.bot ? aiName() : ($('#n1').value || 'Player 2')], first: f === 'roll' ? undefined : +f });
     }
     if (u === 'tutorial') startTutorial();
+    if (u === 'collection') openCollection();
     if (u === 'tutresume') { if (app.net) netLeave(); app.pickOnline = false; replay(store.get('tutsave')); }
     if (u === 'tutnext') { app.tut.i++; save(); render(); }
     if (u === 'tutskip') { app.confirm = { tutskip: true }; render(); }
@@ -1674,7 +1682,10 @@
     if (netBoot()) return; // an online room to open again or join (?host= / ?room= in the address)
     const boot = data => { if (data && data.save && data.save.actions) replay(data.save); else render(); };
     if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+    if (G.collection && /^#collection/.test(location.hash)) openCollection(); // a link straight to the collection
+    window.addEventListener('hashchange', () => { if (G.collection && !G.collection.isOpen() && /^#collection/.test(location.hash)) openCollection(); });
   };
   G._app = app;
   G._ui = { render, act }; // for tests
+  G.cardUI = { cardFace, encFace, typeLine }; // card faces for the collection
 })(globalThis.Greed = globalThis.Greed || {});
