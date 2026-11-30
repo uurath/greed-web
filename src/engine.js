@@ -412,6 +412,7 @@
 
     function newGame(opts) {
       opts = opts || {};
+      if (opts.scenario) return fromScenario(opts);
       const seed = (opts.seed === undefined ? Math.floor(Math.random() * 1e9) : opts.seed) >>> 0;
       const s = { v: 1, rulesVersion: cfg.rulesVersion, seed, rng: seed, turn: 0, active: 0,
         phase: 'setup', step: 0, pending: null, winner: null, winReason: '', nextUid: 1, objs: {},
@@ -443,6 +444,17 @@
       log(s, `New game. Rules ${cfg.rulesVersion}. Seed ${seed}.`);
       if (s.players.some(P => P.startPicks)) log(s, `Setup: each player picks ${cfg.startingHeroes} starting Hero${cfg.startingHeroes > 1 ? 'es' : ''} from their deck, face down. More Heroes come in from your hand, 1 per turn, up to ${cfg.maxHeroes}.`);
       if (!askStarter(s)) finishSetup(s);
+      return s;
+    }
+    // A lesson that starts mid-game (src/lesson-drain.js): a saved position, copied, with your names.
+    // Replays save { scenario } as their start, so Undo, Resume and reloads work as in any game.
+    function fromScenario(opts) {
+      const sc = G.scenarios && G.scenarios[opts.scenario];
+      if (!sc) throw new Error('No such scenario: ' + opts.scenario);
+      const s = JSON.parse(JSON.stringify(sc.state));
+      (opts.names || []).forEach((n, p) => { if (n && s.players[p]) s.players[p].name = n; });
+      s.rulesVersion = cfg.rulesVersion; s.scenario = opts.scenario; s.log = [];
+      log(s, sc.intro || `Scenario ${opts.scenario}.`);
       return s;
     }
     function finishSetup(s) {

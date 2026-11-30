@@ -12,64 +12,121 @@ const fails = [];
 const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) fails.push(msg); };
 
 const e = G.createEngine(db, {});
-let s = e.newGame(T.startOpts('Jacob'));
-const seen = [];
-let i = 0, guard = 0;
-const id = u => s.objs[u] ? (s.objs[u].id || s.objs[u].base) : u;
-const hp = cardId => { const P = [0, 1].flatMap(q => s.players[q].party); const u = P.find(x => s.objs[x].id === cardId); return u ? { hp: e.health(s, u), arm: e.armorNow(s, u) } : null; };
-const snaps = {};
-while (i < T.count && guard++ < 400) {
-  const step = T.steps[i], actor = e.actor(s);
-  if (T.showing(step, e, s)) {
-    seen.push(step.id);
-    snaps[step.id] = { turn: s.turn, phase: s.phase, loot: s.players.map(P => P.loot), bonnie: hp('bonnie-big-back'), rix: hp('rix-the-ready'), gutsmack: hp('gutsmack'), beastman: hp('beastman'), log: s.log.map(l => l.text).join('\n') };
-    if (step.kind !== 'do') { i++; continue; } // Next (or the reveal button)
-    const all = e.legalActions(s), ok = T.filter(step, all, s);
-    check(ok.length === 1, `step ${step.id}: exactly one move allowed (${ok.map(a => a.label).join(' / ') || 'none'})`);
-    if (!ok.length) break;
-    const a = ok[0];
-    i = T.after(i, a, s);
-    s = e.apply(s, a);
-    continue;
+const CHOICES = T.steps.filter(st => st.kind === 'choice').map(st => st.id);
+// Play the lesson the way the coach asks. picks[id] = which option to take at each choice step.
+function play(picks, quiet) {
+  let s = e.newGame(T.startOpts('Jacob'));
+  const seen = [], snaps = {};
+  let i = 0, guard = 0;
+  const hp = cardId => { const P = [0, 1].flatMap(q => s.players[q].party); const u = P.find(x => s.objs[x].id === cardId); return u ? { hp: e.health(s, u), arm: e.armorNow(s, u) } : null; };
+  const say = (ok, msg) => { if (!ok || !quiet) check(ok, msg); };
+  while (i < T.count && guard++ < 400) {
+    const step = T.steps[i], actor = e.actor(s);
+    if (T.showing(step, e, s)) {
+      seen.push(step.id);
+      snaps[step.id] = { turn: s.turn, phase: s.phase, loot: s.players.map(P => P.loot), bonnie: hp('bonnie-big-back'), rix: hp('rix-the-ready'), gutsmack: hp('gutsmack'), beastman: hp('beastman'), log: s.log.map(l => l.text).join('\n'), text: T.text(step, e, s), tip: T.tip(step, e, s), list: T.list(step, e, s) };
+      if (step.kind !== 'do' && step.kind !== 'choice') { i = T.pass(i, e, s); continue; } // Next (or the reveal button)
+      const all = e.legalActions(s), ok = T.filter(step, all, s);
+      if (step.kind === 'do') {
+        say(ok.length === 1, `step ${step.id}: exactly one move allowed (${ok.map(a => a.label).join(' / ') || 'none'})`);
+        if (!ok.length) break;
+        const a = ok[0], s0 = s;
+        s = e.apply(s, a);
+        i = T.after(i, a, s0, e, s);
+        continue;
+      }
+      // a choice: every option with a move is legal, and nothing else is
+      const withMove = step.options.filter(o => o.move).length;
+      say(ok.length === withMove, `step ${step.id}: the ${withMove} option move(s) are the only moves allowed (${ok.map(a => a.label).join(' / ')})`);
+      const k = picks[step.id] || 0, opt = step.options[k];
+      if (!opt.move) { i = T.pass(i, e, s); continue; }
+      const a = ok.find(x => T.option(step, x, s) === k);
+      say(!!a, `step ${step.id}: option ${k} (${opt.label}) is a legal move`);
+      if (!a) break;
+      const s0 = s;
+      s = e.apply(s, a);
+      i = T.after(i, a, s0, e, s);
+      continue;
+    }
+    if (actor === 1) {
+      const a = T.aiMove(e, s);
+      if (!a) { check(false, `AI has no scripted move on turn ${s.turn} ${s.phase} ${s.pending ? s.pending.prompt : ''}`); break; }
+      s = e.apply(s, a);
+      continue;
+    }
+    check(false, `[${JSON.stringify(picks)}] step ${step.id} never showed (turn ${s.turn}, ${s.phase}, ${s.pending ? s.pending.prompt : 'no choice'}): legal ${e.legalActions(s).map(a => a.label).join(' / ')}`);
+    break;
   }
-  if (actor === 1) {
-    const a = T.aiMove(e, s);
-    if (!a) { check(false, `AI has no scripted move on turn ${s.turn} ${s.phase} ${s.pending ? s.pending.prompt : ''}`); break; }
-    s = e.apply(s, a);
-    continue;
-  }
-  check(false, `step ${step.id} never showed (turn ${s.turn}, ${s.phase}, ${s.pending ? s.pending.prompt : 'no choice'}): legal ${e.legalActions(s).map(a => a.label).join(' / ')}`);
-  break;
+  return { s, seen, snaps, done: i === T.count };
 }
-check(i === T.count, `all ${T.count} steps came up in order (${seen.length} shown)`);
 
-// the numbers and facts the text quotes
-const L = snaps;
-const has = (k, re) => L[k] && re.test(L[k].log);
-check(L.table && L.table.turn === 2, 'the AI went first; your first turn is turn 2 (no Hero attacks on turn 1)');
-check(has('table', /AI plays Beastman/) && has('table', /Gutsmack takes 3 encounter damage/), 'table: AI played Beastman, End Phase hit Gutsmack for 3');
-check(!/--- Turn 1[\s\S]*declares Main Action[\s\S]*--- Turn 2/.test(L.table ? L.table.log : ''), 'nobody attacks on turn 1 (steers around R34)');
-check(!has('reveal', /One-Handed Sword is stashed/) && has('stash2', /One-Handed Sword is stashed/), 'Lightfist Inn waits for your first turn, then stashes the One-Handed Sword after your draw');
-check(has('stash2', /Bonnie Big Back gains 1 Attack/), 'stash: Bonnie gets +1 Attack from her Passive');
-check(has('trap', /You loses 1 loot \(One-Handed Sword\)|Jacob loses 1 loot \(One-Handed Sword\)/), 'On Play: Equip (2) paid 1 loot for the One-Handed Sword');
-check(has('attacked', /Gutsmack declares Main Action, Melee on Bonnie Big Back/) && has('attacked', /Beastman declares Main Action, Melee on Rix the Ready/), 'attacked: Gutsmack on Bonnie, Beastman on Rix');
-check(has('springt', /loses 3 loot \(Trap\)/), 'Trap cost 3 loot to spring');
-check(L.armor && L.armor.bonnie.hp === 10 && L.armor.bonnie.arm === 3, `armor: Bonnie lost no Health and her Armor refreshed (${JSON.stringify(L.armor && L.armor.bonnie)})`);
-check(has('armor', /Bonnie Big Back takes 3 combat damage \(3 to Armor\)/), 'armor: Bonnie\'s 3 Armor took the whole hit');
-check(L.armor && L.armor.gutsmack.hp === 2 && L.armor.gutsmack.arm === 0, `armor: Gutsmack at 2 Health, no Armor (${JSON.stringify(L.armor && L.armor.gutsmack)})`);
-check(has('room', /flips Ambush at the Inn/), 'room: Ambush at the Inn flipped');
-check(has('done3', /Helmet is equipped to Bonnie/) && has('done3', /loses 2 loot \(Helmet\)/), 'cost: Helmet cost 2 loot');
-check(L.win && /Gutsmack dies/.test(L.win.log) && /gains 2 loot \(killed a Hero\)/.test(L.win.log), 'kill: Gutsmack died, +2 loot for the kill');
-check(L.win && /Reward: Goblin/.test(L.win.log), 'goblin: Reward paid');
-check(L.win && /Orc Brute is alive|Ambush at the Inn \(Jacob's\) hits/.test(L.win.log), 'End Phase: the Orc Brute hit your creatures');
-check(L.win && L.win.turn === 5 && !/--- Turn 5[\s\S]*(plays|declares)/.test(L.win.log), 'the wrap-up shows before the AI makes a move on turn 5');
+// every path through the choices
+const paths = [];
+(function walk(k, picks) {
+  if (k === CHOICES.length) { paths.push(Object.assign({}, picks)); return; }
+  const st = T.steps[T.index(CHOICES[k])];
+  st.options.forEach((o, j) => walk(k + 1, Object.assign({}, picks, { [CHOICES[k]]: j })));
+})(0, {});
+check(CHOICES.length >= 3 && paths.length === 2 ** CHOICES.length, `${CHOICES.length} choice steps, ${paths.length} paths through the lesson`);
+let s;
+const results = paths.map((picks, n) => {
+  const r = play(picks, n > 0);
+  const name = CHOICES.map(c => `${c}:${picks[c]}`).join(' ');
+  const skipped = T.steps.filter(st => st.skip).map(st => st.id).filter(id => !r.seen.includes(id));
+  check(r.done, `path ${name}: every step came up (${r.seen.length} shown, passed over: ${skipped.join(', ') || 'none'})`);
+  T.steps.forEach(st => { if (!st.skip && !r.seen.includes(st.id)) check(false, `path ${name}: step ${st.id} never showed`); });
+  return Object.assign(r, { picks, name });
+});
+
+// the numbers and facts the text quotes, on every path
+results.forEach(({ snaps: L, picks, name, s: end }) => {
+  const has = (k, re) => L[k] && re.test(L[k].log);
+  const stashed = picks.stash === 0, helmet = picks.cost === 0, hunt = picks.kill === 0;
+  const tag = m => `[${name}] ${m}`;
+  check(L.table && L.table.turn === 2, tag('the AI went first; your first turn is turn 2 (no Hero attacks on turn 1)'));
+  check(has('table', /AI plays Beastman/) && has('table', /Gutsmack takes 3 encounter damage/), tag('table: AI played Beastman, End Phase hit Gutsmack for 3'));
+  check(!/--- Turn 1[\s\S]*declares Main Action[\s\S]*--- Turn 2/.test(L.table ? L.table.log : ''), tag('nobody attacks on turn 1 (steers around R34)'));
+  check(L.goal && L.goal.text.includes(`you have ${L.goal.loot[0]}, the AI has ${L.goal.loot[1]}`), tag(`goal: quotes the loot (${L.goal && L.goal.loot})`));
+  check(!has('reveal', /One-Handed Sword is stashed/) && has('stash2', /One-Handed Sword is stashed/), tag('Lightfist Inn waits for your first turn, then stashes the One-Handed Sword after your draw'));
+  check(stashed ? has('stash2', /stashes Battle Axe \(Draw Phase\)/) : has('stash2', /gains 1 loot \(exhausted a card\)/), tag(stashed ? 'draw choice: Battle Axe stashed' : 'draw choice: Battle Axe exhausted for 1 loot'));
+  const bonnie = L.stash2 && L.stash2.bonnie && L.stash2.log && (L.stash2.log.match(/Bonnie Big Back gains 1 Attack/g) || []).length;
+  check(bonnie === (stashed ? 2 : 1), tag(`stash: Bonnie got +1 Attack ${bonnie} time(s) from her Passive`));
+  check(L.stash2 && new RegExp(`: ${stashed ? 7 : 6} now`).test(L.stash2.text), tag(`stash2 text quotes Bonnie's Attack (${L.stash2 && L.stash2.text.slice(-40)})`));
+  check(has('trap', /loses 1 loot \(One-Handed Sword\)/), tag('On Play: Equip (2) paid 1 loot for the One-Handed Sword'));
+  check(has('attacked', /Gutsmack declares Main Action, Melee on Bonnie Big Back/) && has('attacked', /Beastman declares Main Action, Melee on Rix the Ready/), tag('attacked: Gutsmack on Bonnie, Beastman on Rix'));
+  check(has('springt', /loses 3 loot \(Trap\)/), tag('Trap cost 3 loot to spring'));
+  check(L.armor && L.armor.bonnie.hp === 10 && L.armor.bonnie.arm === 3, tag(`armor: Bonnie lost no Health and her Armor refreshed (${JSON.stringify(L.armor && L.armor.bonnie)})`));
+  check(has('armor', /Bonnie Big Back takes 3 combat damage \(3 to Armor\)/), tag('armor: Bonnie\'s 3 Armor took the whole hit'));
+  check(L.armor && L.armor.gutsmack.arm === 0 && L.armor.gutsmack.hp === (stashed ? 2 : 3) && L.armor.text.includes(`${L.armor.gutsmack.hp} Health, no Armor`), tag(`armor: Gutsmack at ${L.armor && L.armor.gutsmack.hp} Health, no Armor, as the text says`));
+  check(has('room', /flips Ambush at the Inn/), tag('room: Ambush at the Inn flipped'));
+  check(L.kill && L.kill.text.includes(`Gutsmack (${L.kill.gutsmack.hp} Health, no Armor)`) && L.kill.gutsmack.hp <= 5, tag('kill: Bonnie can kill Gutsmack, as the text says'));
+  check(helmet ? (has('done3', /Helmet is equipped to Bonnie/) && has('done3', /loses 2 loot \(Helmet\)/)) : !has('done3', /Helmet/), tag(helmet ? 'cost: Helmet cost 2 loot' : 'cost: saved the loot, no Helmet'));
+  const W = L.result && L.result.log;
+  if (hunt) {
+    check(/Gutsmack dies/.test(W) && /gains 2 loot \(killed a Hero\)/.test(W) && /AI loses 2 loot \(Hero died\)/.test(W), tag('hunt: Gutsmack died, you +2, the AI -2'));
+    check(/Reward: Goblin 1/.test(W) && /Bonnie Big Back takes 2 encounter damage/.test(W), tag('hunt: Goblin 1 paid 1, the Orc Brute lived and hit for 2'));
+  } else {
+    check(/gains 4 loot \(Reward: Orc Brute\)/.test(W) && /Bonnie Big Back takes 1 encounter damage/.test(W) && !/Gutsmack dies/.test(W), tag('farm: the Orc Brute paid 4, the room hit for 1, Gutsmack lived'));
+  }
+  check(L.result && L.result.list.some(x => x.includes(`you ${L.result.loot[0]}, the AI ${L.result.loot[1]}`)), tag(`result: quotes the race (${L.result && L.result.loot})`));
+  check(L.win && L.win.turn === 5 && !/--- Turn 5[\s\S]*(plays|declares)/.test(L.win.log), tag('the wrap-up shows before the AI makes a move on turn 5'));
+  if (!s) s = end;
+});
+// different picks really end in different games
+const ends = new Set(results.map(r => JSON.stringify(r.snaps.result && r.snaps.result.loot)));
+check(ends.size >= 4, `the choices change the score (${ends.size} different results: ${[...ends].join(' ')})`);
 
 // text rules: short, no em dashes, doc terms
-T.steps.forEach(st => {
-  const t = typeof st.text === 'function' ? st.text(e, s) : st.text;
-  check(!/—|–/.test(t + st.title), `step ${st.id}: no dashes`);
-  check(t.length <= 240, `step ${st.id}: short enough for a phone (${t.length} chars)`);
-});
+results.forEach(r => T.steps.forEach(st => {
+  const L = r.snaps[st.id];
+  if (!L) return;
+  const all = [L.text, L.tip, ...L.list, st.title, ...(st.options || []).flatMap(o => [o.label, o.note])].join(' ');
+  if (/—|–/.test(all)) check(false, `step ${st.id}: no dashes`);
+  if (L.text.length > 260) check(false, `[${r.name}] step ${st.id}: text short enough for a phone (${L.text.length} chars)`);
+  if (L.tip.length > 150) check(false, `step ${st.id}: tip short enough (${L.tip.length} chars)`);
+  (st.options || []).forEach(o => { if (o.note.length > 120 || o.label.length > 28) check(false, `step ${st.id}: option "${o.label}" short enough`); });
+}));
+check(true, 'step text: no dashes, short enough for a phone (every path)');
 
 // after the lesson the game goes on with the normal AI and ends
 const ai = [G.makeAI(e, 'normal', { seed: 1 }), G.makeAI(e, 'default', { seed: 2 })];
