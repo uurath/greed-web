@@ -216,17 +216,17 @@
     const dr = deck ? deck.getBoundingClientRect() : { left: innerWidth - 60, top: innerHeight - 60, width: 30, height: 30 };
     const pop = fresh.length <= 3;
     const l = layer();
-    // bring the newest card into view first, so it lands where you can see it
-    const h = document.querySelector('.hand'), last = document.querySelector(`.hand [data-sel="${fresh[fresh.length - 1]}"]`);
-    if (h && last && (last.offsetLeft < h.scrollLeft || last.offsetLeft + last.offsetWidth > h.scrollLeft + h.clientWidth)) {
-      h.style.scrollBehavior = 'auto'; h.scrollLeft = last.offsetLeft + last.offsetWidth / 2 - h.clientWidth / 2; h.style.scrollBehavior = '';
-      h.dispatchEvent(new Event('scroll'));
-    }
+    // The hand stays where you scrolled it (Jacob, Dec 1 2026: jumping to the new card on every
+    // draw was annoying). A card that lands off the edge of the view flies to that edge instead.
+    const h = document.querySelector('.hand');
+    const hr = h ? h.getBoundingClientRect() : null;
     fresh.slice(0, 4).forEach((u, i) => {
       const card = document.querySelector(`.hand [data-sel="${u}"]`);
       const d = E().def(s, u);
       if (!card || !d) return;
-      const r = card.getBoundingClientRect();
+      const cr = card.getBoundingClientRect();
+      const left = hr ? Math.max(hr.left, Math.min(hr.right - cr.width, cr.left)) : cr.left;
+      const r = { left, top: cr.top, width: cr.width, height: cr.height };
       const dur = pop ? 1500 : 650, delay = i * (pop ? 380 : 140);
       B.arriving[u] = Date.now() + dur + delay + 60;
       card.classList.add('fx-arriving');

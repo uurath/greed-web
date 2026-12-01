@@ -1336,10 +1336,30 @@
     if (!app.tut || (tutStep() && tutStep().modal)) return html;
     return html.replace('<div class="pk-body">', `<div class="pk-body">${coachHTML('page')}`);
   }
+  // The hand keeps its place across redraws: remember the card in the middle of the view (and
+  // how far off centre it sits), so the same card is back in the middle after the redraw even
+  // when cards left or joined the hand. Falls back to the old pixel offset.
   function saveScroll() {
     const h = $('.hand'), b = $('.board');
-    if (h) app.scroll.hand = { p: h.dataset.handp, x: h.scrollLeft };
+    if (h) {
+      const mid = h.scrollLeft + h.clientWidth / 2;
+      let best = null, bd = Infinity;
+      h.querySelectorAll('.hcard').forEach(c => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = c; } });
+      app.scroll.hand = { p: h.dataset.handp, x: h.scrollLeft, uid: best ? best.dataset.sel : null, off: best ? best.offsetLeft + best.offsetWidth / 2 - mid : 0 };
+    }
     if (b) app.scroll.board = b.scrollTop;
+  }
+  // Jump the hand (never a smooth slide, never a scroll-snap pull) to x.
+  function setHandScroll(h, x) {
+    h.style.scrollBehavior = 'auto'; h.style.scrollSnapType = 'none';
+    h.scrollLeft = x;
+    h.style.scrollSnapType = ''; h.style.scrollBehavior = '';
+  }
+  function restoreHandScroll(h) {
+    const sv = app.scroll.hand;
+    if (!sv || sv.p !== h.dataset.handp) return;
+    const c = sv.uid && h.querySelector(`.hcard[data-sel="${sv.uid}"]`);
+    setHandScroll(h, c ? c.offsetLeft + c.offsetWidth / 2 - sv.off - h.clientWidth / 2 : sv.x);
   }
   function render() {
     const root = $('#app');
@@ -1507,10 +1527,9 @@
     if (h) {
       const fits = h.querySelector('.hand-track').scrollWidth <= h.clientWidth + 2;
       h.classList.toggle('carousel', !fits);
-      if (app.scroll.hand && app.scroll.hand.p === h.dataset.handp) h.scrollLeft = app.scroll.hand.x;
-      h.style.scrollBehavior = 'auto';
-      if (app.centerSel) { const c = h.querySelector('.hcard.sel'); if (c) h.scrollLeft = c.offsetLeft + c.offsetWidth / 2 - h.clientWidth / 2; app.centerSel = false; }
-      h.style.scrollBehavior = '';
+      // instant, before anything reads the position (the hint below checks what is in view)
+      restoreHandScroll(h);
+      if (app.centerSel) { const c = h.querySelector('.hcard.sel'); if (c) setHandScroll(h, c.offsetLeft + c.offsetWidth / 2 - h.clientWidth / 2); app.centerSel = false; }
       fanHand();
     }
     drawArrows();
@@ -1570,10 +1589,12 @@
     };
     if (a.source && app.sel !== a.source) {
       mark(a.source, 'hinted');
-      // a hinted hand card may sit off the edge of the carousel: bring it into view once per hint
+      // a hinted hand card may sit off the edge of the carousel: bring it into view. A lesson
+      // step always does (its card is the only move). A normal hint does it once per card, so
+      // the hand stays where you put it after each move while the hint stays the same.
       const hc = document.querySelector(`.hand [data-sel="${a.source}"]`), h = $('.hand');
-      if (hc && h && app.hint.scrolled !== app.hint.state) {
-        app.hint.scrolled = app.hint.state;
+      if (hc && h && (tutor || app.hintScrolled !== a.source)) {
+        app.hintScrolled = a.source;
         const x = hc.offsetLeft + hc.offsetWidth / 2 - h.clientWidth / 2;
         if (hc.offsetLeft < h.scrollLeft || hc.offsetLeft + hc.offsetWidth > h.scrollLeft + h.clientWidth) h.scrollTo({ left: x, behavior: 'smooth' });
       }
