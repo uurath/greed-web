@@ -43,7 +43,13 @@
         'zombie', 'whip', 'hide', 'knife', 'spear', 'battle-axe', 'tower-shield', 'helmet'],
     },
   ];
-  T.startOpts = name => ({ seed: T.SEED, names: [name || 'You', T.AI_NAME], decks: JSON.parse(JSON.stringify(T.decks)), first: 1, stacked: true, tutorial: 1 });
+  T.startOpts = name => ({ seed: T.SEED, names: [name || 'You', T.AI_NAME], decks: JSON.parse(JSON.stringify(T.decks)), first: 1, stacked: true, tutorial: 1, cardSet: G.LESSON_CARD_SET });
+  // The lessons are pinned to the 2.7 cards and rules (Mitch's big item patch, Dec 2026, changed Hero
+  // stats, Gear and Encounter damage), so every step, number and tip stays true. Refresh them for 3.0
+  // once the new numbers settle.
+  G.LESSON_CARD_SET = '2.7';
+  G.LESSON_RULES = { encounterIgnoresArmor: true, encounterDamage30: false, stashEquipFree: false };
+  T.rules = G.LESSON_RULES;
 
   // ---------- matching moves ----------
   const cid = (s, u) => { const o = u && s.objs[u]; return o ? (o.kind === 'monster' ? o.base : o.id) : null; };

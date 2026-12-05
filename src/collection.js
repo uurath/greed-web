@@ -79,11 +79,12 @@
     return { cards, encounters };
   };
 
-  C.defaults = () => ({ tab: 'cards', q: '', f: {}, min: {}, blank: false, sort: 'name', dir: 1, card: null });
+  C.defaults = () => ({ tab: 'cards', q: '', f: {}, min: {}, blank: false, retired: false, sort: 'name', dir: 1, card: null });
   const vals = v => (v === null || v === undefined ? [] : Array.isArray(v) ? v : [v]);
   const words = q => String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
-  // The tab's items before any filter: blank cards (names only, no text yet) are hidden unless asked for.
-  C.base = (items, st) => (st.tab === 'encounters' ? items.encounters : items.cards.filter(c => st.blank || !c.blank));
+  // The tab's items before any filter: blank cards (names only, no text yet) and Retired cards (old Items
+  // the big item patch replaced, kept for the lessons and old saves) are hidden unless asked for.
+  C.base = (items, st) => (st.tab === 'encounters' ? items.encounters : items.cards.filter(c => (st.blank || !c.blank) && (st.retired || !c.retired || c.blank)));
   // Does item x pass every filter, leaving out the facet `skip` (for that facet's own counts)?
   function passes(x, st, skip) {
     const ws = words(st.q);
@@ -136,6 +137,7 @@
     Object.entries(st.f).forEach(([k, a]) => { if (a && a.length) p.set(k, a.join('~')); });
     Object.entries(st.min).forEach(([k, v]) => { if (v !== null && v !== undefined && v !== '') p.set(k, v); });
     if (st.blank) p.set('blank', '1');
+    if (st.retired) p.set('retired', '1');
     const d = C.defaults();
     if (st.sort !== (st.tab === 'encounters' ? 'chapter' : d.sort)) p.set('sort', st.sort);
     if (st.dir === -1) p.set('dir', 'desc');
@@ -153,6 +155,7 @@
     C.FACETS[st.tab].forEach(([k]) => { if (p.get(k)) st.f[k] = p.get(k).split('~').filter(Boolean); });
     C.MINS[st.tab].forEach(([k]) => { const v = p.get(k); if (v !== null && v !== '' && !isNaN(+v)) st.min[k] = +v; });
     st.blank = p.get('blank') === '1';
+    st.retired = p.get('retired') === '1';
     if (C.SORTS[st.tab].some(s => s[0] === p.get('sort'))) st.sort = p.get('sort');
     st.dir = p.get('dir') === 'desc' ? -1 : 1;
     st.card = p.get('card') || null;
@@ -233,7 +236,7 @@
   // --- markup ---
   function shellHTML() {
     const st = V.st, it = V.items;
-    const nCards = it.cards.filter(c => !c.blank).length;
+    const nCards = it.cards.filter(c => !c.blank && !c.retired).length;
     const sorts = C.SORTS[st.tab];
     return `<header class="topbar coll-top">
         <button class="btn small" data-col="close" aria-label="Back to the menu">${ic('back')}<span class="lbl">Menu</span></button>
@@ -279,6 +282,8 @@
     if (st.tab === 'cards') {
       const nb = V.items.cards.filter(c => c.blank).length;
       if (nb) h += `<label class="check coll-blank"><input type="checkbox" data-col="blank"${st.blank ? ' checked' : ''}> <span>Show blank cards (${nb})<small>Names from the card lists, no text or stats yet</small></span></label>`;
+      const nr = V.items.cards.filter(c => c.retired && !c.blank).length;
+      if (nr) h += `<label class="check coll-blank"><input type="checkbox" data-col="retired"${st.retired ? ' checked' : ''}> <span>Show retired cards (${nr})<small>Old Items the big item patch replaced, not in new decks</small></span></label>`;
     }
     h += `</div><div class="coll-sheet-foot"><button class="btn gold" data-col="sheet">Show ${nShown} ${st.tab === 'cards' ? (nShown === 1 ? 'card' : 'cards') : (nShown === 1 ? 'Encounter' : 'Encounters')}</button></div>`;
     return h;
@@ -405,7 +410,7 @@
       let cost;
       if (x.cost === null || x.cost === undefined) cost = x.type === 'Hero' ? `Blank. Heroes cost ${cfg.blankHeroCost || 0} for now.` : 'No cost yet.';
       else cost = `${x.cost} loot printed` + (cfg.costPlus && x.type !== 'Hero' ? `, ${x.cost + cfg.costPlus} in the build right now (cost +${cfg.costPlus} test)` : '') + '.';
-      const play = x.blank ? 'Blank card: name only, not in test decks yet.' : x.playable ? 'In the random test decks.' : 'Not in the random test decks (needs stats or text).';
+      const play = x.blank ? 'Blank card: name only, not in test decks yet.' : x.retired ? 'Retired by the big item patch: not in new decks (the lessons and old saves still use it).' : x.playable ? 'In the random test decks.' : 'Not in the random test decks (needs stats or text).';
       info += `<div class="i-block"><h3>Card</h3>${row('Type', ui.typeLine(x))}${row('Cost', cost)}${row('Stats', stats)}${row('Play as', x.playAs)}${row('Status', x.status)}<p class="i-meta">${esc(play)}</p></div>`;
       const kws = x.kws.concat(x.kinds).filter((k, j, a) => a.indexOf(k) === j && G.KEYWORDS && G.KEYWORDS[k]);
       if (kws.length) info += `<div class="i-block"><h3>Keywords</h3>${kws.map(k => `<p><b>${esc(k)}:</b> ${esc(G.KEYWORDS[k])}</p>`).join('')}</div>`;
@@ -427,7 +432,7 @@
     const t = ev.target.closest('[data-col]');
     if (!t || !V) return;
     const c = t.dataset.col, st = V.st;
-    if (c === 'stay' || c === 'q' || c === 'min' || c === 'sort' || c === 'blank') return; // clicks inside the dialog or on a field
+    if (c === 'stay' || c === 'q' || c === 'min' || c === 'sort' || c === 'blank' || c === 'retired') return; // clicks inside the dialog or on a field
     if (c === 'closecard') { if (t.classList.contains('scrim') && ev.target !== t) return; closeCard(); return; }
     if (c === 'close') { C.close(); return; }
     if (c === 'open') { V.lastFocus = t.dataset.id; openCard(t.dataset.id); return; }
@@ -436,7 +441,7 @@
     if (c === 'sheet') { setSheet(!V.sheet); return; }
     if (c === 'tab') {
       if (st.tab === t.dataset.v) return;
-      V.st = Object.assign(C.defaults(), { tab: t.dataset.v, sort: t.dataset.v === 'encounters' ? 'chapter' : 'name', blank: st.blank });
+      V.st = Object.assign(C.defaults(), { tab: t.dataset.v, sort: t.dataset.v === 'encounters' ? 'chapter' : 'name', blank: st.blank, retired: st.retired });
       const q = V.root.querySelector('#coll-q'); if (q) q.value = '';
       const sel = V.root.querySelector('select[data-col=sort]');
       sel.innerHTML = C.SORTS[V.st.tab].map(s => `<option value="${s[0]}"${s[0] === V.st.sort ? ' selected' : ''}>${esc(s[1])}</option>`).join('');
@@ -475,6 +480,7 @@
       update();
     }
     if (t.dataset.col === 'blank') { V.st.blank = t.checked; update(); }
+    if (t.dataset.col === 'retired') { V.st.retired = t.checked; update(); }
   }
   function onToggle(ev) {
     const d = ev.target;

@@ -9,7 +9,8 @@
   const L = { id: 'drain', label: 'Lesson 2', title: 'Drain them dry', minutes: 3, AI_NAME: 'AI',
     blurb: 'From a real game: the AI is down to its last Hero. Finish it off, decide whether to go all in, and drain it to 0.',
     learn: ['Win without reaching the loot goal: drain the other player to 0.', 'Kill the last Hero first, then hit the Stash.', 'When going low on loot is safe, and when it isn\'t.'] };
-  L.startOpts = name => ({ scenario: 'drain', names: [name || 'You', L.AI_NAME], tutorial: 2 });
+  L.startOpts = name => ({ scenario: 'drain', names: [name || 'You', L.AI_NAME], tutorial: 2, cardSet: G.LESSON_CARD_SET || '2.7' });
+  L.rules = G.LESSON_RULES; // pinned to 2.7, like Lesson 1 (src/tutorial.js)
 
   // the table: your Heroes and the AI's last one (raw ids: there are two Rix the Ready)
   const FILI = 'u2', MYRIX = 'u7', BANSHEE = 'u26', ASHE = 'u4', AIRIX = 'u47', BRUTE = 'u91', FIREBALL = 'u38';

@@ -7,7 +7,8 @@ const root = path.join(__dirname, '..');
 ['csv', 'data', 'config', 'keywords', 'engine', 'effects', 'bot', 'smartbot', 'ai'].forEach(f => require(path.join(root, 'src', f + '.js')));
 const G = globalThis.Greed;
 const rd = f => fs.readFileSync(path.join(root, 'data', f), 'utf8');
-const db = G.loadData({ cards: rd('cards.csv'), encounters: rd('encounters.csv'), monsters: rd('monsters.csv') });
+// Real games from Nov 29 2026, played on the 2.7-era cards: replay them on that card list (tests/fixtures).
+const db = G.loadData({ cards: fs.readFileSync(path.join(__dirname, 'fixtures', 'cards-2.7.csv'), 'utf8'), encounters: rd('encounters.csv'), monsters: rd('monsters.csv') });
 const fails = [];
 const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) fails.push(msg); };
 

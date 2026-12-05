@@ -6,10 +6,13 @@ const root = path.join(__dirname, '..');
 ['csv', 'data', 'config', 'engine', 'effects', 'bot', 'smartbot'].forEach(f => require(path.join(root, 'src', f + '.js')));
 const G = globalThis.Greed;
 const rd = f => fs.readFileSync(path.join(root, 'data', f), 'utf8');
-const db = G.loadData({ cards: rd('cards.csv'), encounters: rd('encounters.csv'), monsters: rd('monsters.csv') });
+// These checks are the 2.7 cards and rules (frozen copy in tests/fixtures/cards-2.7.csv), so they keep
+// guarding the engine while the live cards change. The big item patch cards are in tests/items.js.
+const db = G.loadData({ cards: fs.readFileSync(path.join(__dirname, 'fixtures', 'cards-2.7.csv'), 'utf8'), encounters: rd('encounters.csv'), monsters: rd('monsters.csv') });
 // startingHeroes 4 puts the listed starters straight into play, so each test controls the board.
 // The Proposed 2.4 switches go back to the 2.3 rules here (these are card checks); they have their own checks below.
-const OLD = { startingHeroes: 4, costPlus: 0, skipEmptyReaction: false, lastHeroRevive: false, roomsBeforeDraw: false, winLoot: 50, guildPerHeroes: 0, roomNewAfterDraw: false };
+const OLD = { startingHeroes: 4, costPlus: 0, skipEmptyReaction: false, lastHeroRevive: false, roomsBeforeDraw: false, winLoot: 50, guildPerHeroes: 0, roomNewAfterDraw: false,
+  encounterIgnoresArmor: true, encounterDamage30: false, stashEquipFree: false };
 const e = G.createEngine(db, OLD);
 const MIDS = ['enc-ambush-at-the-inn', 'enc-local-graveyard', 'enc-watch-house-on-fire', 'enc-the-dark-gates',
   'enc-castle-courtyard', 'enc-madman-s-pathway', 'enc-oozing-hallway', 'enc-slave-pens'];
@@ -56,7 +59,7 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
   equip(s, 1, 'fili-fireforge', 'buckler');
   const gut = uidOf(s, 0, 'gutsmack'), bon = uidOf(s, 1, 'bonnie-big-back'), fili = uidOf(s, 1, 'fili-fireforge');
   s = toReaction(attack(s, gut, bon));
-  const g = find(s, a => a.type === 'cardReaction' && a.mode === 'buckler');
+  const g = find(s, a => a.type === 'cardReaction' && a.mode === 'gearguard');
   check('Guard: Buckler offers to take the hit', !!g, e.legalActions(s).map(a => a.label));
   s = done(e.apply(s, g));
   check('Guard: the guarded Hero takes no damage', tookCombat(s, bon) === 0);
@@ -89,7 +92,7 @@ function clearRooms(s) { [0, 1].forEach(p => { const en = s.players[p].encounter
   equip(s, 1, 'gutsmack', 'tower-shield');
   const bon = uidOf(s, 0, 'bonnie-big-back'), gut = uidOf(s, 1, 'gutsmack'), fili = uidOf(s, 1, 'fili-fireforge');
   s = toReaction(attack(s, bon, fili));
-  s = done(e.apply(s, find(s, a => a.type === 'cardReaction' && a.mode === 'tower-shield')));
+  s = done(e.apply(s, find(s, a => a.type === 'cardReaction' && a.mode === 'gearguard')));
   const took = tookCombat(s, gut);
   check('Tower Shield: Gutsmack takes Bonnie\'s 5 as 3', took === 3, { took });
 }

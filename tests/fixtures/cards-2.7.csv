@@ -1,0 +1,131 @@
+Name,Cost,Type,Subtype,Play As,Class,Tribe,Health,Attack,Armor,Tags,Passive,Free Action,Quick Action,Main Action,Reaction,On Play,On Death,When Attacking,Other Effects,Status,Source,Notes,ID
+Gutsmack,,Hero,,,Warrior,Undead,10,3,5,,"After you stash one of your undead Companions, recover 3 Health to this Hero.",,Pay 1 loot to Rally (3) an undead. That Companion is exhausted at the end of your opponent's turn.,,"When one of your creatures is targeted by a non-spell attack, change the target to an undead creature you control.",,,,,Final,Warrior Handbook,,gutsmack
+Beastman,,Hero,,,Warrior,Beast,10,1,4,,"This Hero gains +2 Attack for each Weapon equipped to it, and has no limit on Weapons.","If this Hero was played this turn, you may Rally (3) a Beast.",,,,,"You may stash one Gear that was equipped to it. If you do, gain 2 loot.",,,Final,Warrior Handbook,Passive reworded in 2.0.,beastman
+Fili Fireforge,,Hero,,,Warrior,Guild: Dwarf,10,3,5,,Gear costs 1 less to play.,,,,Equip a friendly creature as a Free Action.,,,"+1 damage for each Gear equipped to this Hero (none while Disarmed). If it deals damage, you may stash 1 Gear card from your hand.",,Draft,Warrior Handbook,"Equip target: follow-up D (Gear is Heroes only, creature includes Companions). Simplified draft (Nov 29 2026), When Attacking was: ""Gain 1 damage this turn for each Gear equipped to this Hero. If it deals damage this turn, you may stash 1 Gear card from your hand."" Same effect, shorter. Rules 2.6 (Jacob, Nov 30 2026): no Gear bonus while Disarmed.",fili-fireforge
+Rix the Ready,,Hero,,,Warrior,Beast,10,3,5,,,,,,,Equip (2) to this Hero.,Equip (2) another Hero with a Gear card that was attached to this Hero.,,,Final,Warrior Handbook,Tribe set in 2.1.,rix-the-ready
+Bonnie Big Back,,Hero,,,Warrior,Guild: Halfling,10,5,3,,"Each time a card is stashed during your turn, gain 1 Attack until the end of your opponent's turn.",,,Equip (1) to this Hero.,,,,,,Final,Warrior Handbook,Tribe set in 2.1.,bonnie-big-back
+Ashe Nightshade,,Hero,,,Rogue,Undead,10,3,3,,"At the end of Pre-Combat, you may spend 2 loot to play a Companion from your Stash for its cost.",,Stash a card from your hand. Both players lose 2 loot.,,,,Stash up to 2 cards from your hand. Take 2 loot from your opponent for each one.,,,Draft,Core rules,"On Death confirmed in 2.1. Health raised to 10 in 2.3. Simplified draft (Nov 29 2026), On Death was: ""Stash a card from your hand or from Ashe Nightshade. Then, play 2 Undead Companions with the Passive: next time you stash a card, take 2 loot from your opponent, then exhaust this card."" Changed: no more temporary Undead Companions with their own Passive. Same top value (4 loot). Quick Action from Mitch, Nov 30 2026 (was ""Action (Quick or Main TBD)"").",ashe-nightshade
+Werebat,,Hero,,,Rogue,Beast,6,1,2,,"Cannot damage another Hero. Instead, take 1 loot from your opponent for each point of damage it would deal. Counterattacks can't target this Hero.",,,,"When targeted by one or more attacks, you may redirect one of them to a Companion you control.",,,,,Final,Core rules,"Attack 5 to 1 in 2.0. Simplified draft (Nov 29 2026), Passive was: ""Cannot damage another Hero. Instead, take 1 loot from your opponent for each point of damage it would deal. Reactions cannot target this Hero when it attacks a Hero with 1 or fewer Items equipped."" Changed: no longer depends on how many Items the target has.",werebat
+Zed the Ripper,,Hero,,,Rogue,Guild: Human,10,5,5,,,,,,"Lose 2 Health to evade one attack, spell or effect aimed at this Hero this turn.","Gain 1 loot, plus 1 for each other Human Rogue you control. Each of those Rogues takes 1 damage.",,,"Action (Quick or Main TBD): Play a Trap from your hand or Stash, spring it immediately, paying its cost, then take 1 damage. This Trap doesn't count as your 1 Trap for the turn.",Draft,Core rules,"Action type open (R11). On Play confirmed in 2.3. Reaction confirmed in 2.1. Trap cost settled in 2.2 (R29). Health 6 to 10 in 2.3. Simplified draft (Nov 29 2026), On Play was: ""Gain 1 loot, then 1 more loot for each other Human Rogue you have, then all of your Human Rogues other than Zed the Ripper take 1 damage."" Same effect, shorter.",zed-the-ripper
+Worm the Avarice,,Hero,,,Rogue,Beast: Worm,10,3,5,Worm,You may play this card like it's a Trap card. You cannot play it from face-down if you have 4 Heroes in your Party Zone.,,,,,1 Hero has -5 Armor until the end of your turn.,"Become a 2/3 Worm Companion with 5 Health, with the tags: Beast, Worm.",,Attack Action (check): Deal 1 damage to all enemy Heroes. Deals +2 damage if you hit Armor.,Draft,"Mitch, Discord Nov 28 2026",New in 2.3. Questions in R35. Played face down like a Trap counts as your 1 Trap (R35 check).,worm-the-avarice
+Old Tombtongue,,Hero,,,Priest,Undead,10,1,1,,"On your opponent's turn, all your undead gain the Reaction: deal 1 magic damage to a Hero you choose.",,,,,,,,"Action (Quick or Main TBD): Play 2 undead Companions from your Stash for half their combined cost, rounded up.",Draft,Core rules,Action type open. Health raised to 10 in 2.3.,old-tombtongue
+Lizardman,,Hero,,,Priest,Beast,10,4,4,,Potions and Scrolls cost 1 less for each other Beast you control.,,,,Spend up to 3 loot. One Beast gains Health equal to the amount spent.,,,,Action (Quick or Main TBD): Play a Potion or Scroll from your Stash.,Draft,Core rules,Action type open. Health raised to 10 in 2.3.,lizardman
+Luva Lightfist,,Hero,,,Priest,Guild: Dwarf,10,0,4,,Start of turn: all your other Dwarves gain 1 Attack and 1 Armor until the start of your next turn.,,,,Remove all negative effects from a Dwarf Hero or Companion.,,,,"Action (Quick or Main TBD): Spell Attack, Hold Person (3 loot): the target Hero cannot use Reactions until the end of your turn.",Draft,Core rules,Action type open. Health raised to 10 in 2.3.,luva-lightfist
+Banshee of Lady Rose,,Hero,,,Wizard,Undead,10,3,3,,Attack actions cannot target this Hero. Its Armor also works against magic attacks.,,,,,,Stash all Companions bonded to this Hero.,,"Action (Quick or Main TBD): Stash the top 2 cards of your deck. Then play a Spell from your hand or Stash, and Charm any Hero until the start of your next turn.",Draft,Core rules,"Action type open (R11). Bond keyword added in 2.1. Charm fixed by Mitch in 2.3. Health 4 to 10 in 2.3. Simplified draft (Nov 29 2026), Other Effects was: ""Action (Quick or Main TBD): Stash the top 2 cards of your deck, then play a Spell from your hand or Stash. Then Charm any Hero of your choice until the start of your next turn."" Same effect, shorter.",banshee-of-lady-rose
+Phoenix,,Hero,,,Wizard,Beast,10,3,3,,Your fire Spells deal 1 more damage.,,,,,,You may play this card for free.,,"Action (Quick or Main TBD): Spell Attack, In Flames: exhaust a Companion and deal damage equal to its play cost.",Draft,Core rules,Action type open. Health raised to 10 in 2.3.,phoenix
+Morwen,,Hero,,,Wizard,Guild: Elf,10,3,2,,"Spells cost 1 less for every other Elf you control. If a monster is defeated on your opponent's turn, draw 1 card, then exhaust 1.",,,,,,,,Action (Quick or Main TBD): Spell: spend 2 loot and exhaust 2 Spells from your hand. Take another Dungeon Update phase. You do not lose loot if you Flee.,Draft,Core rules,Action type open. Health raised to 10 in 2.3.,morwen
+Ghoul Knight,,Hero,,,Neutral,Undead,10,3,3,,,,,,,Rally.,Rally (2).,,,Draft,"Neutral Cards (Mitch, Nov 30 2026)",Rally with no number pays full cost (like Equip). The build lets you pick a Companion from your Stash or skip.,ghoul-knight
+Ghost Boy,,Hero,,,Neutral,Undead,10,2,4,,"While you control Ghost Girl, gain 2 Attack.",,,,Guard 2.,,,,,Draft,"Neutral Cards (Mitch, Nov 30 2026)","Guard 2 read as: Guard (take a hit meant for another of your creatures, as on Buckler) and this Hero takes 2 less damage that turn, like Tower Shield. Guard is a wording test, not in the doc yet.",ghost-boy
+Ghost Girl,,Hero,,,Neutral,Undead,10,2,2,,You may play Wizard Spells while you control Ghost Girl.,,,,,Play Ghost Boy from your hand or deck if you have room.,,,,Draft,"Neutral Cards (Mitch, Nov 30 2026)",Wizard Spells: any of your Heroes may cast them while Ghost Girl is in play. Ghost Boy comes in like any Hero (you draw a card) and does not count as your Hero for the turn.,ghost-girl
+Lizardman Priest,,Hero,,,Neutral,Beast,10,2,1,,,,,,Heal target creature by 3.,Gain a 4 Health 0/4 Soldier with Guard 1 and Beast.,,,,Draft,"Neutral Cards (Mitch, Nov 30 2026)","Mitch wrote Solider; spelled Soldier here. The Soldier is a token Companion (4 Health, Attack 0, Armor 4). Class left Neutral: is he a Priest?",lizardman-priest
+Turtle Sage,,Hero,,,Neutral,Beast,10,1,5,,You may play Priest Spells while you control Turtle Sage.,,,,,,Becomes an Armor Gear card with +2 Armor. You may attach it to a Hero for 1 loot.,,,Draft,"Neutral Cards (Mitch, Nov 30 2026)","Priest Spells: any of your Heroes may cast them while Turtle Sage is in play. On Death: if you do not attach it, the build treats it as gone (Exhausted).",turtle-sage
+Krag the Crabman,,Hero,,,Neutral,Beast,10,4,4,,,,,,,,,,,Draft,"Neutral Cards (Mitch, Nov 30 2026)",,krag-the-crabman
+Thalwen Redwood,,Hero,,,Neutral,Guild: Elf,10,2,3,,,Once per turn: add any card to your Stash.,,,,,,Play a non-attack Spell from your Stash for its cost.,,Draft,"Neutral Cards (Mitch, Nov 30 2026)",Any card = a card from your hand. Heroes can't be stashed (Proposed 2.7). Non-attack Spell = one that deals no damage; it still needs a Hero who can cast it.,thalwen-redwood
+Bombur Stoutaxe,,Hero,,,Neutral,Guild: Dwarf,10,2,3,,"You may play a 2nd Gear card a turn during your Pre-Combat Phase. If you do, it costs 2 extra loot.",,,,,Add a Gear card from your Exhausted pile to your Stash.,,,,Draft,"Neutral Cards (Mitch, Nov 30 2026)",The 2nd Gear only counts Gear played from your hand (Equip and other Stash plays never count toward the limit).,bombur-stoutaxe
+Pip Cogwhistle,,Hero,,,Neutral,Guild: Gnome,10,2,3,,"You may play Item cards from your Stash during your Pre-Combat Phase. Pip Cogwhistle may have any number of non-Weapon, non-Armor Items attached to him.",,,,,,,,,Draft,"Neutral Cards (Mitch, Nov 30 2026)","Items played from the Stash this way pay full cost and, like other Stash plays, do not count toward your 1 Item a turn.",pip-cogwhistle
+Bree Tealeaf,,Hero,,,Neutral,Guild: Halfling,10,4,1,,"If Bree Tealeaf defeats an opponent's Hero, you may draw a card.",,,,,,,Cannot be targeted by Counterattacks.,,Draft,"Neutral Cards (Mitch, Nov 30 2026)",The draw is automatic in the build (you would always take it).,bree-tealeaf
+Grace Bennett,,Hero,,,Neutral,Guild: Human,10,2,3,,"Your 1st Companion you play each turn grants you 1 loot, and that Companion may attack the turn it is played.",,,,,,,,,Draft,"Neutral Cards (Mitch, Nov 30 2026)","Counts Companions played from your hand or Stash, including Rally.",grace-bennett
+Gladiator,4,Heroic Class,,Free Action,Warrior,,15,4,4,,,,,,,"Put 1 Warrior Gear from your hand and 1 from your Stash on any of your Warrior Heroes, free, as this Hero's Quick Action.",,You may play a Gear card from your hand or Stash for its cost and equip it to this card.,,Final,Warrior Handbook,,gladiator
+Barbarian,4,Heroic Class,,Free Action,Warrior,,15,6,2,,,"Spend Health to gain Attack this turn. Every 2 Health spent gives +1 Attack, up to +5.","Deal half your Attack, rounded down, to two creatures of your choice.",,,,,,,Final,Warrior Handbook,,barbarian
+Wizard Slayer,4,Heroic Class,,Free Action,Warrior,,15,4,4,,,,,,Cancel all effects and damage of one combat Spell your opponent used.,Exhaust an Item equipped to a Wizard.,,Ignore Item effects and triggers on your opponent's Heroes. Your attack does not ignore Armor.,,Final,Warrior Handbook,,wizard-slayer
+Berserker,3,Subclass,,Free Action,Warrior,,,,,,Items no longer give this Hero Armor. Its base Armor is converted into bonus Attack.,,,,,,,,,Final,Warrior Handbook,,berserker
+Runecaster,3,Subclass,,Free Action,Warrior,,,,,,This Hero can use Wizard Spells and Items.,,,,,,,,,Final,Warrior Handbook,,runecaster
+Defender,3,Subclass,,Free Action,Warrior,,,,,,Equip a Shield (any Item with the Shield tag) to this Hero. It loses Counterattack but may use a Shield's Reaction twice in the Reaction Phase.,,,,,,,,,Draft,Warrior Handbook,Which cards get the Shield tag is still to do.,defender
+Cavalier,4,Subclass,,Free Action,Warrior,,,,,,"On play, exhaust a Beast Companion from your Stash. The Hero gains that Beast's Attack and Armor. When this Hero is exhausted, you lose 4 loot instead of 2.",,,,,,,,,Final,Warrior Handbook,,cavalier
+Undead Hunter,3,Subclass,,Free Action,Warrior,,,,,,+2 damage when attacking undead creatures. Undead creatures you control deal 2 less damage when attacking.,,,,,,,,,Final,Warrior Handbook,,undead-hunter
+Blackguard,3,Subclass,,Free Action,Warrior,,,,,,This Hero becomes undead.,,,,,Summon a 3/3 demon token. Damage it deals heals this Hero by the same amount.,,,,Final,Warrior Handbook,,blackguard
+Archer,3,Subclass,,Free Action,Warrior,,,,,,Bows and Crossbows cost 1 less and deal 1 extra damage for this Hero. It can no longer use melee or armor Items.,,,,,,,,,Final,Warrior Handbook,,archer
+Stalker,3,Subclass,,Free Action,Warrior,,,,,,,After the Reaction Phase: Equip (1) a weapon to this Hero and deal damage to the target equal to the weapon's bonus damage.,,,,,,,,Final,Warrior Handbook,,stalker
+Beast Master,3,Subclass,,Free Action,Warrior,,,,,,,,,,,,,Play a Beast costing 1 or less from your Stash for free. It attacks this Hero's target.,,Final,Warrior Handbook,,beast-master
+Battle Axe,2,Item,Gear,Quick Action,Warrior,,,2,,Weapon,,,,,,,,,Stash Action: Equip (1) as a Quick Action.,Final,Warrior Handbook,,battle-axe
+Full-plate,3,Item,Gear,Quick Action,Warrior,,,,3,Armor,,,,,,,,,Stash Action: Equip (1) as a Quick Action.,Final,Warrior Handbook,,full-plate
+Tower Shield,2,Item,Gear,Quick Action,Warrior,,,,1,Shield,,,,,Guard. This Hero takes 2 less damage this turn.,,,,,Final,Warrior Handbook,"Simplified draft (Nov 29 2026), Reaction was: ""When one of your creatures is targeted by a non-spell attack, change the target to this Hero and reduce total damage it takes this turn by 2."" Same effect, now uses the Guard keyword.",tower-shield
+Buckler,0,Item,Gear,Quick Action,Neutral,,,,,Armor,,,,,"Guard: when one of your other creatures is targeted by a non-spell attack, change the target to this Hero.",,,,,Final,Neutral Cards,"Shield tag not decided yet. Simplified draft (Nov 29 2026), Reaction was: ""When one of your creatures is targeted by a non-spell attack, change the target to this Hero."" Same effect, now a keyword.",buckler
+Hide,0,Item,Gear,Quick Action,Neutral,,,,,Armor,,,,,Reduce the damage of an attack against this Hero by 2.,,,,,Final,Neutral Cards,,hide
+Helmet,1,Item,Gear,Quick Action,Neutral,,,,1,Armor,,,,,,,,,,Final,Neutral Cards,,helmet
+Ring Armor,2,Item,Gear,Quick Action,Neutral,,,,2,Armor,,,,,,,,,,Final,Neutral Cards,,ring-armor
+Javelin,1,Item,Gear,Quick Action,Neutral,,,,,Weapon,Ranged.,,,,,,,,Stash Action: Equip (1).,Final,Neutral Cards,,javelin
+Bow,1,Item,Gear,Quick Action,Neutral,,,1,,Weapon,Ranged.,,,,,,,,,Final,Neutral Cards,,bow
+Crossbow,2,Item,Gear,Quick Action,Neutral,,,1,,Weapon,Ranged.,,,,,,,,,Final,Neutral Cards,,crossbow
+Knife,2,Item,Gear,Free Action,Neutral,,,1,,Weapon,,,,,,,,,Stash Action: Equip (2).,Final,Neutral Cards,,knife
+Sickle,1,Item,Gear,Quick Action,Neutral,,,1,,Weapon,,,,,,,,,,Final,Neutral Cards,,sickle
+One-Handed Sword,2,Item,Gear,Quick Action,Neutral,,,2,,Weapon,,,,,,,,,,Final,Neutral Cards,,one-handed-sword
+Whip,0,Item,Gear,Free Action,Neutral,,,,,Weapon,Counterattacks deal +1 damage.,,,,,,,,,Final,Neutral Cards,"Simplified draft (Nov 29 2026), Passive was: ""+1 damage when using a Reaction."" Same effect (Counterattack is the only Reaction that deals damage).",whip
+Spear,2,Item,Gear,Quick Action,Neutral,,,1,,Weapon,Counterattacks deal +2 more damage.,,,,,,,,,Final,Neutral Cards,"Simplified draft (Nov 29 2026), Passive was: ""+2 more damage when using a Reaction."" Same effect.",spear
+Flint and Steel,1,Item,Tool,Free Action,Neutral,,,,,,,"Exhaust an Item from your Stash, draw a card, then stash 1 card from your hand.",,,,,,,,Final,Neutral Cards,,flint-and-steel
+Sewing Needle,3,Item,Tool,Free Action,Neutral,,,,,,,"Exhaust 2 Companions from your Party Zone and/or Stash, then put an exhausted Companion into your Party Zone for free.",,,,,,,,Final,Neutral Cards,,sewing-needle
+Smithing Hammer,2,Item,Tool,Reaction,Neutral,,,,,,,,,,Restore all Armor on a chosen Hero before combat damage.,,,,,Final,Neutral Cards,,smithing-hammer
+Backpack,0,Item,Simple item,Free Action,Neutral,,,,,,,Stash a card from your hand.,,,,,,,,Final,Neutral Cards,,backpack
+Belt Pouch,1,Item,Simple item,Free Action,Neutral,,,,,,,Stash an Item from your Party Zone.,,,,,,,,Final,Neutral Cards,,belt-pouch
+Bell,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,bell
+Candle,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,candle
+Glass Bottle,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,glass-bottle
+Lantern,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,lantern
+Magnifying Glass,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,magnifying-glass
+War Drums,,Item,Simple item,Quick Action,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,war-drums
+Lute,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,lute
+Rope,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,rope
+Soap,,Item,Simple item,Quick Action,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,soap
+Wineskin,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,wineskin
+Boots,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,boots
+Tabard,,Item,Simple item,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,tabard
+Butter,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,butter
+Eggs,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,eggs
+Rice,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,rice
+Beer,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,beer
+Cheese,,Item,Consumable,,Neutral,,,,,,,,,,,,,,,Blank,Neutral Cards,,cheese
+Ghost Bat,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,ghost-bat
+Haunted Boulder,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,haunted-boulder
+Zombie Cat,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,zombie-cat
+Hollow Sisters,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,hollow-sisters
+Tiny Abomination,,Companion,,,,Undead,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,tiny-abomination
+Zombie,1,Companion,,,,Undead,3,1,0,,,,,,,,,,,Placeholder,Claude placeholder (Nov 29 2026),"Placeholder for Mitch to rewrite. Plain Undead body so Gutsmack, Ashe, Old Tombtongue and Undead Hunter have something to work with. 1 loot = 1 Attack (Health isn't priced in the guide). Undead: can be played from your Stash with a Priest or Wizard.",zombie
+Lynx Medic,2,Companion,,,,Beast,3,1,0,,,,,,,Heal 3 damage from one of your Heroes.,,,,Placeholder,Claude placeholder (Nov 29 2026),"Placeholder for Mitch to rewrite. Beast for Beastman's Rally, Cavalier and Beast Master. 1 Attack = 1 loot, the heal is the second loot.",lynx-medic
+Chameleon,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,chameleon
+The Mole Twins,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,the-mole-twins
+Giant Spider,3,Companion,,,,Beast,5,2,1,,,,,,,,,,,Placeholder,Claude placeholder (Nov 29 2026),Placeholder for Mitch to rewrite. Bigger Beast body for Cavalier (it gains the Beast's Attack and Armor). 2 Attack + 1 Armor = 3 loot.,giant-spider
+Drill Worm,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,drill-worm
+Toad Knight,,Companion,,,,Beast,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,toad-knight
+Jester,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,jester
+Light Bearer,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,light-bearer
+Thumper,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,thumper
+Footmen,2,Companion,,,,Guild: Human,4,1,1,,,,,,,,,,,Placeholder,Claude placeholder (Nov 29 2026),"Placeholder for Mitch to rewrite. Guild: Human, so it counts for Guild loot and Zed. 1 Attack + 1 Armor = 2 loot.",footmen
+Squire,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,squire
+Brewmaster,,Companion,,,,Guild,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,brewmaster
+Stone Troll Witch,,Companion,,,,Neutral,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,stone-troll-witch
+Excited Miner,,Companion,,,,Neutral,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,excited-miner
+Cloak,,Item,Gear,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,cloak
+Hand Crossbow,,Item,Gear,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,hand-crossbow
+Twin Daggers,,Item,Gear,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,twin-daggers
+Robes,,Item,Gear,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,robes
+Spirit Staff,,Item,Gear,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,spirit-staff
+Crown,,Item,Gear,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,crown
+Wand,,Item,Gear,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,wand
+Orb,,Item,Gear,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,orb
+Amulet,,Item,Gear,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,amulet
+Sword,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,sword
+Shield,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,shield
+Bag of Holding,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,bag-of-holding
+Fancy Hat,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fancy-hat
+Armor,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,armor
+Ring,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,ring
+Fancy Bowtie,,Item,Gear,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fancy-bowtie
+Shadow Step,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,shadow-step
+Dismantle,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,dismantle
+Poison Strikes,1,Spell,,Quick Action,Rogue,,,,,,,,Poison an enemy Hero or Companion until the end of their next turn.,,,,,,,Placeholder,Claude placeholder (Nov 29 2026),Placeholder for Mitch to rewrite. Cast by a Rogue. Poisoned: 1 magic damage every time it takes an action.,poison-strikes
+Fan of Knives,,Spell,,,Rogue,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,fan-of-knives
+Smash,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,smash
+Spell Deflect,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,spell-deflect
+Thorn Armor,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,thorn-armor
+Troll's Blood,,Spell,,,Warrior,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,troll-s-blood
+Heal,2,Spell,,Quick Action,Priest,,,,,,,,Remove 4 damage from one of your Heroes.,,,,,,,Placeholder,Claude placeholder (Nov 29 2026),Placeholder for Mitch to rewrite. Cast by a Priest.,heal
+Resurrection,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,resurrection
+Bless,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,bless
+Soul Bond,,Spell,,,Priest,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,soul-bond
+Cone of Cold,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,cone-of-cold
+Fireball,3,Spell,,Main Action,Wizard,,,,,Fire,,,,"For every 5 more loot your opponent has over you, deal 1 damage to all Heroes.",,,,,,Draft,"Mitch, Nov 30 2026 (was a Claude placeholder, Nov 29 2026)","From Mitch, Nov 30 2026. Was the placeholder: Quick Action, deal 3 magic damage to a creature. All Heroes = yours and your opponent's (doc: Targeting). The build counts the loot gap after you pay for Fireball, and the damage is magic (it is a Spell). Fire tag, so Phoenix adds 1.",fireball
+Shocking Grasp,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,shocking-grasp
+Haste,,Spell,,,Wizard,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,haste
+Disengage,,Spell,,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,disengage
+Rest,,Spell,,,Neutral,,,,,,,,,,,,,,,Blank,Dragon's Hoard list,,rest
+Rusty Bear Trap,2,Trap,,,Neutral,,,,,,,,,,,Deal 3 damage to one attacking creature.,,,,Placeholder,Claude placeholder (Nov 29 2026),"Placeholder for Mitch to rewrite. New name, Mitch has no Traps yet. Set face down for free, pay 2 when you spring it in your opponent's Reaction Phase. The damage lands with combat damage.",rusty-bear-trap
