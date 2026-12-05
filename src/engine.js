@@ -803,10 +803,10 @@
         const o = s.objs[h];
         const sub = o.subclass ? def(s, o.subclass).id : null;
         if (gd.cls && gd.cls !== 'Neutral' && !hasClass(s, h, gd.cls) && !(sub === 'runecaster' && gd.cls === 'Wizard')) return false;
-        // Swapping a copy for a copy (same card already in that slot, slot full) changes nothing: not offered,
-        // so free 0-cost Gear can't loop forever.
+        // Equip from Stash swapping a copy for a copy (same card already in that slot, slot full) changes
+        // nothing: not offered, so free 0-cost Gear can't loop forever. From hand it is still allowed.
         const slot = (gd.tags || []).find(t => (cfg.oneTrinket ? ['Weapon', 'Armor', 'Shield', 'Trinket'] : ['Weapon', 'Armor', 'Shield']).includes(t));
-        if (slot && (o.gear || []).some(g => def(s, g).id === gd.id) && (o.gear || []).filter(g => (def(s, g).tags || []).includes(slot)).length >= slotLimit(s, h, slot)) return false;
+        if (fromStash && slot && (o.gear || []).some(g => def(s, g).id === gd.id) && (o.gear || []).filter(g => (def(s, g).tags || []).includes(slot)).length >= slotLimit(s, h, slot)) return false;
         const act = equipAction(gd, fromStash);
         if (act === 'quick' && !canQuick(s, h)) return false;
         if (act === 'main' && !canMain(s, h)) return false;
