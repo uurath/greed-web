@@ -30,6 +30,8 @@
     swords: `<g transform="rotate(40 12 12)">${DAG}</g><g transform="rotate(-40 12 12)">${DAG}</g>`,
     drop: '<path d="M12 2.2c-.4.6-7 8.4-7 13.1A7 7 0 0 0 19 15.3c0-4.7-6.6-12.5-7-13.1z"/>',
     shield: '<path d="M12 2l8 3v6.2c0 5-3.4 8.9-8 10.8-4.6-1.9-8-5.8-8-10.8V5z"/>',
+    shieldBroken: '<path transform="translate(-.8 .3) rotate(-5 12 12)" d="M12 2L4 5v6.2c0 5 3.4 8.9 8 10.8l.8-4.2-2-3.6 2.4-3.6-2.4-3.8z"/><path opacity=".6" transform="translate(.9 .7) rotate(6 12 12)" d="M12 2l-1.2 4.8 2.4 3.8-2.4 3.6 2 3.6L12 22c4.6-1.9 8-5.8 8-10.8V5z"/>',
+    pack: '<path d="M9.2 2h5.6c1 0 1.7.8 1.7 1.7V6h-1.9V3.9H9.4V6H7.5V3.7C7.5 2.8 8.2 2 9.2 2z"/><path d="M7 5.5h10a4 4 0 0 1 4 4V20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.5a4 4 0 0 1 4-4z"/><path fill="rgba(0,0,0,.42)" d="M4.6 9.6A2.6 2.6 0 0 1 7.2 7h9.6a2.6 2.6 0 0 1 2.6 2.6v2.6c-2.2 1.3-4.7 2-7.4 2s-5.2-.7-7.4-2z"/><rect x="10.8" y="11.6" width="2.4" height="3.6" rx=".6"/><path fill="rgba(0,0,0,.42)" d="M7 16.6h10v3a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z"/>',
     skull: '<path fill-rule="evenodd" d="M12 2.5c-4.7 0-8 3.3-8 7.6 0 2.6 1.2 4.4 3 5.5v3.2c0 .9.7 1.7 1.6 1.7h6.8c.9 0 1.6-.8 1.6-1.7v-3.2c1.8-1.1 3-2.9 3-5.5 0-4.3-3.3-7.6-8-7.6zm-3.2 6.7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6.4 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 14l-1.2 2.2h2.4z"/>',
     chest: '<path d="M3 10.5h18v9c0 .8-.7 1.5-1.5 1.5h-15c-.8 0-1.5-.7-1.5-1.5z"/><path opacity=".7" d="M5 4h14a2 2 0 0 1 2 2v3.5H3V6a2 2 0 0 1 2-2z"/>',
     deck: '<rect x="7" y="2.5" width="13" height="17" rx="2" opacity=".5"/><rect x="4" y="4.5" width="13" height="17" rx="2"/>',
@@ -930,7 +932,7 @@
     const s = S(), e = E();
     const actor = e.actor(s);
     const pi = PHASE_ORDER.indexOf(s.phase);
-    const phases = PHASE_ORDER.map((ph, i) => `<span class="ph${ph === s.phase ? ' now' : i < pi ? ' done' : ''}" title="${esc(G.PHASE_NAMES[ph])}">${esc(G.PHASE_NAMES[ph])}</span>`).join('');
+    const phases = PHASE_ORDER.map((ph, i) => `<span class="ph ph-${ph}${ph === s.phase ? ' now' : i < pi ? ' done' : ''}" title="${esc(G.PHASE_NAMES[ph])}">${esc(G.PHASE_NAMES[ph])}</span>`).join('');
     const botTurn = remoteTurn(actor);
     let acts = '';
     if (!s.winner && !s.pending && !botTurn) {
@@ -951,7 +953,7 @@
     }
     const pv = (!botTurn && !s.winner) ? previewNow() : null;
     const pvLine = pv ? `<div class="mid-pv" title="What the rest of this turn does if nobody reacts">${ic('skull')}<span><b>End Phase:</b> ${esc(previewText(pv, true))}</span></div>` : '';
-    return `<div class="midbar${alarm ? ' alarm' : ''}">
+    return `<div class="midbar ph-${esc(s.phase)}${alarm ? ' alarm' : ''}">
       <span class="turn-no">Turn ${s.turn}</span>
       <div class="phases" aria-label="Phase: ${esc(G.PHASE_NAMES[s.phase])}">${phases}</div>
       <div class="mid-msg" aria-live="polite">${msg}</div>
@@ -1081,7 +1083,7 @@
         if (why) info += `<p class="note why-not">Can't play it now. ${esc(why)}</p>`;
         if (o.conds) {
           const st = e.stats(s, id), hp = e.health(s, id), arm = e.armorNow(s, id);
-          info += `<div class="i-block"><h3>Now</h3><div class="statline"><span class="s-atk">${ic('dagger')} ${st.attack} Attack</span><span class="s-arm">${ic('shield')} ${arm} / ${st.armorMax} Armor</span><span class="s-hp">${ic('drop')} ${Math.max(0, hp)} / ${st.maxHealth} Health</span>${st.ranged ? '<span>Ranged</span>' : ''}</div>
+          info += `<div class="i-block"><h3>Now</h3><div class="statline"><span class="s-atk">${ic('dagger')} ${st.attack} Attack</span><span class="s-arm${arm < st.armorMax ? ' broken' : ''}">${ic(arm < st.armorMax ? 'shieldBroken' : 'shield')} ${arm} / ${st.armorMax} Armor</span><span class="s-hp">${ic('drop')} ${Math.max(0, hp)} / ${st.maxHealth} Health</span>${st.ranged ? '<span>Ranged</span>' : ''}</div>
             ${G.board.statSheet(id)}
             ${o.used && (o.used.main || o.used.quick || o.used.reaction) ? `<p class="note">Used this turn: ${[o.used.main && 'Main', o.used.quick && 'Quick', o.used.reaction && 'Reaction'].filter(Boolean).join(', ')}</p>` : ''}
             ${o.entered === s.turn && s.turn > 0 ? '<p class="note">Came in this turn: no Main Action yet.</p>' : ''}</div>`;
@@ -1415,8 +1417,9 @@
       </main>
       ${trayHTML()}
       ${canSeeHand(handOwner()) ? handHTML(handOwner()) : ''}
+      <svg id="arrows" aria-hidden="true"></svg>
     </div>
-    <svg id="arrows" aria-hidden="true"></svg><div class="preview" hidden></div><div class="peek" hidden></div>
+    <div class="preview" hidden></div><div class="peek" hidden></div>
     ${bannerHTML()}${drawerHTML()}${G.board.recapHTML()}${G.board.stashViewHTML()}${inspectHTML()}${winHTML()}${coachModal()}${confirmHTML()}${netLostHTML()}<div id="fx" aria-hidden="true"></div>`;
     postRender();
     runFx(rects);

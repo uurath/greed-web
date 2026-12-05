@@ -89,7 +89,7 @@
     const names = P.stash.map(u => e.nameOf(s, u)).join(', ');
     return `<button class="stashbox${tgt}${can}${n ? '' : ' empty'}" data-ui="pile" data-zone="stash" data-p="${p}" data-stashp="${p}" title="Stash (face up). Tap to open"
       aria-label="${esc(P.name)}'s Stash, ${n} card${n === 1 ? '' : 's'} face up${n ? ': ' + esc(names) : ''}">
-      <span class="sb-head">${K.ic('chest')}<b>${n}</b><span class="pl">Stash</span></span>
+      <span class="sb-head">${K.ic('pack')}<b>${n}</b><span class="pl">Stash</span></span>
       <span class="sb-cards" data-n="${Math.min(n, 6)}">${minis || '<span class="sb-empty">empty</span>'}</span>
       ${n > show.length ? `<span class="sb-more">+${n - show.length}</span>` : ''}</button>`;
   };
@@ -108,7 +108,7 @@
     const mine = K.canAct(p);
     const note = !P.stash.length ? 'Empty.' : mine && P.stash.some(u => app.srcCount[u]) ? 'Face up. Pick a move under a card, or tap a card to read it.' : 'Face up, so both players can see these. Tap a card to read it.';
     return `<div class="scrim center sv-scrim" data-ui="closestash"><div class="stashview" role="dialog" aria-modal="true" aria-label="${esc(P.name)}'s Stash" data-stop="1">
-      <div class="sv-head"><h2>${K.ic('chest')} ${esc(P.name)}'s Stash <small>${P.stash.length} card${P.stash.length === 1 ? '' : 's'}</small></h2>
+      <div class="sv-head"><h2>${K.ic('pack')} ${esc(P.name)}'s Stash <small>${P.stash.length} card${P.stash.length === 1 ? '' : 's'}</small></h2>
         <button class="btn icon" data-ui="closestash" aria-label="Close">${K.ic('x')}</button></div>
       <p class="note">${note}</p><div class="sv-grid">${items}</div></div></div>`;
   };
@@ -144,7 +144,7 @@
     const armExtra = arm < T.armorMax ? `<li class="sp-hurt"><span>Broken this round (back at Armor Up)</span><b>−${T.armorMax - arm}</b></li>` : '';
     const hpExtra = hp < T.maxHealth ? `<li class="sp-hurt"><span>Damage taken</span><b>−${T.maxHealth - hp}</b></li>` : '';
     let h = `<div class="statsheet">${rowHTML(sp, 'attack', 'Attack', 'dagger', T.attack, null, atkExtra)}`;
-    if (T.armorMax || sp.parts.some(x => x.armor)) h += rowHTML(sp, 'armor', 'Armor', 'shield', arm, T.armorMax, armExtra);
+    if (T.armorMax || sp.parts.some(x => x.armor)) h += rowHTML(sp, 'armor', 'Armor', arm < T.armorMax ? 'shieldBroken' : 'shield', arm, T.armorMax, armExtra);
     h += rowHTML(sp, 'health', 'Health', 'drop', hp, T.maxHealth, hpExtra);
     if (T.ranged) h += '<p class="ss-note">Ranged</p>';
     const att = [].concat(o.subclass ? [o.subclass] : [], o.gear || []);
@@ -167,7 +167,7 @@
     const s = S(), e = E(), T = sp.total;
     const why = k => { const m = sp.parts.slice(1).filter(x => x[k]); return m.length ? ` (${sp.parts[0][k] || 0} ${m.map(x => sgn(x[k])).join(' ')})` : ''; };
     const bits = [`${K.ic('dagger')}${T.attack}${why('attack')}`];
-    if (T.armorMax) bits.push(`${K.ic('shield')}${e.armorNow(s, uid)}/${T.armorMax}${why('armor')}`);
+    if (T.armorMax) { const an = e.armorNow(s, uid); bits.push(`${K.ic(an < T.armorMax ? 'shieldBroken' : 'shield')}${an}/${T.armorMax}${why('armor')}`); }
     bits.push(`${K.ic('drop')}${Math.max(0, e.health(s, uid))}/${T.maxHealth}${why('health')}`);
     return `<span class="t-stats">${bits.map(b => `<span>${b}</span>`).join('')}</span>`;
   };

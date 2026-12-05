@@ -148,6 +148,7 @@ Engine behaviour worth knowing: a prompt with only one option (a lone "No", or a
 - `node tests/online.js 60` and `node tests/ui-online.js`: online play (see Online play below).
 - `node tests/replays.js`: real games kept as regression tests (`tests/replays/`). Jacob's vs AI game from Nov 29 2026 plays back to turn 10, then checks the Ritual Knife prompt (keep or exhaust, both players, the 2-exhaust cap) and that the AI Flees Den of Scattered Bones on turn 7 instead of losing its last Hero. His second game plays back to the win, including the AI's 4 Cave Troll picks.
 - `node tests/ui-hand.js`: the hand carousel keeps its place (hotfix Dec 1 2026), on a short phone screen (390x664) and desktop: a redraw, a move and a draw leave the hand on the card you were looking at, and Lesson 1 plays through by tapping only what glows (step 11's Rix is on screen without scrolling yourself).
+- `node tests/ui-visuals.js`: Sarah's look notes (Dec 2026), on a 390x664 phone and desktop, by playing Lesson 1: the suggested target keeps its red ring and only gets the green star (step 14); attack arrows sit inside the table under the turn bar, lesson box, tray and hand (step 16); broken Armor is a dark split shield (step 21); every phase has its own colour (Start green, Draw blue, Dungeon Update purple, Pre-Combat orange, Combat red, Reaction teal, End gold); the Stash icon is a backpack.
 - `node tests/ui-smoke.js`: opens the built page in a headless browser at desktop and phone size, clicks random moves, takes screenshots.
 
 ## Play vs AI (`src/ai.js`)
