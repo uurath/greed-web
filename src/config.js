@@ -1,8 +1,8 @@
-// Greed rules config. Numbers from the rules doc (2.7), the 2.2 rulings as
+// Greed rules config. Numbers from the rules doc (2.7, plus the Proposed 3.0 big item patch switches), the 2.2 rulings as
 // switches, and sim-test knobs. Defaults always match the doc. Flip one from the
 // Rules flags screen to test the other answer.
 (function (G) {
-  G.RULES_VERSION = '2.7';
+  G.RULES_VERSION = '3.0 draft';
 
   // [key, default, label, group, note]
   const FLAGS = [
@@ -28,6 +28,10 @@
     ['heroesNoStash', true, 'Heroes can\'t be stashed', 'Rules 2.7', 'Mitch and Jacob, Nov 30 2026. Off = any card can be stashed'],
     ['exhaustPlayCost', true, 'Draw Phase exhaust pays half the card\'s cost to play (printed + the cost test, before discounts) instead of half its printed cost', 'Rules 2.7', 'Mitch and Jacob, Nov 30 2026: a card that shows 4 should give 2. Off = half the printed cost (the 2.6 doc)'],
     ['neutralHeroes', true, 'Random test decks include Mitch\'s 11 Neutral Heroes', 'Rules 2.7', 'From the Neutral Cards doc, Nov 30 2026. Off = the 15 class Heroes only (old saves and replays deal the same decks)'],
+    // Proposed 3.0: Mitch's big item patch (Dec 2026). Not in the rules doc until Jacob approves.
+    ['encounterDamage30', true, 'Encounter damage: Mitch\'s Dec 1 numbers from the doc (Inns 5, Orc Brute 3, Zombies 3, Orcs 4, Ogre 8, Worgs 4, Cube 4)', 'Proposed 3.0', 'From Mitch, Dec 1 2026 (edited in the doc, not logged yet). Off = the 2.7 numbers (3, 2, 2, 3, 6, 3, 2)'],
+    ['stashEquipFree', true, 'Equip from your Stash is a Free Action (the Equip keyword), even for Gear played from hand as a Quick Action', 'Proposed 3.0', 'How the doc reads the Equip keyword. Off = Equip from Stash takes the card\'s own action, like the 2.7 build did. Open question for Mitch (R38)'],
+    ['oneTrinket', false, 'Each Hero can equip only 1 Trinket', 'Proposed 3.0', 'The doc limits Weapon, Armor and Shield only, so Trinkets have no limit. Open question for Mitch (R38)'],
     ['startHand', 7, 'Opening hand size', 'Rules 2.3', 'Setting up'],
     ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.3', 'Decks and zones'],
     ['heroDeathLoss', 2, 'Loot lost when your Hero dies', 'Rules 2.3', 'End Phase'],
@@ -36,7 +40,7 @@
     ['fleeLoss', 3, 'Loot lost when you Flee', 'Rules 2.3', 'Keywords: Flee'],
     ['stashHitLoss', 3, 'Loot lost per hit on an undefended Stash', 'Rules 2.3', 'Combat Phase'],
     ['counterattackCost', 2, 'Counterattack cost (loot)', 'Rules 2.3', 'Card types: Hero'],
-    ['encounterIgnoresArmor', true, 'Encounter damage ignores Armor (testing)', 'Rules 2.3', 'Stats: Armor, marked Testing only'],
+    ['encounterIgnoresArmor', false, 'Encounter damage ignores Armor (testing)', 'Proposed 3.0', 'Off from the big item patch: Mitch, Nov 30 2026, "monsters dont ignore armor" (Jacob agreed in Discord). On = the 2.7 doc (Stats: Armor, Testing only)'],
     ['blankHeroCost', 0, 'Cost used for Heroes (their cost is blank)', 'Rules 2.3', 'Hero costs are on hold until the other classes are built'],
     // Settled in 2.2 (Mitch, Nov 28 2026). Kept as switches so old replays and A/B tests still work.
     ['R28_soldierHealth', 1, 'Slave Pens Human Soldier Health (R28)', 'Rulings (2.2 and 2.3)', 'Settled 2.2: Soldiers are 1/1/1'],
@@ -60,7 +64,7 @@
     ['gap_usedItemsExhaust', true, 'Gap: non-Gear Items are Exhausted after use (off = Stash)', 'Doc is silent', ''],
   ];
   // A save from before a switch existed replays with the rule it was played under.
-  G.LEGACY_DEFAULTS = { startingHeroes: 4, mulligan: false, mulliganByChoice: false, roomsBeforeDraw: false, lastHeroRevive: false, costPlus: 0, skipEmptyReaction: false, mulliganCancel: true, guildPerHeroes: 0, roomNewAfterDraw: false, uniqueHeroes: false, heroesNoStash: false, exhaustPlayCost: false, neutralHeroes: false };
+  G.LEGACY_DEFAULTS = { startingHeroes: 4, mulligan: false, mulliganByChoice: false, roomsBeforeDraw: false, lastHeroRevive: false, costPlus: 0, skipEmptyReaction: false, mulliganCancel: true, guildPerHeroes: 0, roomNewAfterDraw: false, uniqueHeroes: false, heroesNoStash: false, exhaustPlayCost: false, neutralHeroes: false, encounterDamage30: false, stashEquipFree: false };
   G.CONFIG_FLAGS = FLAGS.map(([key, def, label, group, note]) => ({ key, def, label, group, note }));
   G.defaultConfig = function () {
     const c = { rulesVersion: G.RULES_VERSION };

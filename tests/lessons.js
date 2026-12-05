@@ -5,11 +5,11 @@
 // Run: node tests/lessons.js
 const path = require('path');
 const { G, db } = require('./balance.js');
-['ai', 'tutorial', 'lesson-drain'].forEach(f => require(path.join(__dirname, '..', 'src', f + '.js')));
+['ai', 'lesson-cards', 'tutorial', 'lesson-drain'].forEach(f => require(path.join(__dirname, '..', 'src', f + '.js')));
 
 const fails = [];
 const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) fails.push(msg); };
-const e = G.createEngine(db, {});
+const e = G.createEngine(db, Object.assign({}, G.LESSON_RULES)); // the lessons play the 2.7 rules and cards
 
 function play(L, picks, level) {
   let s = e.newGame(L.startOpts('Jacob'));

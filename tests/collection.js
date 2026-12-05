@@ -12,14 +12,17 @@ function check(name, ok, info) {
   if (ok) { passes++; console.log('ok  ', name); } else { fails++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); }
 }
 const st = o => Object.assign(C.defaults(), o);
-const all = Object.values(db.cards), nonBlank = all.filter(c => !c.blank);
+const all = Object.values(db.cards), nonBlank = all.filter(c => !c.blank && !c.retired), retired = all.filter(c => c.retired && !c.blank);
 const ids = list => list.map(x => x.id);
 
 // what each tab shows
 check('every card is in the collection', items.cards.length === all.length, [items.cards.length, all.length]);
 check('every Encounter is in the collection', items.encounters.length === Object.keys(db.encounters).length);
-check('blank cards are hidden by default', C.query(items, st()).length === nonBlank.length, C.query(items, st()).length);
-check('"show blank cards" shows all of them', C.query(items, st({ blank: true })).length === all.length);
+check('blank and retired cards are hidden by default', C.query(items, st()).length === nonBlank.length, C.query(items, st()).length);
+check('"show blank cards" adds the blanks', C.query(items, st({ blank: true })).length === all.length - retired.length);
+check(`"show retired cards" adds the ${retired.length} retired Items`, retired.length > 5 && C.query(items, st({ retired: true })).length === nonBlank.length + retired.length);
+check('both boxes show every card', C.query(items, st({ blank: true, retired: true })).length === all.length);
+check('retired=1 survives the address', C.fromHash(C.toHash(st({ retired: true }))).retired === true);
 
 // filters: OR inside a group, AND across groups
 const heroes = all.filter(c => c.type === 'Hero' && !c.blank).length;
