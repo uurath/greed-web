@@ -5,13 +5,14 @@
 const path = require('path');
 const { G, db } = require('./balance.js');
 require(path.join(__dirname, '..', 'src', 'ai.js'));
+require(path.join(__dirname, '..', 'src', 'lesson-cards.js'));
 require(path.join(__dirname, '..', 'src', 'tutorial.js'));
 const T = G.tutorial;
 
 const fails = [];
 const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) fails.push(msg); };
 
-const e = G.createEngine(db, {});
+const e = G.createEngine(db, Object.assign({}, T.rules)); // the lessons play the 2.7 rules and cards
 const CHOICES = T.steps.filter(st => st.kind === 'choice').map(st => st.id);
 // Play the lesson the way the coach asks. picks[id] = which option to take at each choice step.
 function play(picks, quiet) {

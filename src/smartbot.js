@@ -4,6 +4,11 @@
 (function (G) {
   const VAL_KILL_HERO = 6; // they lose 3, you gain 3
 
+  // Rough worth (in loot) of Gear text the stat sum misses: big item patch, from Mitch, Dec 2026
+  const GEAR_EXTRA = { 'hide-armor': 1, 'steel-breastplate': 3, 'buckler': 0.5, 'wooden-shield': 0.4, 'steel-shield': 0.7, 'lantern-shield': 0.2,
+    'whip': 0.5, 'morning-star': 1, 'ancient-doubloon': 1.2, 'smithing-hammer': 1.2, 'jack-of-all-bracelet': 0.3, 'mother-s-amulet': 1.2,
+    'tower-shield': 0.5, 'shadow-hide': 1, 'main-gauche': 0.8, 'cloak-of-sabotage': 0.4, 'radiation-robes': 1, 'chalice-of-the-gods': 0.4,
+    'flail-of-light': 0.8, 'corrupted-egg': 1.5, 'cloak-of-zero': 1.6, 'deflecting-orb': 1, 'hide': 1, 'spear': 0.8 };
   function mk(engine, opts) {
     opts = Object.assign({ style: 'balanced', reserve: 4, fleeRatio: 3 }, opts || {});
     const A = engine.api;
@@ -44,22 +49,30 @@
       const armW = engine.cfg.encounterIgnoresArmor ? 0.5 : 0.9;
       let v = (d.attack || 0) * 1.2 + (d.armor || 0) * armW;
       if (!d.attack && !d.armor) v = d.ranged ? 0.8 : 0.3; // Reactions / Ranged only
+      v += (GEAR_EXTRA[d.id] || 0);
+      if (d.id === 'war-standard') v += 1.1 * A.partyCreatures(s, p).filter(u => A.alive(s, u)).length;
+      if (d.id === 'pocket-pistol') v += 2.5; // a 2nd attack and Raid 2 a hit
+      if (d.id === 'staff-of-swiftness' || d.id === 'mana-gem') v += s.players[p].hand.concat(s.players[p].stash).filter(u => A.def(s, u).type === 'Spell').length * 0.4;
       const hd = A.def(s, host);
       if (hd.id === 'beastman' && d.tags.includes('Weapon')) v += 2.4;
-      if (hd.id === 'fili-fireforge') v += 1.2;
       const o = s.objs[host];
-      const slot = d.tags.find(t => ['Weapon', 'Armor', 'Shield'].includes(t));
-      if (slot && !(hd.id === 'beastman' && slot === 'Weapon')) {
+      const slots = engine.cfg.oneTrinket ? ['Weapon', 'Armor', 'Shield', 'Trinket'] : ['Weapon', 'Armor', 'Shield'];
+      const slot = d.tags.find(t => slots.includes(t));
+      const pelt = slot === 'Weapon' && (o.gear || []).some(g => A.def(s, g).id === 'wolf-pelt-backpack');
+      if (slot && !(hd.id === 'beastman' && slot === 'Weapon') && !(pelt && (o.gear || []).filter(g => A.def(s, g).tags.includes('Weapon')).length < 2)) {
         const old = (o.gear || []).map(g => A.def(s, g)).find(g => g.tags.includes(slot));
-        if (old) v -= (old.attack || 0) * 1.2 + (old.armor || 0) * armW + 0.3;
-      }
+        if (old && old.id === d.id) return -1; // swapping a copy for a copy does nothing (and 0-cost Gear could loop forever)
+        if (old) v -= (old.attack || 0) * 1.2 + (old.armor || 0) * armW + 0.3 + (GEAR_EXTRA[old.id] || 0);
+        else if (hd.id === 'fili-fireforge') v += 1.2; // Fili's Gear bonus only counts for a new piece
+      } else if (hd.id === 'fili-fireforge') v += 1.2;
+      if (d.id === 'wolf-pelt-backpack') v += (o.gear || []).some(g => A.def(s, g).tags.includes('Weapon')) ? 0.6 : -0.2;
       // prefer Heroes with more Health left (they live to use it)
       v *= Math.min(1, A.health(s, host) / 6);
       return v;
     }
     function playValue(s, p, a) {
       const d = A.def(s, a.uid), P = s.players[p];
-      const c = Math.max(0, A.cost(s, a.uid, p) - (a.type === 'stashPlay' && d.stashEquip ? d.stashEquip.x : 0));
+      const c = Math.max(0, A.cost(s, a.uid, p) - (a.type === 'stashPlay' && d.stashEquip ? d.stashEquip.x : 0) - (a.type === 'stashPlay' && d.stashPlay ? d.stashPlay.x : 0));
       if (P.loot - c < opts.reserve && c > 0) return -99;
       let v = -99;
       if (d.type === 'Hero') v = 3 + (d.health || 0) / 3; // free body, draws a card
@@ -81,6 +94,10 @@
         v = (d.attack || 0) * 0.9 + (d.armor || 0) * 0.5 + (d.health || 0) * 0.15 - c * 0.8;
         if (hasLive(s, p, 'grace-bennett') && !(s.flags.grace && s.flags.grace[p])) v += 1;
       } else if (d.id === 'fireball') v = fireballValue(s, p, a, c);
+      else if (d.type === 'Trap') v = G.handlers.cards[d.id] && G.handlers.cards[d.id].onSpring ? 0.6 : -99; // set face down for free
+      else if (d.id === 'impale') v = bestImpale(s, p) - c;
+      else if (d.id === 'flame-blast') v = bestZone(s, p).v - c;
+      else if (d.id === 'holy-nova') v = novaValue(s, p) - c;
       else if (d.id === 'backpack') v = 0.5;
       else if (d.id === 'flint-and-steel') v = s.players[p].stash.some(u => A.def(s, u).type === 'Item') ? 0.5 : -99;
       else if (d.id === 'belt-pouch') v = -99;
@@ -89,6 +106,84 @@
     }
 
     const hasLive = (s, p, id) => myHeroes(s, p).some(u => A.def(s, u).id === id);
+    // Big item patch Spells (from Mitch, Dec 2026)
+    const compWorth = (s, u) => { const st = A.stats(s, u); return 1 + st.attack * 0.9 + st.armorMax * 0.4 + A.health(s, u) * 0.15; };
+    function bestImpale(s, p) {
+      const l = A.partyCreatures(s, 1 - p).filter(u => A.alive(s, u) && !A.isHero(s, u));
+      return l.length ? Math.max(...l.map(u => compWorth(s, u))) : -99;
+    }
+    // Flame Blast: 2 damage to every creature in one zone. Kills count most.
+    function zoneValue(s, p, list, sign) {
+      return list.reduce((v, u) => {
+        const o = s.objs[u], left = A.health(s, u);
+        if (o.kind === 'monster') return v + (2 >= left ? (o.reward || 0) + 0.5 : 2 * (o.reward || 0) / Math.max(1, left)) * (o.owner === p ? 1 : 0.4);
+        const hero = A.isHero(s, u);
+        return v + sign * (2 >= left ? (hero ? VAL_KILL_HERO : 2) : 2 * (hero ? 0.35 : 0.2));
+      }, 0);
+    }
+    function bestZone(s, p) {
+      const q = 1 - p, z = [
+        { id: 'party' + q, v: zoneValue(s, p, A.partyCreatures(s, q).filter(u => A.alive(s, u)), 1) },
+        { id: 'enc' + p, v: zoneValue(s, p, A.aliveMonsters(s, p), 1) },
+        { id: 'enc' + q, v: zoneValue(s, p, A.aliveMonsters(s, q), 1) - (s.flags.attackedOpp ? 0 : roomThreat(s, q) * 0.4) }];
+      return z.sort((x, y) => y.v - x.v)[0];
+    }
+    function novaValue(s, p) {
+      const q = 1 - p;
+      let v = zoneValue(s, p, A.partyCreatures(s, q).filter(u => A.alive(s, u)), 1) / 2 + zoneValue(s, p, A.aliveMonsters(s, p).concat(A.aliveMonsters(s, q)), 1) / 2;
+      v += A.partyCreatures(s, p).filter(u => A.alive(s, u) && s.objs[u].damage > 0).length * 0.3;
+      return v;
+    }
+    // Traps and card Reactions in your opponent's Reaction Phase (big item patch). Before this the test
+    // bot only ever Counterattacked, so sims undervalued every Guard, Shield and Trap.
+    function incoming(s, q) { // planned damage per target of mine
+      const m = {};
+      s.attacks.filter(x => !x.stopped && x.target !== 'stash').forEach(x => { m[x.target] = (m[x.target] || 0) + atkOf(s, x.uid, x.target); });
+      return m;
+    }
+    function reactionValue(s, q, a) {
+      const P = s.players[q], inc = incoming(s, q);
+      const dies = u => s.objs[u] && (inc[u] || 0) >= effHP(s, u);
+      const worth = u => (A.isHero(s, u) ? VAL_KILL_HERO : 2);
+      if (a.type === 'spring') {
+        const d = A.def(s, a.uid), c = A.cost(s, a.uid, q);
+        if (P.loot - c < opts.reserve) return -99;
+        let v = -c * 0.8;
+        if (d.id === 'bear-trap' || d.id === 'alchemical-ambush') {
+          const att = [...new Set(s.attacks.filter(x => !x.stopped && !A.isHero(s, x.uid)).map(x => x.uid))].filter(u => s.objs[u] && s.objs[u].owner !== q);
+          if (d.id === 'bear-trap') { const l = A.partyCreatures(s, 1 - q).filter(u => A.alive(s, u) && !A.isHero(s, u)); if (!l.length) return -99; v += Math.max(...l.map(u => compWorth(s, u))) + (att.length ? 1 : 0); }
+          else { if (!att.length) return -99; v += Math.max(...att.map(u => compWorth(s, u))) + 0.5; }
+        } else if (d.id === 'hidden-spike') {
+          const l = myHeroes(s, 1 - q);
+          if (!l.length) return -99;
+          v += Math.max(...l.map(u => (A.health(s, u) <= 3 ? VAL_KILL_HERO : 3 * 0.35)));
+        } else if (d.id === 'gummy-grenade') {
+          const big = s.attacks.filter(x => !x.stopped && A.isHero(s, x.uid) && s.objs[x.uid] && s.objs[x.uid].owner !== q);
+          if (!big.length) return -99;
+          v += Math.max(...big.map(x => (x.target !== 'stash' && dies(x.target) ? worth(x.target) : atkOf(s, x.uid, x.target) * 0.3)));
+        } else if (d.id === 'decoy-dummy') v += Object.keys(inc).some(u => dies(u) && A.isHero(s, u)) ? 3 : 0.4;
+        else if (d.id === 'shadow-clone') v += 1.5;
+        else if (A.def(s, a.uid).type === 'Hero') v += 3; // Worm
+        else v += 0.5;
+        return v;
+      }
+      if (a.type === 'cardReaction') {
+        const x = s.attacks.find(y => y.uid === a.target);
+        if (a.mode === 'hide') return dies(a.uid) && (inc[a.uid] || 0) - a.n < effHP(s, a.uid) ? worth(a.uid) : 0.6;
+        if (a.mode === 'gearguard' || a.mode === 'guard') {
+          if (!x) return -1;
+          const dmg = atkOf(s, x.uid, x.target);
+          const saves = dies(x.target) ? worth(x.target) : dmg * 0.2;
+          const risk = (inc[a.uid] || 0) + Math.max(0, dmg - (a.n || 0)) >= effHP(s, a.uid) ? worth(a.uid) : 0;
+          return saves - risk;
+        }
+        if (a.mode === 'deflect') { const t = s.objs[a.id]; return t && t.owner !== q && t.kind !== 'monster' ? 1 + (x ? atkOf(s, x.uid, a.id) * 0.3 : 0) : t && t.kind === 'monster' ? 0.3 : -1; }
+        if (a.mode === 'sabotage') return 3;
+        if (a.mode === 'spellguard') return 0.5;
+        return 0.4; // Gutsmack, Werebat, Lizardman Priest
+      }
+      return -99;
+    }
     // Fireball (Mitch, Nov 30 2026): N damage to every Hero, N = 1 per 5 loot the opponent is ahead after paying
     function fireballValue(s, p, a, c) {
       const q = 1 - p, n = G.fireballDamage ? G.fireballDamage(s, A, p, c) : 0;
@@ -177,7 +272,7 @@
         const dmg = A.stats(s, a.uid).attack + (G.handlers.attackBonus ? G.handlers.attackBonus(s, A, a.uid, a.target, true) : 0);
         const left = effHP(s, a.target) - (planned[a.target] || 0);
         if (left <= 0) return;
-        let v = -engine.cfg.counterattackCost;
+        let v = a.free ? 0 : -engine.cfg.counterattackCost;
         if (dmg >= left) v += A.isHero(s, a.target) ? VAL_KILL_HERO : 2;
         else v += Math.max(0, dmg - A.armorNow(s, a.target)) * 0.35;
         if (s.players[q].loot - 2 < opts.reserve) v -= 2;
@@ -226,6 +321,11 @@
           const sorted = non.slice().sort((x, y) => (A.def(s, y.id).cost || 0) - (A.def(s, x.id).cost || 0));
           return sorted[0] || acts[0];
         }
+        case 'spikeHit': return byHP(non, false)[0] || acts[0];
+        case 'stopAttack': return non.slice().sort((x, y) => { const ax = s.attacks[+x.id], ay = s.attacks[+y.id]; return atkOf(s, ay.uid, ay.target) - atkOf(s, ax.uid, ax.target); })[0] || acts[0];
+        case 'chicken': return non.slice().sort((x, y) => compWorth(s, y.id) - compWorth(s, x.id))[0] || acts[0];
+        case 'flameBlast': { const b = bestZone(s, p); return opt(b.id) || non[0] || acts[0]; }
+        case 'amuletReturn': return non.slice().sort((x, y) => (A.def(s, y.id).cost || 0) - (A.def(s, x.id).cost || 0))[0] || acts[0];
         default: return non[0] || acts[0];
       }
     }
@@ -273,6 +373,9 @@
         return acts.find(a => a.type === 'doneAttacking') || acts.find(a => a.type === 'endTurn');
       }
       if (s.phase === 'reaction') {
+        let best = null, bv = 1;
+        acts.filter(a => a.type === 'spring' || a.type === 'cardReaction').forEach(a => { const v = reactionValue(s, p, a); if (v > bv) { bv = v; best = a; } });
+        if (best) return best;
         const c = bestCounter(s, p, acts);
         if (c) return c;
         return acts.find(a => a.type === 'doneReacting');

@@ -17,7 +17,11 @@
     const tribe = r['Tribe'] || '';
     const allText = EFFECT_COLS.map(c => r[c] || '').join(' ');
     const other = r['Other Effects'] || '';
-    const eq = other.match(/Stash Action:\s*Equip\s*\((\d+)\)(.*)/i);
+    // Stash Actions. "Equip (X)" or "Equip X" (Mitch's big item patch writes "Equip 1"), plain "Equip" (full cost),
+    // "Play for X less" / "Play for cost" (Spells; on Gear it equips), "Cannot be played from Stash".
+    const eq = other.match(/Stash Action:\s*Equip\b\s*\(?(\d*)\)?(.*)/i);
+    const pl = other.match(/Stash Action:\s*Play for (?:(\d+) less|(?:its )?cost)/i);
+    const isGearRow = r['Type'] === 'Item' && r['Subtype'] === 'Gear';
     const c = {
       id: r['ID'], name: r['Name'], cost: num(r['Cost']), type: r['Type'],
       subtype: r['Subtype'] || '', playAs: r['Play As'] || '', cls: r['Class'] || '',
@@ -26,11 +30,16 @@
       tags: (r['Tags'] || '').split(/[,;]/).map(s => s.trim()).filter(Boolean),
       effects: {}, status: r['Status'] || '', source: r['Source'] || '', notes: r['Notes'] || '',
       ranged: /\bRanged\b/.test(r['Passive'] || ''),
-      stashEquip: eq ? { x: parseInt(eq[1], 10), quick: /Quick Action/i.test(eq[2]) } : null,
+      stashEquip: eq ? { x: parseInt(eq[1] || '0', 10), quick: /Quick Action/i.test(eq[2]) } : (pl && isGearRow ? { x: parseInt(pl[1] || '0', 10), quick: false } : null),
+      stashPlay: pl && !isGearRow ? { x: parseInt(pl[1] || '0', 10) } : null,
+      noStashPlay: /Stash Action:\s*Cannot be played from Stash/i.test(other),
     };
     EFFECT_COLS.forEach(col => { if (r[col]) c.effects[col] = r[col]; });
     c.isGear = c.type === 'Item' && c.subtype === 'Gear';
-    c.blank = c.status === 'Blank';
+    c.blank = c.status === 'Blank' || (c.status === 'Retired' && c.cost === null && !allText.trim()); // a retired name-only card stays blank
+    // Retired (big item patch, Dec 2026): out of new decks and the collection, but still known to the
+    // engine and playable when a deck lists it, so Lesson 1, Lesson 2 and old saves keep working.
+    c.retired = c.status === 'Retired';
     c.playable = !c.blank && G.PLAYABLE_TYPES.includes(c.type) &&
       (c.type !== 'Companion' || c.health !== null); // Companions need stats to be playable
     c.allText = allText;

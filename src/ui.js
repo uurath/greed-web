@@ -574,6 +574,7 @@
     app.pickOnline = false;
     app.config = G.defaultConfig(); app.bot = true; app.botType = aiLevel(); app.solo = false;
     app.tut = { i: 0, lesson: lesson || 'basics' };
+    Object.assign(app.config, TUT().rules || {}); // the lessons play the 2.7 rules and cards (src/tutorial.js)
     const n = $('#n0');
     newGame(TUT().startOpts((n && n.value.trim()) || 'You'));
   }
