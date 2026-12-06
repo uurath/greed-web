@@ -2,7 +2,7 @@
 // switches, and sim-test knobs. Defaults always match the doc. Flip one from the
 // Rules flags screen to test the other answer.
 (function (G) {
-  G.RULES_VERSION = '2.8';
+  G.RULES_VERSION = '2.9';
 
   // [key, default, label, group, note]
   const FLAGS = [
@@ -31,8 +31,10 @@
     // Rules 2.8: Mitch's big item patch and his R38 answers (Dec 5 2026). Jacob: release it as 2.8, not 3.0 (Dec 5 2026).
     ['encounterDamage30', true, 'Encounter damage: Mitch\'s Dec 1 numbers from the doc (Inns 5, Orc Brute 3, Zombies 3, Orcs 4, Ogre 8, Worgs 4, Cube 4)', 'Rules 2.8', 'From Mitch, Dec 1 2026 (edited in the doc, not logged yet). Off = the 2.7 numbers (3, 2, 2, 3, 6, 3, 2)'],
     ['stashEquipFree', false, 'Equip from your Stash is a Free Action, whatever the card\'s own action', 'Rules 2.8', 'Off (from Mitch, Dec 5 2026, R38): a stashed card keeps its own action; the Stash lowers the cost, and Stash plays don\'t count toward per-turn limits. On = the Dec 5 build test'],
-    ['wolfPeltStash', true, 'When Wolf Pelt Backpack leaves a Hero with 2 Weapons, the extra Weapon goes to your Stash (off: Exhausted)', 'Rules 2.8', 'Open question for Mitch (Dec 6 2026): the card doesn\'t say. Stash is the suggested default until he answers'],
     ['oneTrinket', true, 'Each Hero can equip only 1 Trinket', 'Rules 2.8', 'From Mitch, Dec 5 2026 (R38): limit 1 Trinket per Hero, like Weapon, Armor and Shield. Off = no Trinket limit'],
+    // Rules 2.9: Mitch's answers on Wolf Pelt Backpack and Pocket Pistol (Dec 5 2026, relayed by Jacob)
+    ['wolfPeltChoose', true, 'When Wolf Pelt Backpack leaves a Hero with 2 Weapons, its owner chooses which Weapon goes to their Stash', 'Rules 2.9', 'From Mitch, Dec 5 2026: "choose one to add to stash". Off = the 2.8 build: the Weapon equipped last goes to the Stash'],
+    ['pistolPlainAttack', true, 'Pocket Pistol: the Hero uses its Quick and Main Actions as normal, and may attack with just its Main Action with no Pistol bonus; firing the Pistol takes both', 'Rules 2.9', 'From Mitch, Dec 5 2026. Off = 2.8: every attack takes the Main and Quick Action, and the Hero can\'t use them for anything else'],
     ['startHand', 7, 'Opening hand size', 'Rules 2.3', 'Setting up'],
     ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.3', 'Decks and zones'],
     ['heroDeathLoss', 2, 'Loot lost when your Hero dies', 'Rules 2.3', 'End Phase'],
@@ -65,7 +67,7 @@
     ['gap_usedItemsExhaust', true, 'Gap: non-Gear Items are Exhausted after use (off = Stash)', 'Doc is silent', ''],
   ];
   // A save from before a switch existed replays with the rule it was played under.
-  G.LEGACY_DEFAULTS = { startingHeroes: 4, mulligan: false, mulliganByChoice: false, roomsBeforeDraw: false, lastHeroRevive: false, costPlus: 0, skipEmptyReaction: false, mulliganCancel: true, guildPerHeroes: 0, roomNewAfterDraw: false, uniqueHeroes: false, heroesNoStash: false, exhaustPlayCost: false, neutralHeroes: false, encounterDamage30: false, stashEquipFree: false, oneTrinket: false };
+  G.LEGACY_DEFAULTS = { startingHeroes: 4, mulligan: false, mulliganByChoice: false, roomsBeforeDraw: false, lastHeroRevive: false, costPlus: 0, skipEmptyReaction: false, mulliganCancel: true, guildPerHeroes: 0, roomNewAfterDraw: false, uniqueHeroes: false, heroesNoStash: false, exhaustPlayCost: false, neutralHeroes: false, encounterDamage30: false, stashEquipFree: false, oneTrinket: false, wolfPeltChoose: false, pistolPlainAttack: false };
   G.CONFIG_FLAGS = FLAGS.map(([key, def, label, group, note]) => ({ key, def, label, group, note }));
   G.defaultConfig = function () {
     const c = { rulesVersion: G.RULES_VERSION };
