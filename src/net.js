@@ -21,9 +21,13 @@
   net.randomId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
   // Splits and joins messages. sendRaw(string) does the actual send.
+  // A message from the other browser is never trusted, so pieces are capped: at most MAX_PARTS
+  // pieces a message (a full game view is well under 1 MB) and MAX_OPEN unfinished messages at
+  // once (the oldest is dropped). Otherwise a changed copy of the page could fill the host's memory.
+  const MAX_PARTS = 400, MAX_OPEN = 4; // 400 x 15,000 characters = 6 MB
   function framer(sendRaw, deliver) {
     let nextId = 1;
-    const parts = {};
+    const parts = new Map();
     return {
       send(obj) {
         const s = JSON.stringify(obj);
@@ -32,16 +36,24 @@
         for (let i = 0; i < n; i++) sendRaw(`C${id}:${i}:${n}:` + s.slice(i * CHUNK, (i + 1) * CHUNK));
       },
       feed(raw) {
-        if (typeof raw !== 'string' || !raw.length) return;
+        if (typeof raw !== 'string' || !raw.length || raw.length > CHUNK + 64) return;
         let text = null;
         if (raw[0] === 'M') text = raw.slice(1);
         else if (raw[0] === 'C') {
           const m = /^C(\d+):(\d+):(\d+):/.exec(raw);
           if (!m) return;
-          const [, id, i, n] = m, p = parts[id] = parts[id] || [];
-          p[+i] = raw.slice(m[0].length);
-          if (p.filter(x => x !== undefined).length < +n) return;
-          text = p.join(''); delete parts[id];
+          const id = m[1], i = +m[2], n = +m[3];
+          if (!(n >= 1 && n <= MAX_PARTS && i < n)) return;
+          let p = parts.get(id);
+          if (!p) {
+            if (parts.size >= MAX_OPEN) parts.delete(parts.keys().next().value);
+            p = { n, got: 0, list: new Array(n) }; parts.set(id, p);
+          }
+          if (p.n !== n) return;
+          if (p.list[i] === undefined) p.got++;
+          p.list[i] = raw.slice(m[0].length);
+          if (p.got < n) return;
+          text = p.list.join(''); parts.delete(id);
         } else return;
         let obj;
         try { obj = JSON.parse(text); } catch (e) { return; }

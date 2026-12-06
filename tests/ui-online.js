@@ -171,6 +171,60 @@ try { ({ PeerServer } = require(process.env.GREED_PEER || 'peer')); } catch (e) 
   const hostN = await host.evaluate(() => Greed._app.actions.length);
   check(hostN === forged.n1, 'forged move from the guest was not applied (' + JSON.stringify(forged) + ', host ' + hostN + ')');
 
+  // ---- Manual fixes from the guest: checked on the host, the host's side needs the host's OK ----
+  for (const pg of [host, guest]) { if (await pg.$('.confirm-box')) await pg.click('[data-ui=confirmno]').catch(() => {}); await pg.evaluate(() => { Greed._app.drawer = null; Greed._app.inspect = null; Greed._ui.render(); }); }
+  const live = await host.evaluate(() => { const s = Greed._app.state; return !s.winner && Object.keys(s.objs).some(u => s.objs[u].owner === 0 && s.objs[u].conds && Greed._app.engine.zoneOf(s, u) === 'party'); });
+  console.log('fix checks: ' + JSON.stringify(await host.evaluate(() => { const s = Greed._app.state; return { winner: !!s.winner, turn: s.turn, party0: s.players[0].party.length }; })));
+  if (live) {
+    const flashText = pg => pg.evaluate(() => { const el = document.querySelector('#flash'); return el && !el.hidden ? el.textContent : ''; });
+    const loot0 = await host.evaluate(() => Greed._app.state.players.map(P => P.loot));
+    // a changed page sends a loot fix as text: refused, nothing changes
+    await guest.evaluate(() => { const a = Greed._app; a.net.sess.act({ type: 'manual', op: 'loot', player: 1, delta: '5' }, a.net.n); });
+    await guest.waitForTimeout(700);
+    const loot1 = await host.evaluate(() => Greed._app.state.players.map(P => P.loot));
+    check(JSON.stringify(loot0) === JSON.stringify(loot1), `fix: loot "5" sent as text is refused (${loot0} -> ${loot1})`);
+    check(/whole numbers/.test(await flashText(guest)), 'fix: the guest is told why');
+    // own loot +1: goes straight through, the host gets a note
+    await guest.evaluate(() => Greed._ui.act({ type: 'manual', op: 'loot', player: 1, delta: 1 }));
+    await host.waitForFunction(l => Greed._app.state.players[1].loot === l + 1, loot1[1], { timeout: 5000 }).catch(() => {});
+    check(await host.evaluate(l => Greed._app.state.players[1].loot === l + 1, loot1[1]), 'fix: own +1 loot applies once (no 205)');
+    check(/Manual fix/.test(await flashText(host)), 'fix: the host is told about it');
+    // the guest's fixes drawer says which fixes ask first
+    await guest.waitForFunction(() => !Greed._app.net.busy, null, { timeout: 5000 }).catch(() => {});
+    await guest.evaluate(() => { Greed._app.drawer = 'fixes'; Greed._ui.render(); const f = document.querySelector('#flash'); if (f) f.hidden = true; });
+    await guest.waitForTimeout(300);
+    check(/ask them to allow it first/.test(await guest.textContent('.drawer')), 'fix: guest drawer explains the host is asked');
+    await guest.screenshot({ path: `${out}/online-phone-fixes.png` });
+    await guest.evaluate(() => { Greed._app.drawer = null; Greed._ui.render(); });
+    // +1 damage on the host's Hero: the host gets an Allow dialog, nothing changes until then
+    const hero = await host.evaluate(() => { const s = Greed._app.state; return Object.keys(s.objs).find(u => s.objs[u].owner === 0 && s.objs[u].conds && Greed._app.engine.zoneOf(s, u) === 'party'); });
+    const dmg0 = await host.evaluate(u => Greed._app.state.objs[u].damage, hero);
+    await guest.evaluate(u => Greed._ui.act({ type: 'manual', op: 'damage', uid: u, delta: 1 }), hero);
+    await host.waitForSelector('.fix-ask', { timeout: 5000 }).catch(() => {});
+    check(!!(await host.$('.fix-ask')), "fix: the host is asked about a fix on the host's Hero");
+    check(await host.evaluate(([u, d]) => Greed._app.state.objs[u].damage === d, [hero, dmg0]), 'fix: nothing changes before the host answers');
+    await host.screenshot({ path: `${out}/online-desktop-fix-ask.png` });
+    await guest.waitForTimeout(200);
+    check(/Asked Jacob/.test(await flashText(guest)), 'fix: the guest sees it is waiting for the host');
+    await guest.screenshot({ path: `${out}/online-phone-fix-asked.png` });
+    // a second ask while the first is open is turned away
+    await guest.evaluate(u => { const a = Greed._app; a.net.sess.act({ type: 'manual', op: 'damage', uid: u, delta: 1 }, a.net.n); }, hero);
+    await guest.waitForTimeout(500);
+    check(/hasn’t answered/.test(await flashText(guest)), 'fix: one question at a time');
+    await host.click('[data-ui=fixyes]');
+    await host.waitForTimeout(500);
+    check(await host.evaluate(([u, d]) => { const o = Greed._app.state.objs[u]; return o.damage === d + 1 || (o.armorDmg || 0) > 0 || Greed._app.engine.zoneOf(Greed._app.state, u) !== 'party'; }, [hero, dmg0]), 'fix: Allow applies the fix');
+    check(/allowed/.test(await flashText(guest)), 'fix: the guest hears it was allowed');
+    // Say no: nothing changes
+    const loot2 = await host.evaluate(() => Greed._app.state.players[0].loot);
+    await guest.evaluate(() => Greed._ui.act({ type: 'manual', op: 'loot', player: 0, delta: -1 }));
+    await host.waitForSelector('.fix-ask', { timeout: 5000 }).catch(() => {});
+    await host.click('[data-ui=fixno]').catch(() => {});
+    await host.waitForTimeout(500);
+    check(await host.evaluate(l => Greed._app.state.players[0].loot === l, loot2), "fix: Say no leaves the host's loot alone");
+    check(/said no/.test(await flashText(guest)), 'fix: the guest hears the answer');
+  } else check(true, 'fix checks skipped: the game ended before them');
+
   // ---- leaving ----
   await guest.click('[data-ui=setup]');
   await guest.click('[data-ui=netleave]');

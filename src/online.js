@@ -179,13 +179,14 @@
   // opts.chat: messages from before a reload of the host's tab, to carry on with
   online.host = function (opts, hooks) {
     const T = Object.assign({}, online.T, opts.timing || {});
+    const RATE = opts.rate || online.RATE;
     const tr = opts.transport || G.net.transport();
     const cache = { lobby: null, start: null, state: null, hint: null };
     let guest = opts.guest ? { token: opts.guest.token, name: opts.guest.name, link: null, alive: false } : null;
     let closed = false;
     const H = (k, ...a) => hooks[k] && hooks[k](...a);
     const chat = (opts.chat || []).slice(-online.CHAT_KEEP);
-    let chatN = chat.reduce((n, m) => Math.max(n, m.id || 0), 0), recent = [], gameMsgs = [];
+    let chatN = chat.reduce((n, m) => Math.max(n, m.id || 0), 0), recent = [], gameMsgs = [], dropped = 0;
     function addChat(from, name, text) {
       const m = { t: 'chat', id: ++chatN, from, name, text, at: Date.now() };
       chat.push(m); if (chat.length > online.CHAT_KEEP) chat.shift();
@@ -217,8 +218,8 @@
           if (!bound) return;
           if (m.t === 'act' || m.t === 'sync' || m.t === 'hints') { // a flood of these would keep the host busy redrawing views
             const now = Date.now();
-            gameMsgs = gameMsgs.filter(t => now - t < online.RATE.ms);
-            if (gameMsgs.length >= online.RATE.n) return;
+            gameMsgs = gameMsgs.filter(t => now - t < RATE.ms);
+            if (gameMsgs.length >= RATE.n) { dropped++; return; }
             gameMsgs.push(now);
           }
           if (m.t === 'act') H('onAction', m.a, m.n);
@@ -261,6 +262,7 @@
         return c;
       },
       chatLog: () => chat.slice(),
+      dropped: () => dropped, // guest game messages dropped for coming too fast (tests)
       guest: () => (guest ? { name: guest.name, token: guest.token, online: !!live(), hints: !!guest.hints } : null),
       close() {
         closed = true;
