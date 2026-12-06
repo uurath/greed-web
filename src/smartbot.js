@@ -51,7 +51,7 @@
       if (!d.attack && !d.armor) v = d.ranged ? 0.8 : 0.3; // Reactions / Ranged only
       v += (GEAR_EXTRA[d.id] || 0);
       if (d.id === 'war-standard') v += 1.1 * A.partyCreatures(s, p).filter(u => A.alive(s, u)).length;
-      if (d.id === 'pocket-pistol') v += 2.5; // Raid 2 a hit on a Hero (a 4 loot swing); each attack costs the Main and Quick Action
+      if (d.id === 'pocket-pistol') v += 2.5; // Raid 2 a hit on a Hero (a 4 loot swing); firing it costs the Main and Quick Action
       if (d.id === 'staff-of-swiftness' || d.id === 'mana-gem') v += s.players[p].hand.concat(s.players[p].stash).filter(u => A.def(s, u).type === 'Spell').length * 0.4;
       v += trickValue(s, p, d, host);
       const hd = A.def(s, host);
@@ -282,10 +282,14 @@
     function bestAttack(s, p, acts) {
       const q = 1 - p;
       const planned = {};
-      s.attacks.forEach(x => { planned[x.target] = (planned[x.target] || 0) + atkOf(s, x.uid, x.target); });
+      // Pocket Pistol 2.9: a plain Melee (Main Action only) gets no Pistol Attack and no Raid
+      const pistolAtk = u => (G.handlers.pistolAttack ? G.handlers.pistolAttack(s, A, u) : 0);
+      const gunOf = u => engine.cfg.pistolPlainAttack && pistolAtk(u) > 0;
+      s.attacks.forEach(x => { planned[x.target] = (planned[x.target] || 0) + atkOf(s, x.uid, x.target) - (x.noPistol ? pistolAtk(x.uid) : 0); });
       let best = null, bv = 0.15;
       acts.forEach(a => {
-        const dmg = atkOf(s, a.uid, a.target);
+        const gun = gunOf(a.uid);
+        const dmg = Math.max(0, atkOf(s, a.uid, a.target) - (gun && a.mode !== 'pistol' ? pistolAtk(a.uid) : 0));
         if (a.target === 'stash') { const v = 3; if (v > bv) { bv = v; best = a; } return; }
         const t = s.objs[a.target]; if (!t) return;
         if (a.mode === 'gauche') { // Main-Gauche: exhaust their best Weapon instead of dealing damage (once, then it's gone)
@@ -320,7 +324,9 @@
           else v = toHp * (hero ? 0.35 : 0.2);
           if (opts.style === 'aggro') v *= 1.4;
           if (A.def(s, a.uid).id === 'werebat' && hero) v = Math.min(dmg, s.players[q].loot) * 2; // steals loot
+          if (gun && a.mode === 'pistol' && hero) v += Math.min(2, s.players[q].loot) * 0.75; // Raid 2: a 4 loot swing
         }
+        if (gun && a.mode === 'pistol') v -= 0.3; // firing also spends the Quick Action
         // Counterattack risk: a Hero that would die to one Counterattack is worth 6 to them
         if (s.players[q].loot >= engine.cfg.counterattackCost) {
           const maxC = Math.max(0, ...myHeroes(s, q).map(h => A.stats(s, h).attack));
@@ -396,6 +402,7 @@
         case 'flameBlast': { const b = bestZone(s, p); return opt(b.id) || non[0] || acts[0]; }
         case 'flailHeal': return acts.slice().sort((x, y) => (s.objs[y.id] ? s.objs[y.id].damage : 0) - (s.objs[x.id] ? s.objs[x.id].damage : 0))[0] || acts[0]; // most hurt
         case 'braceletClass': { const b = bestBraceletClass(s, p, pd.ctx.host); return (b && opt(b.c)) || non[0] || acts[0]; }
+        case 'peltStash': return acts.slice().sort((x, y) => (A.def(s, x.id).attack || 0) - (A.def(s, y.id).attack || 0))[0]; // stash the weakest Weapon
         case 'amuletReturn': return non.slice().sort((x, y) => (A.def(s, y.id).cost || 0) - (A.def(s, x.id).cost || 0))[0] || acts[0];
         default: return non[0] || acts[0];
       }

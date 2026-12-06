@@ -63,7 +63,7 @@
     'heal': 'healing 4 keeps a hurt Hero alive, and a dead Hero costs you loot',
     // Gear with a play-time reason
     'war-standard': 'War Standard gives every creature you control +1 damage',
-    'pocket-pistol': 'Raid 2 takes 2 loot from them when it hits a Hero, but its one attack uses this Hero\'s Main and Quick Action',
+    'pocket-pistol': 'firing it with this Hero\'s Main and Quick Action adds its Attack and Raids 2 loot from a Hero it hits',
     'ancient-doubloon': 'every 5 damage this Hero deals to a Hero with a targeted attack Raids 1 loot',
     'smithing-hammer': 'this Hero gets all its Armor back at the start of both turns',
     'wolf-pelt-backpack': 'a second Weapon slot means more damage from one Hero',
@@ -105,11 +105,13 @@
     const card = u => { const d = u && engine.def(s, u); return d && G.HINT_CARD[d.id]; };
     switch (a.type) {
       case 'attack':
+        if (a.mode === 'pistol') return engine.api.isHero(s, a.target) ? 'firing Pocket Pistol adds its Attack and Raids 2 loot from that Hero, for this Hero\'s Quick Action too'
+          : 'firing Pocket Pistol adds its Attack, for this Hero\'s Quick Action too';
         if (a.mode === 'gauche') return 'Main-Gauche exhausts their Weapon, so that Hero hits softer until it recovers';
         if (a.target === 'stash') return `their Stash is open (no Heroes left), and each hit costs them ${c.stashHitLoss} loot`;
         if (t && t.kind === 'monster') return t.owner === s.active ? 'monsters in your room pay their Reward when they die, and a cleared room stops hurting you'
           : 'their monster pays you its Reward if it dies, but their room hits you in your End Phase';
-        if (a.source && engine.api.isHero(s, a.target) && raids(engine, s, a.source)) return 'this Hero Raids: hitting a Hero takes loot from them as well as Health';
+        if (a.source && engine.api.isHero(s, a.target) && raids(engine, s, a.source, c)) return 'this Hero Raids: hitting a Hero takes loot from them as well as Health';
         return engine.api.isHero(s, a.target) ? `hurting their Heroes sets up kills: +${c.heroKillGain} for you, -${c.heroDeathLoss} for them` : 'it thins out their attackers';
       case 'counter': return a.free ? 'Shadow Clone makes this Counterattack free' : 'hitting back sets up a kill and makes attacking you cost them';
       case 'spring': return card(a.uid) || 'the Trap stops damage before it lands';
@@ -143,9 +145,10 @@
       : 'Equip from your Stash puts Gear on a Hero without using your 1 Item a turn';
   }
   // Does this attacker carry Raid (Pocket Pistol) or a Raid trinket (Ancient Doubloon)?
-  function raids(engine, s, uid) {
+  // Rules 2.9: a plain Melee doesn't fire Pocket Pistol, so only Ancient Doubloon Raids on it.
+  function raids(engine, s, uid, c) {
     const o = s.objs[uid];
-    return !!(o && (o.gear || []).some(g => { const d = engine.def(s, g); return d && (d.id === 'pocket-pistol' || d.id === 'ancient-doubloon'); }));
+    return !!(o && (o.gear || []).some(g => { const d = engine.def(s, g); return d && ((d.id === 'pocket-pistol' && !(c && c.pistolPlainAttack)) || d.id === 'ancient-doubloon'); }));
   }
 
   G.hintWhy = function (b, n, vsText, them, plain) {

@@ -10,6 +10,7 @@ const db = G.loadData({ cards: rd('cards.csv'), encounters: rd('encounters.csv')
 // startingHeroes 4 puts the listed starters straight into play; costPlus 0 so costs read as printed
 const CFG = { startingHeroes: 4, costPlus: 0, skipEmptyReaction: false, lastHeroRevive: false, roomsBeforeDraw: false, roomNewAfterDraw: false };
 const e = G.createEngine(db, CFG);
+const e28 = G.createEngine(db, Object.assign({}, CFG, { pistolPlainAttack: false, wolfPeltChoose: false })); // the 2.8 build
 const MIDS = ['enc-ambush-at-the-inn', 'enc-local-graveyard', 'enc-watch-house-on-fire', 'enc-the-dark-gates',
   'enc-castle-courtyard', 'enc-madman-s-pathway', 'enc-oozing-hallway', 'enc-slave-pens'];
 const FILLER = Array(36).fill('iron-helmet');
@@ -185,25 +186,51 @@ function took(s, u, n0) {
   s = done(toReaction(attack(s, uidOf(s, 0, 'bonnie-big-back'), uidOf(s, 1, 'gutsmack'))));
   const r = lootBy(s, /Raid/);
   check('Ancient Doubloon: a 6 damage hit Raids 1', r[0] === 1 && r[3] === 1, r);
+  // Rules 2.9 (from Mitch, Dec 5 2026): fire it with the Main and Quick Action (+2 Attack, Raid 2), or a plain
+  // Melee with just the Main Action and no Pistol bonus. The Quick Action is free for anything else.
   let t = game(['zed-the-ripper'], ['gutsmack', 'bonnie-big-back'], ['pocket-pistol']);
   equip(t, 0, 'zed-the-ripper', 'pocket-pistol');
-  const zed = uidOf(t, 0, 'zed-the-ripper');
-  t = attack(t, zed, uidOf(t, 1, 'gutsmack'));
-  // from Mitch, Dec 5 2026: no 2nd attack; the one attack spends both actions (reloading)
-  check('Pocket Pistol: no second attack (from Mitch, Dec 5 2026)', !find(t, a => a.type === 'attack' && a.uid === zed));
-  check('Pocket Pistol: the attack spends the Main and the Quick Action', t.objs[zed].used.main && t.objs[zed].used.quick, t.objs[zed].used);
-  t = done(toReaction(t));
-  const r2 = lootBy(t, /Raid/);
-  check('Pocket Pistol: Raid 2 on the hit', r2[0] === 2 && r2[3] === 2, r2);
+  const zed = uidOf(t, 0, 'zed-the-ripper'), gut = uidOf(t, 1, 'gutsmack');
+  check('Pocket Pistol 2.9: both a plain Melee and Fire Pocket Pistol are offered', !!find(t, a => a.type === 'attack' && a.uid === zed && a.target === gut && !a.mode) && !!find(t, a => a.type === 'attack' && a.uid === zed && a.target === gut && a.mode === 'pistol'));
+  check('Pocket Pistol 2.9: no Fire at the Stash (only a plain Melee could hit it)', !find(t, a => a.type === 'attack' && a.uid === zed && a.target === 'stash' && a.mode === 'pistol'));
+  const n0 = t.log.length;
+  let f = attack(t, zed, gut, 'pistol');
+  check('Pocket Pistol: no second attack after firing', !find(f, a => a.type === 'attack' && a.uid === zed));
+  check('Pocket Pistol: firing spends the Main and the Quick Action', f.objs[zed].used.main && f.objs[zed].used.quick, f.objs[zed].used);
+  f = done(toReaction(f));
+  const r2 = lootBy(f, /Raid/);
+  check('Pocket Pistol: Raid 2 when fired', r2[0] === 2 && r2[3] === 2, r2);
+  const fired = took(f, gut, n0);
+  let m = attack(t, zed, gut);
+  check('Pocket Pistol 2.9: a plain Melee spends only the Main Action', m.objs[zed].used.main && !m.objs[zed].used.quick, m.objs[zed].used);
+  check('Pocket Pistol 2.9: the log says the Pistol was not fired', m.log.some(l => /not firing Pocket Pistol/.test(l.text)));
+  m = done(toReaction(m));
+  const r4 = lootBy(m, /Raid/), plain = took(m, gut, n0);
+  check('Pocket Pistol 2.9: a plain Melee has no Raid', !r4[0] && !r4[3], r4);
+  check('Pocket Pistol 2.9: a plain Melee deals 2 less (no Pistol Attack)', fired - plain === 2, [fired, plain]);
+  // the Quick Action is free again: a Quick Action card can be used before or after a plain Melee
   let w = game(['zed-the-ripper'], ['gutsmack'], ['pocket-pistol']);
   equip(w, 0, 'zed-the-ripper', 'pocket-pistol');
-  w.objs[uidOf(w, 0, 'zed-the-ripper')].used.quick = true;
-  check('Pocket Pistol: no attack once the Quick Action is spent', !find(w, a => a.type === 'attack' && a.uid === uidOf(w, 0, 'zed-the-ripper')));
+  const z2 = uidOf(w, 0, 'zed-the-ripper');
+  w.objs[z2].used.quick = true;
+  check('Pocket Pistol 2.9: Quick Action spent, a plain Melee is still offered', !!find(w, a => a.type === 'attack' && a.uid === z2 && !a.mode));
+  check('Pocket Pistol 2.9: Quick Action spent, it can\'t fire', !find(w, a => a.type === 'attack' && a.uid === z2 && a.mode === 'pistol'));
+  check('Pocket Pistol 2.9: its Hero isn\'t locked out of Quick and Main Actions', !G.handlers.actionsLocked(w, e.api, z2));
+  // Rules 2.8 (flags off): every attack fires it and takes both actions
+  let o = game(['zed-the-ripper'], ['gutsmack'], ['pocket-pistol'], null, e28);
+  equip(o, 0, 'zed-the-ripper', 'pocket-pistol');
+  const z3 = uidOf(o, 0, 'zed-the-ripper');
+  check('Pocket Pistol 2.8 (flag off): one attack, no Fire option', !find(o, a => a.type === 'attack' && a.mode === 'pistol', e28) && !!find(o, a => a.type === 'attack' && a.uid === z3, e28));
+  o = e28.apply(o, find(o, a => a.type === 'attack' && a.uid === z3 && a.target === uidOf(o, 1, 'gutsmack'), e28));
+  check('Pocket Pistol 2.8 (flag off): the attack spends the Main and the Quick Action', o.objs[z3].used.main && o.objs[z3].used.quick);
+  o.objs[z3].used = {};
+  o.objs[z3].used.quick = true;
+  check('Pocket Pistol 2.8 (flag off): no attack once the Quick Action is spent', !find(o, a => a.type === 'attack' && a.uid === z3, e28));
   // Raid only works against Heroes (from Mitch, Dec 5 2026, R38): a hit on a Companion Raids nothing
   let v = game(['zed-the-ripper'], ['gutsmack'], ['pocket-pistol'], ['giant-spider']);
   equip(v, 0, 'zed-the-ripper', 'pocket-pistol');
   const sp = grab(v, 1, 'giant-spider'); v.players[1].party.push(sp); e.api.creatureInit(v.objs[sp]); v.objs[sp].entered = 0;
-  v = done(toReaction(attack(v, uidOf(v, 0, 'zed-the-ripper'), sp)));
+  v = done(toReaction(attack(v, uidOf(v, 0, 'zed-the-ripper'), sp, 'pistol')));
   const r3 = lootBy(v, /Raid/);
   check('Pocket Pistol: no Raid on a hit against a Companion (Heroes only)', !r3[0] && !r3[3], r3);
 }
@@ -298,13 +325,30 @@ function took(s, u, n0) {
   { const hu = toHand(t, 0, 'short-sword'); t = e.apply(t, find(t, a => a.type === 'play' && a.uid === hu)); }
   check('Wolf Pelt Backpack: 2 Weapons at once', t.objs[r2].gear.length === 3 && e.stats(t, r2).attack === 6);
   // Fixed Dec 6 2026 (2.8 audit): swapping the Backpack for another Trinket used to leave 2 Weapons.
-  // The Weapon equipped last goes to the Stash (wolfPeltStash, open question for Mitch).
-  const sword = t.objs[r2].gear.find(g => t.objs[g].id === 'short-sword');
+  // Rules 2.9 (from Mitch, Dec 5 2026): "choose one to add to stash", the owner picks which Weapon goes.
+  const knife = t.objs[r2].gear.find(g => t.objs[g].id === 'knife'), sword = t.objs[r2].gear.find(g => t.objs[g].id === 'short-sword');
   t.flags.played = {};
+  const t28 = JSON.parse(JSON.stringify(t));
   { const hu = toHand(t, 0, 'mother-s-amulet'); t = e.apply(t, find(t, a => a.type === 'play' && a.uid === hu)); }
+  check('Wolf Pelt 2.9: swapped for a Trinket, its owner is asked which Weapon to Stash', t.pending && t.pending.handler === 'peltStash' && t.pending.options.length === 2, t.pending && t.pending.prompt);
+  t = choose(t, knife);
   const ids = t.objs[r2].gear.map(g => t.objs[g].id).sort().join(',');
-  check('Wolf Pelt swapped for a Trinket: back to 1 Weapon (Knife kept, Short Sword to the Stash)', ids === 'knife,mother-s-amulet' && t.players[0].stash.includes(sword), ids);
-  check('Wolf Pelt swapped: the log flags the open question for Mitch', t.log.some(l => /Short Sword.*open question for Mitch/.test(l.text)));
+  check('Wolf Pelt 2.9: the picked Weapon (Knife) goes to the Stash, the Short Sword stays', ids === 'mother-s-amulet,short-sword' && t.players[0].stash.includes(knife) && !t.pending, ids);
+  // Rules 2.8 build (flag off): the Weapon equipped last goes to the Stash, no question
+  let u = t28;
+  { const hu = toHand(u, 0, 'mother-s-amulet'); u = e28.apply(u, find(u, a => a.type === 'play' && a.uid === hu, e28)); }
+  const ids8 = u.objs[r2].gear.map(g => u.objs[g].id).sort().join(',');
+  check('Wolf Pelt 2.8 (flag off): Knife kept, Short Sword to the Stash', ids8 === 'knife,mother-s-amulet' && u.players[0].stash.includes(sword) && !u.pending, ids8);
+  // Jack-of-all-Bracelet replacing the Backpack asks two questions: the Weapon first, then the class
+  let b = game(['rix-the-ready'], ['gutsmack'], ['wolf-pelt-backpack', 'knife', 'short-sword', 'jack-of-all-bracelet']);
+  equip(b, 0, 'rix-the-ready', 'wolf-pelt-backpack'); equip(b, 0, 'rix-the-ready', 'knife'); equip(b, 0, 'rix-the-ready', 'short-sword');
+  { const hu = toHand(b, 0, 'jack-of-all-bracelet'); b = e.apply(b, find(b, a => a.type === 'play' && a.uid === hu)); }
+  const rb = uidOf(b, 0, 'rix-the-ready'), bsword = b.objs[rb].gear.find(g => b.objs[g].id === 'short-sword');
+  check('Wolf Pelt then Bracelet: the Weapon question comes first', b.pending && b.pending.handler === 'peltStash', b.pending && b.pending.handler);
+  b = choose(b, bsword);
+  check('Wolf Pelt then Bracelet: the class question waits its turn, then comes', b.pending && b.pending.handler === 'braceletClass' && b.players[0].stash.includes(bsword), b.pending && b.pending.handler);
+  b = choose(b, 'Priest');
+  check('Wolf Pelt then Bracelet: both answered, Rix is a Priest with 1 Weapon', !b.pending && e.api.hasClass(b, rb, 'Priest') && b.objs[rb].gear.filter(g => b.objs[g].id === 'knife').length === 1);
 }
 // ---- Jack-of-all-Bracelet: become another class too
 {

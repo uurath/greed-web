@@ -753,22 +753,32 @@
     (slot && slot !== 'Weapon' && slot !== 'Armor' && a.def(s, host).id === 'pip-cogwhistle'); // Pip: any number of non-Weapon, non-Armor Items
   // Wolf Pelt Backpack: 1 more Weapon
   H.extraSlots = (s, a, host, slot) => (slot === 'Weapon' ? gearCount(s, a, host, 'wolf-pelt-backpack') : 0);
-  // Wolf Pelt Backpack leaves (swapped for another Trinket, Belt Pouch...): the Hero is back to its Weapon
-  // limit, so the Weapon equipped last goes. Where it goes is an open question for Mitch (Dec 6 2026):
-  // wolfPeltStash on = Stash (suggested default), off = Exhausted. Fixed Dec 6 2026: it used to keep 2 Weapons.
+  // Wolf Pelt Backpack leaves (swapped for another Trinket, Belt Pouch...): the Hero is back to its Weapon limit.
+  // 2.9 (wolfPeltChoose, from Mitch, Dec 5 2026): "choose one to add to Stash", the owner picks the Weapon.
+  // Off = the 2.8 build: the Weapon equipped last goes to the Stash. Fixed Dec 6 2026: it used to keep 2 Weapons.
+  const peltExtra = (s, a, host) => {
+    const o = s.objs[host];
+    if (!o || H.noSlotLimit(s, a, host, 'Weapon')) return []; // Beastman: no Weapon limit anyway
+    const pelts = (o.gear || []).filter(x => a.def(s, x).id === 'wolf-pelt-backpack').length;
+    return weaponsOn(s, a, host).slice(1 + pelts); // the oldest stay, as when a new one replaces
+  };
+  const peltDrop = (s, a, host, w) => {
+    const o = s.objs[host];
+    o.gear = o.gear.filter(x => x !== w);
+    if (s.objs[w].token) { a.exhaustCard(s, w); return; }
+    a.stashCard(s, w, 'Wolf Pelt Backpack left, 1 Weapon only');
+  };
+  const peltAsk = (s, a, host) => {
+    if (!peltExtra(s, a, host).length) return;
+    const ws = weaponsOn(s, a, host);
+    a.ask(s, s.objs[host].owner, `Wolf Pelt Backpack left ${a.nameOf(s, host)}: choose a Weapon to add to your Stash.`,
+      ws.map(w => ({ id: w, label: `Stash ${a.nameOf(s, w)}` })), 'peltStash', { host });
+  };
+  H.choices.peltStash = (s, a, ctx, id) => { if (!s.objs[ctx.host] || !(s.objs[ctx.host].gear || []).includes(id)) return; peltDrop(s, a, ctx.host, id); peltAsk(s, a, ctx.host); };
   H.unequipped = (s, a, host, g) => {
     if ((a.def(s, g) || {}).id !== 'wolf-pelt-backpack') return;
-    const o = s.objs[host];
-    if (H.noSlotLimit(s, a, host, 'Weapon')) return; // Beastman: no Weapon limit anyway
-    const pelts = (o.gear || []).filter(x => a.def(s, x).id === 'wolf-pelt-backpack').length;
-    const weapons = weaponsOn(s, a, host);
-    const extra = weapons.slice(1 + pelts); // the oldest stay, as when a new one replaces
-    extra.forEach(w => {
-      o.gear = o.gear.filter(x => x !== w);
-      const why = 'Wolf Pelt Backpack left, 1 Weapon only (open question for Mitch: where it goes)';
-      if (s.objs[w].token) { a.exhaustCard(s, w); return; }
-      if (a.cfg.wolfPeltStash) a.stashCard(s, w, why); else a.exhaustCard(s, w, why);
-    });
+    if (a.cfg.wolfPeltChoose) { peltAsk(s, a, host); return; }
+    peltExtra(s, a, host).forEach(w => peltDrop(s, a, host, w));
   };
   H.attackBonus = (s, a, uid, target, isReaction) => {
     const o = s.objs[uid], d = a.def(s, uid);
@@ -820,8 +830,10 @@
   // ---------- Big item patch (from Mitch, Dec 2026): Gear, Traps and Spells ----------
   // Beastman: +1 Attack per Weapon (was +2). Read from the card so the workbook can change it.
   function beastmanPer(d) { const m = /\+(\d+) Attack for each Weapon/.exec((d && d.effects && d.effects.Passive) || ''); return m ? parseInt(m[1], 10) : 2; }
-  // Pocket Pistol: "The equipped Hero must use its Quick Action and Main Action to attack."
-  H.actionsLocked = (s, a, u) => hasGear(s, a, u, 'pocket-pistol');
+  // Pocket Pistol: 2.8 "The equipped Hero must use its Quick Action and Main Action to attack." 2.9: fire it with both, or a plain Melee
+  // 2.9 (pistolPlainAttack, from Mitch, Dec 5 2026): the Hero uses its Quick and Main Actions as normal again
+  H.actionsLocked = (s, a, u) => !a.cfg.pistolPlainAttack && hasGear(s, a, u, 'pocket-pistol');
+  H.pistolAttack = (s, a, u) => (s.objs[u].gear || []).filter(g => a.def(s, g).id === 'pocket-pistol').reduce((n, g) => n + (a.def(s, g).attack || 0), 0);
   H.bothActionsAttack = (s, a, u) => hasGear(s, a, u, 'pocket-pistol'); // one attack spends Main and Quick (from Mitch, Dec 5 2026)
   // Main-Gauche: attack to exhaust the target's Weapon instead of dealing damage
   const weaponsOn = (s, a, u) => (s.objs[u] && s.objs[u].gear ? s.objs[u].gear : []).filter(g => (a.def(s, g).tags || []).includes('Weapon'));
@@ -881,7 +893,7 @@
     const dbl = gearCount(s, a, h.src, 'ancient-doubloon');
     if (vsHero && dbl && h.dmg >= 5) a.raidLoot(s, q, p, dbl * Math.floor(h.dmg / 5), 'Raid (Ancient Doubloon)');
     const pistol = gearCount(s, a, h.src, 'pocket-pistol');
-    if (vsHero && pistol) a.raidLoot(s, q, p, 2 * pistol, 'Raid (Pocket Pistol)');
+    if (vsHero && pistol && !(h.atk && h.atk.noPistol)) a.raidLoot(s, q, p, 2 * pistol, 'Raid (Pocket Pistol)'); // 2.9: only when fired
     // Flail of Light: you pick the creature it heals (from Mitch, Dec 5 2026, R38), once combat damage is done
     const flail = gearCount(s, a, h.src, 'flail-of-light');
     if (flail && h.dmg >= 2) (s.healQueue = s.healQueue || []).push({ kind: 'flail', p, n: flail * Math.floor(h.dmg / 2), src: h.src });
