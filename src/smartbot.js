@@ -51,7 +51,7 @@
       if (!d.attack && !d.armor) v = d.ranged ? 0.8 : 0.3; // Reactions / Ranged only
       v += (GEAR_EXTRA[d.id] || 0);
       if (d.id === 'war-standard') v += 1.1 * A.partyCreatures(s, p).filter(u => A.alive(s, u)).length;
-      if (d.id === 'pocket-pistol') v += 2.5; // a 2nd attack and Raid 2 a hit
+      if (d.id === 'pocket-pistol') v += 2.5; // Raid 2 a hit on a Hero (a 4 loot swing); each attack costs the Main and Quick Action
       if (d.id === 'staff-of-swiftness' || d.id === 'mana-gem') v += s.players[p].hand.concat(s.players[p].stash).filter(u => A.def(s, u).type === 'Spell').length * 0.4;
       const hd = A.def(s, host);
       if (hd.id === 'beastman' && d.tags.includes('Weapon')) v += 2.4;

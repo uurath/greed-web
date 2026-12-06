@@ -470,7 +470,7 @@
     const nm = u => a.nameOf(s, u);
     const untgt = u => !!(H.untargetable && H.untargetable(s, a, u));
     const noReact = u => H.reactionBlocked(s, a, u); // Shadow Hide, Werebat, Bree: Reactions can't target them
-    const pair = new Set(); // Pocket Pistol can make the same attack twice: one Reaction choice per attacker and target
+    const pair = new Set(); // one Reaction choice per attacker and target, even if the same attack is made twice
     const live = s.attacks.filter(x => !x.stopped && x.target !== 'stash' && s.objs[x.target] && s.objs[x.uid] && s.objs[x.target].owner === q)
       .filter(x => { const k = x.uid + '>' + x.target; if (pair.has(k)) return false; pair.add(k); return true; });
     // was: which hit, only when one attacker has 2 live hits (Pocket Pistol), so older replays keep their move keys
@@ -813,7 +813,7 @@
   function beastmanPer(d) { const m = /\+(\d+) Attack for each Weapon/.exec((d && d.effects && d.effects.Passive) || ''); return m ? parseInt(m[1], 10) : 2; }
   // Pocket Pistol: "The equipped Hero must use its Quick Action and Main Action to attack."
   H.actionsLocked = (s, a, u) => hasGear(s, a, u, 'pocket-pistol');
-  H.quickAttack = (s, a, u) => hasGear(s, a, u, 'pocket-pistol');
+  H.bothActionsAttack = (s, a, u) => hasGear(s, a, u, 'pocket-pistol'); // one attack spends Main and Quick (from Mitch, Dec 5 2026)
   // Main-Gauche: attack to exhaust the target's Weapon instead of dealing damage
   const weaponsOn = (s, a, u) => (s.objs[u] && s.objs[u].gear ? s.objs[u].gear : []).filter(g => (a.def(s, g).tags || []).includes('Weapon'));
   H.disarmOption = (s, a, u, t) => hasGear(s, a, u, 'main-gauche') && weaponsOn(s, a, t).length > 0;

@@ -63,7 +63,7 @@
     'heal': 'healing 4 keeps a hurt Hero alive, and a dead Hero costs you loot',
     // Gear with a play-time reason
     'war-standard': 'War Standard gives every creature you control +1 damage',
-    'pocket-pistol': 'Raid 2 takes loot from them on every hit against a Hero, but the Hero must attack with both actions',
+    'pocket-pistol': 'Raid 2 takes 2 loot from them when it hits a Hero, but each attack uses this Hero\'s Main and Quick Action',
     'ancient-doubloon': 'every 5 damage this Hero deals to a Hero with a targeted attack Raids 1 loot',
     'smithing-hammer': 'this Hero gets all its Armor back at the start of both turns',
     'wolf-pelt-backpack': 'a second Weapon slot means more damage from one Hero',

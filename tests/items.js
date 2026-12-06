@@ -178,7 +178,7 @@ function took(s, u, n0) {
   s = done(toReaction(attack(s, rix, gut)));
   check('Morning Star: 3 + 2 + 2 more into a Hero with Armor = 7', took(s, gut, n0) === 7, took(s, gut, n0));
 }
-// ---- Raid: Ancient Doubloon (1 per 5 damage) and Pocket Pistol (Raid 2, two attacks)
+// ---- Raid: Ancient Doubloon (1 per 5 damage) and Pocket Pistol (Raid 2; one attack takes the Main and Quick Action)
 {
   let s = game(['bonnie-big-back'], ['gutsmack'], ['ancient-doubloon', 'battle-axe']);
   equip(s, 0, 'bonnie-big-back', 'ancient-doubloon'); equip(s, 0, 'bonnie-big-back', 'battle-axe');
@@ -189,11 +189,16 @@ function took(s, u, n0) {
   equip(t, 0, 'zed-the-ripper', 'pocket-pistol');
   const zed = uidOf(t, 0, 'zed-the-ripper');
   t = attack(t, zed, uidOf(t, 1, 'gutsmack'));
-  check('Pocket Pistol: a second attack with the Quick Action', !!find(t, a => a.type === 'attack' && a.uid === zed));
-  t = attack(t, zed, uidOf(t, 1, 'bonnie-big-back'));
+  // from Mitch, Dec 5 2026: no 2nd attack; the one attack spends both actions (reloading)
+  check('Pocket Pistol: no second attack (from Mitch, Dec 5 2026)', !find(t, a => a.type === 'attack' && a.uid === zed));
+  check('Pocket Pistol: the attack spends the Main and the Quick Action', t.objs[zed].used.main && t.objs[zed].used.quick, t.objs[zed].used);
   t = done(toReaction(t));
   const r2 = lootBy(t, /Raid/);
-  check('Pocket Pistol: Raid 2 on each hit (2 hits = 4 loot)', r2[0] === 4 && r2[3] === 4, r2);
+  check('Pocket Pistol: Raid 2 on the hit', r2[0] === 2 && r2[3] === 2, r2);
+  let w = game(['zed-the-ripper'], ['gutsmack'], ['pocket-pistol']);
+  equip(w, 0, 'zed-the-ripper', 'pocket-pistol');
+  w.objs[uidOf(w, 0, 'zed-the-ripper')].used.quick = true;
+  check('Pocket Pistol: no attack once the Quick Action is spent', !find(w, a => a.type === 'attack' && a.uid === uidOf(w, 0, 'zed-the-ripper')));
   // Raid only works against Heroes (from Mitch, Dec 5 2026, R38): a hit on a Companion Raids nothing
   let v = game(['zed-the-ripper'], ['gutsmack'], ['pocket-pistol'], ['giant-spider']);
   equip(v, 0, 'zed-the-ripper', 'pocket-pistol');

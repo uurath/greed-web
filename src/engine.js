@@ -878,8 +878,9 @@
       const d = def(s, uid);
       if (d.type === 'Companion' && !cfg.R31_companionsAttack) return false;
       if ((d.attack === null || d.attack === undefined) && !o.heroic && d.type === 'Companion') return false;
-      if (cfg.R31_meleeIsMain ? canMain(s, uid) : canQuick(s, uid)) return true;
-      return !!(H().quickAttack && H().quickAttack(s, api, uid) && canQuick(s, uid)); // Pocket Pistol: its Quick Action attacks too
+      // Pocket Pistol (from Mitch, Dec 5 2026): one attack takes both the Main and the Quick Action (reloading)
+      if (H().bothActionsAttack && H().bothActionsAttack(s, api, uid)) return canMain(s, uid) && canQuick(s, uid);
+      return cfg.R31_meleeIsMain ? canMain(s, uid) : canQuick(s, uid);
     }
 
     function legalActions(s) {
@@ -1150,8 +1151,8 @@
         case 'attack': {
           enterCombat(s);
           const o = s.objs[a.uid];
-          const viaQuick = cfg.R31_meleeIsMain && !canMain(s, a.uid); // Pocket Pistol's 2nd attack
-          if (cfg.R31_meleeIsMain && !viaQuick) o.used.main = true; else o.used.quick = true;
+          if (H().bothActionsAttack && H().bothActionsAttack(s, api, a.uid)) { o.used.main = true; o.used.quick = true; } // Pocket Pistol
+          else if (cfg.R31_meleeIsMain) o.used.main = true; else o.used.quick = true;
           const at = { uid: a.uid, target: a.target };
           if (a.mode === 'gauche') at.gauche = true;
           if (a.target !== 'stash' && s.objs[a.target] && s.objs[a.target].kind !== 'monster') at.targetArmor = armorNow(s, a.target); // Morning Star
