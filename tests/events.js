@@ -77,7 +77,7 @@ for (let g = 0; g < N; g++) run(live, {}, 9000 + g);
 for (let g = 0; g < N / 4; g++) run(live, flipped, 9500 + g);
 for (let g = 0; g < N / 4; g++) run(old, {}, 9700 + g);
 for (let g = 0; g < 10; g++) run(live, G.tutorial.rules, 9900 + g, G.tutorial.startOpts('You'));
-for (let g = 0; g < 10; g++) run(live, G.LESSON_RULES || {}, 9950 + g, { scenario: 'drain', cardSet: G.LESSON_CARD_SET });
+for (let g = 0; g < 10; g++) run(live, G.LESSON_RULES || {}, 9950 + g, { scenario: 'drain' });
 
 const keys = Object.keys(bad);
 console.log(`${games} games, ${lines} log lines checked against the old text readers (${quoted} quoted Encounter text lines the old readers misread, left out).`);
