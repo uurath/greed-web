@@ -453,7 +453,10 @@
         fn(s, api, ctx || {}, options[0].id, player);
         return true;
       }
-      s.pending = { player, prompt, options, handler, ctx: ctx || {} };
+      const pd = { player, prompt, options, handler, ctx: ctx || {} };
+      // A question is already open (Wolf Pelt Backpack's Weapon pick, then Jack-of-all-Bracelet's class when the
+      // Bracelet replaces it): this one waits its turn instead of overwriting it.
+      if (s.pending) (s.askQueue = s.askQueue || []).push(pd); else s.pending = pd;
       return true;
     }
 
@@ -696,7 +699,7 @@
       }
     }
     function win(s, p, reason) {
-      s.winner = { player: p }; s.winReason = reason; s.phase = 'over'; s.pending = null;
+      s.winner = { player: p }; s.winReason = reason; s.phase = 'over'; s.pending = null; delete s.askQueue;
       log(s, `${pname(s, p)} wins: ${reason}.`, p);
     }
     function revertHeroic(s, uid) {
@@ -947,8 +950,9 @@
       const d = def(s, uid);
       if (d.type === 'Companion' && !cfg.R31_companionsAttack) return false;
       if ((d.attack === null || d.attack === undefined) && !o.heroic && d.type === 'Companion') return false;
-      // Pocket Pistol (from Mitch, Dec 5 2026): one attack takes both the Main and the Quick Action (reloading)
-      if (H().bothActionsAttack && H().bothActionsAttack(s, api, uid)) return canMain(s, uid) && canQuick(s, uid);
+      // Pocket Pistol 2.8 (from Mitch, Dec 5 2026): every attack takes both the Main and the Quick Action (reloading).
+      // 2.9 (pistolPlainAttack, from Mitch, Dec 5 2026): it may also attack with just its Main Action, with no Pistol bonus.
+      if (!cfg.pistolPlainAttack && H().bothActionsAttack && H().bothActionsAttack(s, api, uid)) return canMain(s, uid) && canQuick(s, uid);
       return cfg.R31_meleeIsMain ? canMain(s, uid) : canQuick(s, uid);
     }
 
@@ -1053,9 +1057,14 @@
       if (s.phase === 'precombat' || s.phase === 'combat') {
         P.party.forEach(u => {
           if (!canAttack(s, u)) return;
+          // Pocket Pistol 2.9: fire it (Main and Quick Action, its +Attack and Raid) or a plain Melee (Main Action only, no bonus)
+          const gun = cfg.pistolPlainAttack && H().bothActionsAttack && H().bothActionsAttack(s, api, u);
+          const fire = gun && canMain(s, u) && canQuick(s, u);
           attackTargets(s, u).forEach(t => {
+            if (fire && t !== 'stash') // listed first so it shows first on a phone
+              A.push({ type: 'attack', uid: u, target: t, source: u, mode: 'pistol', label: `Fire Pocket Pistol at ${nameOf(s, t)} (Main + Quick)` });
             A.push({ type: 'attack', uid: u, target: t, source: u,
-              label: t === 'stash' ? `Melee ${pname(s, opp(p))}'s Stash` : `Melee ${nameOf(s, t)}` });
+              label: (t === 'stash' ? `Melee ${pname(s, opp(p))}'s Stash` : `Melee ${nameOf(s, t)}`) + (gun && t !== 'stash' ? ', no Pistol bonus' : '') });
             if (t !== 'stash' && H().disarmOption && H().disarmOption(s, api, u, t)) // Main-Gauche
               A.push({ type: 'attack', uid: u, target: t, source: u, mode: 'gauche', label: `Melee ${nameOf(s, t)}: Main-Gauche, exhaust its Weapon instead of damage` });
           });
@@ -1191,6 +1200,7 @@
           const fn = G.handlers.choices[pd.handler];
           if (!fn) throw new Error('No choice handler ' + pd.handler);
           fn(s, api, pd.ctx, a.id, pd.player);
+          if (!s.pending && s.askQueue && s.askQueue.length) { s.pending = s.askQueue.shift(); if (!s.askQueue.length) delete s.askQueue; }
           return;
         }
         case 'draw': {
@@ -1220,15 +1230,19 @@
         case 'attack': {
           enterCombat(s);
           const o = s.objs[a.uid];
-          if (H().bothActionsAttack && H().bothActionsAttack(s, api, a.uid)) { o.used.main = true; o.used.quick = true; } // Pocket Pistol
+          const gun = H().bothActionsAttack && H().bothActionsAttack(s, api, a.uid);
+          const fired = gun && (a.mode === 'pistol' || !cfg.pistolPlainAttack); // 2.8: every Pistol attack fires it
+          if (fired) { o.used.main = true; o.used.quick = true; } // Pocket Pistol
           else if (cfg.R31_meleeIsMain) o.used.main = true; else o.used.quick = true;
           const at = { uid: a.uid, target: a.target };
+          if (gun && !fired) at.noPistol = true; // 2.9: a plain Melee gets no Pocket Pistol bonus
           if (a.mode === 'gauche') at.gauche = true;
           if (a.target !== 'stash' && s.objs[a.target] && s.objs[a.target].kind !== 'monster') at.targetArmor = armorNow(s, a.target); // Morning Star
           s.attacks.push(at);
           const t = a.target === 'stash' ? null : s.objs[a.target];
           if (t && t.kind === 'monster' && t.owner !== p) s.flags.attackedOpp = true;
-          log(s, `${nameOf(s, a.uid)} declares Main Action, Melee on ${a.target === 'stash' ? pname(s, opp(p)) + "'s Stash" : nameOf(s, a.target)}.`, p, { t: 'attack', u: a.uid });
+          const how = gun && cfg.pistolPlainAttack ? (fired ? ', firing Pocket Pistol (and its Quick Action)' : ', not firing Pocket Pistol (no bonus)') : '';
+          log(s, `${nameOf(s, a.uid)} declares Main Action, Melee on ${a.target === 'stash' ? pname(s, opp(p)) + "'s Stash" : nameOf(s, a.target)}${how}.`, p, { t: 'attack', u: a.uid });
           tookAction(s, a.uid, cfg.R31_meleeIsMain ? 'main' : 'quick');
           if (H().whenAttacking) H().whenAttacking(s, api, a.uid, a.target);
           return;
@@ -1404,6 +1418,7 @@
     function attackDamage(s, a, isReaction) {
       let dmg = stats(s, a.uid).attack;
       if (H().attackBonus) dmg += H().attackBonus(s, api, a.uid, a.target, isReaction);
+      if (a.noPistol && H().pistolAttack) dmg -= H().pistolAttack(s, api, a.uid); // 2.9: not fired, no Pistol Attack
       return Math.max(0, dmg);
     }
     // ---------- the hit pipeline ----------
