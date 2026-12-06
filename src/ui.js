@@ -191,6 +191,10 @@
     app.tut = saved.tut ? { i: saved.tut.i || 0, lesson: saved.tut.lesson || 'basics' } : null;
     if (tutStep() && tutStep().ui === 'revealdone') app.reveal = 'pending'; // stopped on the room reveal
     render();
+    // A save made with older cards or rules can stop early (a move is no longer legal). Say so instead of
+    // quietly resuming at an earlier spot (code audit Dec 2026).
+    const total = (saved.actions || []).length;
+    if (done.length < total) flash(`This save is from an older version of the cards or rules, so it picked up at move ${done.length} of ${total}.`);
   }
   let flashTimer = null;
   function flash(msg) {
