@@ -601,7 +601,8 @@
   // A guided game vs the AI (src/tutorial.js has the decks, the AI's script and the lesson).
   // While a step shows, only the move it teaches can be made: that card glows and gets the hint
   // star, and the coach box says what to tap. Undo, Fixes and Hints are hidden until it ends.
-  // Lessons: 'basics' (src/tutorial.js) and 'drain' (src/lesson-drain.js, from Jacob's game).
+  // Lessons: 'basics' (src/tutorial.js), 'drain' (src/lesson-drain.js, from Jacob's game) and 'gear'
+  // (src/lesson-gear.js, a draft for Jacob's approval).
   const TUT = () => (G.lessons && G.lessons[(app.tut && app.tut.lesson) || 'basics']) || G.tutorial;
   function tutStep() { return app.tut && TUT() ? TUT().steps[app.tut.i] || null : null; }
   function startTutorial(lesson) {
@@ -609,7 +610,7 @@
     app.pickOnline = false;
     app.config = G.defaultConfig(); app.bot = true; app.botType = aiLevel(); app.solo = false;
     app.tut = { i: 0, lesson: lesson || 'basics' };
-    Object.assign(app.config, TUT().rules || {}); // the lessons play the 2.7 rules and cards (src/tutorial.js)
+    Object.assign(app.config, TUT().rules || {}); // a lesson's own rule switches, if any (none since the 2.9 refresh)
     const n = $('#n0');
     newGame(TUT().startOpts((n && n.value.trim()) || 'You'));
   }
@@ -673,12 +674,15 @@
       </div></div>`;
   }
   // the menu: every lesson, in order, to play or replay
+  // A lesson saved before the 2.9 refresh (Dec 2026) played the pinned 2.7 cards. Its moves don't fit the
+  // new lesson, so it starts over instead of resuming.
+  const oldLessonSave = sv => !!(sv && sv.tut && sv.startOpts && sv.startOpts.cardSet);
   function lessonsHTML() {
-    const done = store.get('lessonsDone') || {}, saved = (store.get('tutsave') || {}).tut;
+    const done = store.get('lessonsDone') || {}, saved = oldLessonSave(store.get('tutsave')) ? null : (store.get('tutsave') || {}).tut;
     const sl = saved && G.lessons && G.lessons[saved.lesson || 'basics'];
     return `<div class="tut-cta lessons"><span><b>Learn to play</b><small>Short guided games against the AI. Play them in order, or replay any lesson.</small></span>
       <ol class="lesson-list">${lessonList().map((L, k) => `<li><button class="lesson-btn${done[L.id] ? ' done' : ''}" data-ui="${k ? 'lesson' : 'tutorial'}" data-lesson="${esc(L.id)}">
-        <span class="ln" aria-hidden="true">${done[L.id] ? '✓' : k + 1}</span><span class="lt"><b>${esc(L.label)}: ${esc(L.title)}</b><small>${esc(L.blurb)} About ${L.minutes} min${done[L.id] ? ' · done' : ''}.</small></span></button></li>`).join('')}</ol>
+        <span class="ln" aria-hidden="true">${done[L.id] ? '✓' : k + 1}</span><span class="lt"><b>${esc(L.label)}: ${esc(L.title)}${L.draft ? ' <i class="lesson-draft">Draft</i>' : ''}</b><small>${esc(L.blurb)} About ${L.minutes} min${done[L.id] ? ' · done' : ''}.</small></span></button></li>`).join('')}</ol>
       ${sl ? `<button class="btn" data-ui="tutresume">Resume ${esc(sl.label)}</button>` : ''}</div>`;
   }
   // the race in the coach's corner: your loot and theirs against the goal
@@ -1828,7 +1832,11 @@
     if (u === 'lessonnext') { const nx = nextLesson(); markLessonDone(); if (nx) { app.confirm = { lesson: nx.id }; render(); } }
     if (u === 'collection') openCollection();
     if (u === 'chat' && G.chatUI) G.chatUI.toggle();
-    if (u === 'tutresume') { if (app.net) netLeave(); app.pickOnline = false; replay(store.get('tutsave')); }
+    if (u === 'tutresume') {
+      const sv = store.get('tutsave');
+      if (oldLessonSave(sv)) { store.set('tutsave', null); startTutorial(sv.tut.lesson); flash('This lesson was updated for the 2.9 cards, so it starts over.'); }
+      else { if (app.net) netLeave(); app.pickOnline = false; replay(sv); }
+    }
     if (u === 'tutnext') { app.tut.i = TUT().pass(app.tut.i, E(), S()); save(); render(); }
     if (u === 'tutpick') tutPick(+t.dataset.k);
     if (u === 'goal') { app.confirm = { goal: true }; render(); }

@@ -22,7 +22,7 @@ if (process.argv[2] === '--compare') {
 }
 
 const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
-['csv', 'data', 'config', 'keywords', 'engine', 'effects', 'bot', 'smartbot', 'ai', 'lesson-cards', 'tutorial', 'lesson-drain']
+['csv', 'data', 'config', 'keywords', 'engine', 'effects', 'bot', 'smartbot', 'ai', 'tutorial', 'lesson-drain']
   .forEach(f => { const p = path.join(root, 'src', f + '.js'); if (fs.existsSync(p)) require(p); });
 const G = globalThis.Greed;
 const rd = f => fs.readFileSync(path.join(root, 'data', f), 'utf8');

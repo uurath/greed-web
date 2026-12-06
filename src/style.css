@@ -745,6 +745,7 @@ details.fix .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .lesson-btn .ln { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
   background: var(--gold); color: #1c140e; }
 .lesson-btn.done .ln { background: var(--mint, #7fd1a8); }
+.lesson-draft { font-style: normal; font-size: 11px; font-weight: 700; color: #1a1209; background: var(--gold, #d4a640); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
 .lesson-btn .lt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tut-cta .lesson-btn b { font-size: 15px; }
 .lesson-intro .li-meta { text-align: center; color: var(--ink-dim); font-size: 13px; margin: 0; }
