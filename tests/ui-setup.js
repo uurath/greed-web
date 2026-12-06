@@ -23,7 +23,7 @@ const path = require('path');
     await page.waitForSelector('[data-ui=start]');
     await page.click('.mode:has(input[value=hotseat])');
     check(await page.isChecked('#solo'), `${name}: solo test mode on`);
-    await page.fill('#seed', '63');
+    await page.fill('#seed', '86');
     await page.click('[data-ui=start]');
     await page.waitForSelector('.picker .pick');
     const pickHint = await page.waitForSelector('.pick.hint', { timeout: 4000 }).then(() => true, () => false);

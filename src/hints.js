@@ -63,7 +63,7 @@
     'heal': 'healing 4 keeps a hurt Hero alive, and a dead Hero costs you loot',
     // Gear with a play-time reason
     'war-standard': 'War Standard gives every creature you control +1 damage',
-    'pocket-pistol': 'Raid 2 takes 2 loot from them when it hits a Hero, but each attack uses this Hero\'s Main and Quick Action',
+    'pocket-pistol': 'Raid 2 takes 2 loot from them when it hits a Hero, but its one attack uses this Hero\'s Main and Quick Action',
     'ancient-doubloon': 'every 5 damage this Hero deals to a Hero with a targeted attack Raids 1 loot',
     'smithing-hammer': 'this Hero gets all its Armor back at the start of both turns',
     'wolf-pelt-backpack': 'a second Weapon slot means more damage from one Hero',
@@ -75,7 +75,7 @@
     'tower-shield': 'Ranged attacks can\'t target this Hero',
     'shadow-hide': 'Reactions can\'t target this Hero',
     'steel-breastplate': 'every targeted attack on this Hero does 2 less',
-    'hide-armor': 'every attack on this Hero does 2 less',
+    'hide-armor': 'as this Hero\'s Reaction, one attack on it does 2 less',
     'morning-star': 'Morning Star hits for 2 more, or 4 more if the target has Armor',
     'mana-gem': 'every Spell this Hero casts draws you a card',
     'staff-of-swiftness': 'targeted spell attacks hit 1 harder, and one Spell a turn costs a smaller action',
@@ -92,7 +92,7 @@
     gearguard: a => `Guard${a.n ? ' ' + a.n : ''}: this Hero takes the hit in place of the target${a.n ? `, and takes ${a.n} less of it` : ''}`,
     guard: a => `Guard${a.n ? ' ' + a.n : ''}: it takes the hit in place of the target${a.n ? `, and takes ${a.n} less of it` : ''}`,
     spellguard: () => 'Lantern Shield Guards against the spell attack',
-    hide: () => 'Hide makes the attack miss this Hero',
+    hide: a => `this Hero takes ${a.n || 2} less from that attack`,
     deflect: () => 'Deflecting Orb sends the attack to a creature that can take it',
     'lizardman-priest': () => 'healing now keeps that creature alive through the hits coming in',
     gutsmack: () => 'Gutsmack sends the hit to an Undead that can take it',
@@ -124,7 +124,7 @@
         if (d.type === 'Hero') return 'another Hero is another attack every turn';
         if (d.type === 'Companion') return 'a Companion adds an attacker for its cost';
         if (d.type === 'Trap') return 'a face-down Trap waits for their attack';
-        if (d.isGear) return a.type === 'stashPlay' || a.fromStash ? 'Equip from your Stash puts Gear on a Hero for less, and it doesn\'t count toward your 1 Item a turn'
+        if (d.isGear) return a.type === 'stashPlay' || a.fromStash ? stashEquipWhy(d)
           : 'Gear makes a Hero hit harder or last longer for the rest of the game';
         return 'its effect is worth its cost right now';
       }
@@ -136,6 +136,12 @@
       default: return '';
     }
   };
+  // Equip from the Stash (rules 2.8): Equip pays full cost, Equip (X) pays X less; neither counts toward your 1 Item a turn
+  function stashEquipWhy(d) {
+    const x = (d.stashEquip && d.stashEquip.x) || 0;
+    return x ? `Equip from your Stash puts Gear on a Hero for ${x} less, and it doesn't count toward your 1 Item a turn`
+      : 'Equip from your Stash puts Gear on a Hero without using your 1 Item a turn';
+  }
   // Does this attacker carry Raid (Pocket Pistol) or a Raid trinket (Ancient Doubloon)?
   function raids(engine, s, uid) {
     const o = s.objs[uid];
