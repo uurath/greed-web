@@ -325,6 +325,7 @@
         case 'stopAttack': return non.slice().sort((x, y) => { const ax = s.attacks[+x.id], ay = s.attacks[+y.id]; return atkOf(s, ay.uid, ay.target) - atkOf(s, ax.uid, ax.target); })[0] || acts[0];
         case 'chicken': return non.slice().sort((x, y) => compWorth(s, y.id) - compWorth(s, x.id))[0] || acts[0];
         case 'flameBlast': { const b = bestZone(s, p); return opt(b.id) || non[0] || acts[0]; }
+        case 'flailHeal': return acts.slice().sort((x, y) => (s.objs[y.id] ? s.objs[y.id].damage : 0) - (s.objs[x.id] ? s.objs[x.id].damage : 0))[0] || acts[0]; // most hurt
         case 'amuletReturn': return non.slice().sort((x, y) => (A.def(s, y.id).cost || 0) - (A.def(s, x.id).cost || 0))[0] || acts[0];
         default: return non[0] || acts[0];
       }

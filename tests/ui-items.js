@@ -1,4 +1,4 @@
-// Screenshots for the big item patch (Proposed 3.0): the new cards in the collection, and a live
+// Screenshots for the big item patch (rules 2.8): the new cards in the collection, and a live
 // game in the Reaction Phase where a Trap, Guard or Gear Reaction is on offer, with its hint.
 // Run: node tests/ui-items.js [shots dir]   (needs dist/index.html: python3 build.py)
 const { chromium } = require('playwright');

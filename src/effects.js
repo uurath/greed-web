@@ -865,17 +865,25 @@
     const src = h.src && s.objs[h.src];
     if (!src || src.kind === 'monster' || !h.targeted || h.spell) return;
     const p = src.owner, q = a.opp(p);
+    // Raid only works against Heroes (from Mitch, Dec 5 2026, R38): no Raid on hits against monsters or Companions
+    const vsHero = s.objs[h.target] && s.objs[h.target].kind !== 'monster' && a.isHero(s, h.target);
     const dbl = gearCount(s, a, h.src, 'ancient-doubloon');
-    if (dbl && h.dmg >= 5) a.raidLoot(s, q, p, dbl * Math.floor(h.dmg / 5), 'Raid (Ancient Doubloon)');
+    if (vsHero && dbl && h.dmg >= 5) a.raidLoot(s, q, p, dbl * Math.floor(h.dmg / 5), 'Raid (Ancient Doubloon)');
     const pistol = gearCount(s, a, h.src, 'pocket-pistol');
-    if (pistol) a.raidLoot(s, q, p, 2 * pistol, 'Raid (Pocket Pistol)');
+    if (vsHero && pistol) a.raidLoot(s, q, p, 2 * pistol, 'Raid (Pocket Pistol)');
+    // Flail of Light: you pick the creature it heals (from Mitch, Dec 5 2026, R38), once combat damage is done
     const flail = gearCount(s, a, h.src, 'flail-of-light');
-    if (flail && h.dmg >= 2) {
-      const mine = a.partyCreatures(s, p).filter(u => a.alive(s, u) && s.objs[u].damage > 0)
-        .sort((x, y) => s.objs[y].damage - s.objs[x].damage);
-      if (mine[0]) { a.log(s, 'Flail of Light heals:', p); a.heal(s, mine[0], flail * Math.floor(h.dmg / 2)); }
-    }
+    if (flail && h.dmg >= 2) (s.healQueue = s.healQueue || []).push({ kind: 'flail', p, n: flail * Math.floor(h.dmg / 2), src: h.src });
   };
+  // Heals waiting after combat damage (Flail of Light): the player picks a damaged creature they control
+  H.healJob = (s, a, job) => {
+    if (job.kind !== 'flail') return false;
+    const mine = a.partyCreatures(s, job.p).filter(u => a.alive(s, u) && s.objs[u].damage > 0);
+    if (!mine.length) { a.log(s, `Flail of Light: no damaged creature to heal.`, job.p); return false; }
+    return a.ask(s, job.p, `Flail of Light: heal which creature you control by ${job.n}?`,
+      mine.map(u => ({ id: u, label: `Heal ${a.nameOf(s, u)} by ${job.n}` })), 'flailHeal', { n: job.n });
+  };
+  H.choices.flailHeal = (s, a, ctx, id, p) => { a.log(s, 'Flail of Light heals:', p); a.heal(s, id, ctx.n); };
   // Jack-of-all-Bracelet: when equipped, choose a class to add
   H.cards['jack-of-all-bracelet'] = {
     onEquip(s, a, p, uid, host) {

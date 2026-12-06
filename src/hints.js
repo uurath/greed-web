@@ -63,8 +63,8 @@
     'heal': 'healing 4 keeps a hurt Hero alive, and a dead Hero costs you loot',
     // Gear with a play-time reason
     'war-standard': 'War Standard gives every creature you control +1 damage',
-    'pocket-pistol': 'Raid 2 takes loot from them on top of the damage, but the Hero must attack with both actions',
-    'ancient-doubloon': 'every 5 damage this Hero deals with a targeted attack Raids 1 loot',
+    'pocket-pistol': 'Raid 2 takes loot from them on every hit against a Hero, but the Hero must attack with both actions',
+    'ancient-doubloon': 'every 5 damage this Hero deals to a Hero with a targeted attack Raids 1 loot',
     'smithing-hammer': 'this Hero gets all its Armor back at the start of both turns',
     'wolf-pelt-backpack': 'a second Weapon slot means more damage from one Hero',
     'mother-s-amulet': 'when this Hero dies you draw a card and can save another Item',
@@ -80,7 +80,7 @@
     'mana-gem': 'every Spell this Hero casts draws you a card',
     'staff-of-swiftness': 'targeted spell attacks hit 1 harder, and one Spell a turn costs a smaller action',
     'jack-of-all-bracelet': 'this Hero gains a second class, so it can use that class\'s cards',
-    'flail-of-light': 'this Hero\'s hits heal one of your creatures',
+    'flail-of-light': 'this Hero\'s hits heal a creature you pick by half the damage',
     'crossbow': 'Ranged: melee Counterattacks can\'t hit this Hero back',
     'whip': 'Whip adds 1 damage to every Counterattack',
     'main-gauche': 'Main-Gauche can take away their best Weapon instead of dealing damage',
@@ -109,7 +109,7 @@
         if (a.target === 'stash') return `their Stash is open (no Heroes left), and each hit costs them ${c.stashHitLoss} loot`;
         if (t && t.kind === 'monster') return t.owner === s.active ? 'monsters in your room pay their Reward when they die, and a cleared room stops hurting you'
           : 'their monster pays you its Reward if it dies, but their room hits you in your End Phase';
-        if (a.source && raids(engine, s, a.source)) return 'this Hero Raids: the hit takes loot from them as well as Health';
+        if (a.source && engine.api.isHero(s, a.target) && raids(engine, s, a.source)) return 'this Hero Raids: hitting a Hero takes loot from them as well as Health';
         return engine.api.isHero(s, a.target) ? `hurting their Heroes sets up kills: +${c.heroKillGain} for you, -${c.heroDeathLoss} for them` : 'it thins out their attackers';
       case 'counter': return a.free ? 'Shadow Clone makes this Counterattack free' : 'hitting back sets up a kill and makes attacking you cost them';
       case 'spring': return card(a.uid) || 'the Trap stops damage before it lands';
@@ -124,7 +124,7 @@
         if (d.type === 'Hero') return 'another Hero is another attack every turn';
         if (d.type === 'Companion') return 'a Companion adds an attacker for its cost';
         if (d.type === 'Trap') return 'a face-down Trap waits for their attack';
-        if (d.isGear) return a.type === 'stashPlay' || a.fromStash ? 'Equip from your Stash puts Gear on a Hero without using a card from your hand'
+        if (d.isGear) return a.type === 'stashPlay' || a.fromStash ? 'Equip from your Stash puts Gear on a Hero for less, and it doesn\'t count toward your 1 Item a turn'
           : 'Gear makes a Hero hit harder or last longer for the rest of the game';
         return 'its effect is worth its cost right now';
       }

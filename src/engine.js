@@ -673,6 +673,11 @@
         return;
       }
       if (step === 'deaths') {
+        // Heals that wait for combat damage to finish (Flail of Light: the player picks the target)
+        while (s.healQueue && s.healQueue.length) {
+          const job = s.healQueue.shift();
+          if (H().healJob && H().healJob(s, api, job)) { s.step--; return; }
+        }
         if (cfg.lastHeroRevive && askRevive(s)) { s.step--; return; } // run this step again once they answer
         for (const q of [p, o]) partyCreatures(s, q).slice().forEach(u => { if (health(s, u) <= 0) killCreature(s, u); });
         // On Death choices (Ghoul Knight, Turtle Sage) wait in a queue so two of them never share one prompt
@@ -789,9 +794,9 @@
       const key = d.type === 'Companion' && d.tribeBase === 'Beast' ? 'Beast' : d.type;
       s.flags.played[key] = (s.flags.played[key] || 0) + 1;
     }
-    // The action a Gear takes to equip: its Play As from hand. From your Stash, Equip is a Free Action
-    // (rules doc Equip keyword): it never spends the Hero's Quick or Main Action, whatever the card's
-    // Play As (Jacob, Dec 5 2026). stashEquipFree off = the old build, where Equip from Stash used Play As.
+    // The action a Gear takes to equip: its Play As, from hand or Stash. A stashed card keeps its own
+    // action; the Stash lowers the cost (Equip (X)) and plays from it don't count toward the per-turn
+    // limits (from Mitch, Dec 5 2026, R38). stashEquipFree on = the Dec 5 build test (Equip from Stash free).
     function equipAction(gd, fromStash) {
       if (fromStash && gd.stashEquip && cfg.stashEquipFree) return 'free';
       return gd.playAs === 'Quick Action' ? 'quick' : gd.playAs === 'Main Action' ? 'main' : 'free';
