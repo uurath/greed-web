@@ -31,6 +31,7 @@
     // Rules 2.8: Mitch's big item patch and his R38 answers (Dec 5 2026). Jacob: release it as 2.8, not 3.0 (Dec 5 2026).
     ['encounterDamage30', true, 'Encounter damage: Mitch\'s Dec 1 numbers from the doc (Inns 5, Orc Brute 3, Zombies 3, Orcs 4, Ogre 8, Worgs 4, Cube 4)', 'Rules 2.8', 'From Mitch, Dec 1 2026 (edited in the doc, not logged yet). Off = the 2.7 numbers (3, 2, 2, 3, 6, 3, 2)'],
     ['stashEquipFree', false, 'Equip from your Stash is a Free Action, whatever the card\'s own action', 'Rules 2.8', 'Off (from Mitch, Dec 5 2026, R38): a stashed card keeps its own action; the Stash lowers the cost, and Stash plays don\'t count toward per-turn limits. On = the Dec 5 build test'],
+    ['wolfPeltStash', true, 'When Wolf Pelt Backpack leaves a Hero with 2 Weapons, the extra Weapon goes to your Stash (off: Exhausted)', 'Rules 2.8', 'Open question for Mitch (Dec 6 2026): the card doesn\'t say. Stash is the suggested default until he answers'],
     ['oneTrinket', true, 'Each Hero can equip only 1 Trinket', 'Rules 2.8', 'From Mitch, Dec 5 2026 (R38): limit 1 Trinket per Hero, like Weapon, Armor and Shield. Off = no Trinket limit'],
     ['startHand', 7, 'Opening hand size', 'Rules 2.3', 'Setting up'],
     ['maxHeroes', 4, 'Max Heroes in Party Zone', 'Rules 2.3', 'Decks and zones'],

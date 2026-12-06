@@ -28,6 +28,8 @@ jobs:
         run: node tests/online.js 40
       - name: Replays of real games
         run: node tests/replays.js
+      - name: Screen events match the log
+        run: node tests/events.js 300
       - name: Card rules checks
         run: node tests/cards.js
       - name: Big item patch cards (rules 2.8)

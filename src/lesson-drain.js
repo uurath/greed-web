@@ -22,7 +22,7 @@
   const arm = (e, s, u) => up(s, u) ? e.armorNow(s, u) : 0;
   // what you picked, read back from the game: the AI's Rix died to your Counterattacks on turn 18
   const allIn = s => (s.counters || []).some(c => c.uid === FILI && c.target === AIRIX)
-    || s.log.some(l => l.turn === 18 && /^Rix the Ready dies\./.test(l.text));
+    || s.log.some(l => l.turn === 18 && l.ev && l.ev.t === 'dies' && l.ev.id === 'rix-the-ready');
   // a step that repeats: the next of these creatures that hasn't acted yet, at one target
   const busy = (s, type, u) => (type === 'counter' ? s.counters : s.attacks || []).some(a => a.uid === u);
   const nextOf = (list, type, target) => s => {
