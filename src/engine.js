@@ -376,7 +376,10 @@
       // instead of stopping on a one-button prompt. Setup picks and mulligans always ask.
       const fn = H().choices && H().choices[handler];
       if (options.length === 1 && handler !== 'pickStarter' && handler !== 'mulligan' && fn) {
-        log(s, `${prompt} Only one choice: ${options[0].label}.`, player);
+        // a lone option that is a face-down card (in a hand, deck or Traps) is named only to its owner
+        const lone = options[0], face = typeof lone.id === 'string' && s.objs[lone.id] && ['hand', 'deck', 'traps'].includes(zoneOf(s, lone.id));
+        if (face) logPrivate(s, `${prompt} Only one choice: ${lone.label}.`, `${prompt} Only one choice.`, player);
+        else log(s, `${prompt} Only one choice: ${lone.label}.`, player);
         fn(s, api, ctx || {}, options[0].id, player);
         return true;
       }

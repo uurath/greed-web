@@ -6,7 +6,7 @@
 // (The host's own browser does hold everything, the same as a dealer. Fine between friends.)
 (function (G) {
   const online = G.online = G.online || {};
-  online.PROTO = 2; // 2: room chat
+  online.PROTO = 3; // 2: room chat. 3: code fingerprint in the hello, host checks guest fixes
   // Chat: the host keeps the room's messages (the last CHAT_KEEP), stamps each one with who sent
   // it and when, and sends it to both screens, so both see the same list in the same order. A
   // guest that comes back gets the whole list again. Plain text only, CHAT_MAX characters.
@@ -15,6 +15,29 @@
   online.CHAT_RATE = { n: 6, ms: 8000 }; // more than n messages in ms from the guest are dropped
   online.cleanChat = t => String(t === null || t === undefined ? '' : t).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, online.CHAT_MAX);
   online.T = { ping: 2000, dead: 9000, backoff: [800, 1500, 2500, 4000] }; // ms; tests shorten these
+  online.RATE = { n: 40, ms: 4000 }; // game messages (moves, sync, hints) from the guest past this are dropped
+  online.cleanName = (t, dflt) => online.cleanChat(t).slice(0, 24) || dflt;
+
+  // ---------- same game code on both screens ----------
+  // The rules version alone isn't enough: most merges change the engine without a rules bump, and
+  // for ~10 minutes after a merge a browser can still hold the old files. Both screens hash the
+  // engine and every card/encounter handler (the source text of the functions, so the single-file
+  // build and the src/ build of the same commit match) and the host turns a different copy away.
+  // Card data needs no check: the host sends its card text with the start of every game.
+  let fp = null;
+  online.fingerprint = function () {
+    if (fp) return fp;
+    let h = 0x811c9dc5;
+    const add = str => { for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } };
+    const walk = (x, path) => {
+      if (typeof x === 'function') { add(path + '=' + x.toString()); return; }
+      if (x && typeof x === 'object') Object.keys(x).sort().forEach(k => walk(x[k], path + '.' + k));
+    };
+    add(String(G.RULES_VERSION));
+    walk(G.createEngine, 'engine'); walk(G.moveKey, 'key'); walk(G.handlers, 'h');
+    fp = (h >>> 0).toString(16).padStart(8, '0');
+    return fp;
+  };
 
   // ---------- what one seat may see ----------
   // Hidden from `seat`: the other player's hand and face-down Traps, both Main decks (a deck is
@@ -52,9 +75,102 @@
     v.log = v.log.map(l => (/Seed \d+/.test(l.text) ? Object.assign({}, l, { text: l.text.replace(/\s*Seed \d+\.?/, '') }) : l));
     // a line only the other player may read (a look at their deck) arrives as its public version
     v.log = v.log.map(l => (l.only !== undefined && l.only !== null && l.only !== seat ? { turn: l.turn, p: l.p, text: l.pub || '', only: l.only, pub: l.pub || '' } : l));
-    if (pd && pd.player !== seat) v.pending = { player: pd.player, prompt: pd.prompt, handler: pd.handler, options: [], ctx: { forced: !!(pd.ctx && pd.ctx.forced) } };
+    if (pd && pd.player !== seat) v.pending = { player: pd.player, prompt: online.safePrompt(engine, s, v, hidden, pd), handler: pd.handler, options: [], ctx: { forced: !!(pd.ctx && pd.ctx.forced) } };
+    // no field anywhere (a card's last hit, a log event...) may still point at a face-down card
+    scrub(v, hidden);
     v.view = seat;
     return v;
+  };
+  function scrub(x, hidden) {
+    if (Array.isArray(x)) { for (let i = 0; i < x.length; i++) { if (typeof x[i] === 'string') { if (hidden.has(x[i])) x[i] = null; } else if (x[i] && typeof x[i] === 'object') scrub(x[i], hidden); } return; }
+    for (const k in x) {
+      const y = x[k];
+      if (typeof y === 'string') { if (hidden.has(y) && k !== 'text' && k !== 'pub') x[k] = null; } else if (y && typeof y === 'object') scrub(y, hidden);
+    }
+  }
+  // The other player's open choice shows its prompt ("Lillith Reward: remove all damage from one
+  // of your Heroes."), unless the prompt names a card this seat can't see ("Floating Eye Reward:
+  // you drew Ring Armor. Stash it?"). Then only the part before the colon is shown, if that is safe.
+  online.safePrompt = function (engine, s, v, hidden, pd) {
+    const text = String(pd.prompt || '');
+    const seen = new Set();
+    Object.keys(v.objs).forEach(u => { try { seen.add(engine.nameOf(v, u)); } catch (e) { /* not a card */ } });
+    const secret = [];
+    hidden.forEach(u => { const o = s.objs[u]; if (o && o.kind === 'card') { const n = engine.nameOf(s, u); if (n && n.length > 1 && !seen.has(n)) secret.push(n); } });
+    const names = t => secret.some(n => new RegExp('(^|[^A-Za-z])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^A-Za-z])').test(t));
+    if (!names(text)) return text;
+    const head = text.split(':')[0];
+    return head !== text && !names(head) ? head + ': choosing.' : 'Making a choice.';
+  };
+
+  // ---------- the guest's moves, checked on the host ----------
+  // A guest's message is never trusted: it could come from a changed copy of the page. A normal
+  // move must be one of the host's own legal moves right now (the host applies its own copy of
+  // the move, not the guest's). A Manual fix is rebuilt from scratch with only the fields it needs:
+  // whole numbers, a card the guest can see, a zone and condition from the list. A fix to the
+  // guest's own cards, loot or dungeon goes through (the host is told). A fix that touches the
+  // host's side waits for the host to allow it.
+  // Returns { ok: false, why } or { ok: true, a, ask, text } (ask: the host must allow it first).
+  online.FIX_CONDS = ['Slowed', 'Disarmed', 'Feared', 'Charmed', 'Poisoned']; // same list as the Manual fixes panel
+  online.FIX_ZONES = ['hand', 'stash', 'exhausted', 'party', 'deck'];
+  online.FIX_MAX = 10; // the panel sends 1 at a time; anything bigger than this is not a fix
+  online.checkGuestAction = function (engine, s, a, seat) {
+    const no = why => ({ ok: false, why });
+    if (!a || typeof a !== 'object' || Array.isArray(a) || typeof a.type !== 'string') return no('That move could not be read.');
+    if (!s || s.winner) return no('The game is over.');
+    if (a.type !== 'manual') {
+      if (engine.actor(s) !== seat) return no('It is not your move.');
+      let key;
+      try { key = G.moveKey(a); } catch (e) { return no('That move could not be read.'); }
+      const legal = engine.legalActions(s).find(x => G.moveKey(x) === key);
+      return legal ? { ok: true, a: legal, ask: false } : no('That move is not allowed right now.');
+    }
+    const whole = x => typeof x === 'number' && Number.isInteger(x) && x !== 0 && Math.abs(x) <= online.FIX_MAX;
+    const seatOk = x => x === 0 || x === 1;
+    const sign = d => (d > 0 ? '+' : '−') + Math.abs(d);
+    const pn = p => s.players[p].name;
+    const op = a.op, out = { type: 'manual', op, by: seat };
+    if (op === 'loot' || op === 'draw') {
+      if (!seatOk(a.player)) return no('That fix names a player who isn’t in the game.');
+      out.player = a.player;
+      if (op === 'loot') {
+        if (!whole(a.delta)) return no(`Loot fixes are whole numbers from 1 to ${online.FIX_MAX}.`);
+        out.delta = a.delta;
+      }
+      return { ok: true, a: out, ask: a.player !== seat, text: op === 'loot' ? `${sign(a.delta)} loot for ${pn(a.player)}` : `${pn(a.player)} draws a card` };
+    }
+    if (!['damage', 'armor', 'cond', 'move', 'killMonster'].includes(op)) return no('That fix isn’t one the game knows.');
+    if (typeof a.uid !== 'string' || !s.objs[a.uid]) return no('That card isn’t in the game.');
+    if (!online.viewFor(engine, s, seat).objs[a.uid]) return no('You can only fix cards you can see.');
+    const o = s.objs[a.uid], name = engine.nameOf(s, a.uid);
+    const side = o.owner === seat ? 'yours' : pn(o.owner) + '’s';
+    out.uid = a.uid;
+    if (op === 'damage' || op === 'armor') {
+      if (!o.conds) return no('Only creatures take damage.');
+      if (!whole(a.delta)) return no(`Fixes are whole numbers from 1 to ${online.FIX_MAX}.`);
+      out.delta = a.delta;
+      const what = op === 'armor' ? `Armor ${sign(a.delta)}` : a.delta > 0 ? `${a.delta} damage` : `heal ${-a.delta}`;
+      return { ok: true, a: out, ask: o.owner !== seat, text: `${what} on ${name} (${side})` };
+    }
+    if (op === 'cond') {
+      if (!o.conds) return no('Only creatures have conditions.');
+      if (!online.FIX_CONDS.includes(a.name)) return no('That condition isn’t one the game knows.');
+      out.name = a.name;
+      const has = o.conds.some(c => c.name === a.name);
+      return { ok: true, a: out, ask: o.owner !== seat, text: `${has ? 'remove' : 'add'} ${a.name} ${has ? 'from' : 'on'} ${name} (${side})` };
+    }
+    if (op === 'move') {
+      if (o.kind !== 'card') return no('Only cards can be moved.');
+      if (!online.FIX_ZONES.includes(a.zone)) return no('That zone isn’t one the game knows.');
+      if (engine.zoneOf(s, a.uid) === a.zone) return no(`${name} is already there.`);
+      out.zone = a.zone;
+      return { ok: true, a: out, ask: o.owner !== seat, text: `move ${name} (${side}) to ${a.zone}` };
+    }
+    // killMonster: the monster's Rewards go to a.player
+    if (o.kind !== 'monster') return no('Only monsters can be defeated that way.');
+    if (!seatOk(a.player)) return no('That fix names a player who isn’t in the game.');
+    out.player = a.player;
+    return { ok: true, a: out, ask: o.owner !== seat || a.player !== seat, text: `defeat ${name} (${pn(o.owner)}’s room), Rewards to ${pn(a.player)}` };
   };
 
   // ---------- host ----------
@@ -69,7 +185,7 @@
     let closed = false;
     const H = (k, ...a) => hooks[k] && hooks[k](...a);
     const chat = (opts.chat || []).slice(-online.CHAT_KEEP);
-    let chatN = chat.reduce((n, m) => Math.max(n, m.id || 0), 0), recent = [];
+    let chatN = chat.reduce((n, m) => Math.max(n, m.id || 0), 0), recent = [], gameMsgs = [];
     function addChat(from, name, text) {
       const m = { t: 'chat', id: ++chatN, from, name, text, at: Date.now() };
       chat.push(m); if (chat.length > online.CHAT_KEEP) chat.shift();
@@ -85,11 +201,11 @@
           if (!m || typeof m !== 'object') return;
           if (m.t === 'ping') { link.send({ t: 'pong' }); return; }
           if (m.t === 'hello') {
-            if (m.v !== online.PROTO || m.rules !== G.RULES_VERSION) { link.send({ t: 'reject', why: 'version' }); setTimeout(() => link.close(), 200); return; }
+            if (m.v !== online.PROTO || m.rules !== G.RULES_VERSION || m.build !== online.fingerprint()) { link.send({ t: 'reject', why: 'version' }); setTimeout(() => link.close(), 200); return; }
             if (guest && guest.alive && guest.link && guest.link.open && guest.token !== m.token) { link.send({ t: 'reject', why: 'full' }); setTimeout(() => link.close(), 200); return; }
             const rejoin = !!(guest && guest.token === m.token);
             if (guest && guest.link && guest.link !== link) { const old = guest.link; guest.link = null; old.onclose = null; old.close(); }
-            guest = { token: String(m.token || ''), name: String(m.name || 'Player 2').slice(0, 24), link, alive: true, hints: !!m.hints };
+            guest = { token: String(m.token || '').slice(0, 64), name: online.cleanName(m.name, 'Player 2'), link, alive: true, hints: !!m.hints };
             bound = true;
             link.send({ t: 'welcome', seat: 1, hostName: opts.hostName, code: opts.code });
             if (cache.start) { link.send(cache.start); if (cache.state) link.send(cache.state); if (cache.hint) link.send(cache.hint); }
@@ -99,6 +215,12 @@
             return;
           }
           if (!bound) return;
+          if (m.t === 'act' || m.t === 'sync' || m.t === 'hints') { // a flood of these would keep the host busy redrawing views
+            const now = Date.now();
+            gameMsgs = gameMsgs.filter(t => now - t < online.RATE.ms);
+            if (gameMsgs.length >= online.RATE.n) return;
+            gameMsgs.push(now);
+          }
           if (m.t === 'act') H('onAction', m.a, m.n);
           else if (m.t === 'hints') { guest.hints = !!m.on; H('onHints', guest.hints); }
           else if (m.t === 'chat') {
@@ -177,7 +299,7 @@
             if (k) H(k, m);
           };
           l.onclose = () => { clearInterval(beat); if (link === l) link = null; H('onStatus', 'lost', tries + 1); again(); };
-          l.send({ t: 'hello', v: online.PROTO, rules: G.RULES_VERSION, token: opts.token, name: opts.name, hints });
+          l.send({ t: 'hello', v: online.PROTO, rules: G.RULES_VERSION, build: online.fingerprint(), token: opts.token, name: opts.name, hints });
           clearInterval(beat);
           beat = setInterval(() => {
             if (!l.open) { clearInterval(beat); return; }
