@@ -14,6 +14,7 @@
     const k = [a.type, a.mode || null, a.uid || null, a.target || null, a.id === undefined ? null : a.id];
     if (a.asTrap) k.push('asTrap'); // only added when set, so every other move keeps its old key
     if (a.as) k.push('as:' + a.as); // Staff of Swiftness: the same Spell cast with a cheaper action
+    if (a.was) k.push('was:' + a.was); // Guard and Gutsmack: which of an attacker's hits is redirected (one attacker can hit 2 targets)
     return JSON.stringify(k);
   };
 

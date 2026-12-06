@@ -473,6 +473,8 @@
     const pair = new Set(); // Pocket Pistol can make the same attack twice: one Reaction choice per attacker and target
     const live = s.attacks.filter(x => !x.stopped && x.target !== 'stash' && s.objs[x.target] && s.objs[x.uid] && s.objs[x.target].owner === q)
       .filter(x => { const k = x.uid + '>' + x.target; if (pair.has(k)) return false; pair.add(k); return true; });
+    // was: which hit, only when one attacker has 2 live hits (Pocket Pistol), so older replays keep their move keys
+    const twice = x => (live.filter(y => y.uid === x.uid).length > 1 ? x.target : undefined);
     const spells = (s.spellHits || []).filter(x => x.targeted && s.objs[x.target] && s.objs[x.target].owner === q);
     const mine = a.partyCreatures(s, q).filter(u => a.alive(s, u));
     mine.filter(r => !s.objs[r].used.reaction && !a.hasCond(s.objs[r], 'Feared')).forEach(r => {
@@ -481,7 +483,7 @@
         const gd = a.def(s, g), gr = gearReaction(gd);
         if (!gr) return;
         if (gr.kind === 'guard' && !untgt(r)) {
-          if (!gr.spellOnly) live.filter(x => x.target !== r).forEach(x => A.push({ type: 'cardReaction', mode: 'gearguard', uid: r, source: r, target: x.uid, id: r, n: gr.n, gear: g,
+          if (!gr.spellOnly) live.filter(x => x.target !== r).forEach(x => A.push({ type: 'cardReaction', mode: 'gearguard', uid: r, source: r, target: x.uid, was: twice(x), id: r, n: gr.n, gear: g,
             label: `Guard${gr.n ? ' ' + gr.n : ''} (${gd.name}): ${nm(r)} takes ${nm(x.uid)}'s hit on ${nm(x.target)}` }));
           else spells.filter(x => x.target !== r).forEach((x, i) => A.push({ type: 'cardReaction', mode: 'spellguard', uid: r, source: r, target: x.target, id: r, n: gr.n, gear: g,
             label: `Guard ${gr.n} (${gd.name}): ${nm(r)} takes ${x.name} aimed at ${nm(x.target)}` }));
@@ -503,7 +505,7 @@
       }
       // Guard X on a creature (Ghost Boy: Guard 2, Lizardman Priest's Soldier: Guard 1, Decoy Dummy's Target Dummy: Guard)
       const gx = d.id === 'ghost-boy' ? 2 : (d.guard || 0);
-      if ((gx || d.guardKw) && !untgt(r)) live.filter(x => x.target !== r).forEach(x => A.push({ type: 'cardReaction', mode: 'guard', uid: r, source: r, target: x.uid, id: r, n: gx,
+      if ((gx || d.guardKw) && !untgt(r)) live.filter(x => x.target !== r).forEach(x => A.push({ type: 'cardReaction', mode: 'guard', uid: r, source: r, target: x.uid, was: twice(x), id: r, n: gx,
         label: `Guard${gx ? ' ' + gx : ''}: ${nm(r)} takes ${nm(x.uid)}'s hit on ${nm(x.target)}${gx ? ' (' + gx + ' less)' : ''}` }));
       if (d.id === 'lizardman-priest') {
         [q, a.opp(q)].forEach(side => a.partyCreatures(s, side).filter(u => a.alive(s, u) && s.objs[u].damage > 0).forEach(t => A.push({ type: 'cardReaction', mode: 'lizardman-priest', uid: r, source: r, target: t, id: t,
@@ -511,7 +513,7 @@
       }
       if (d.id === 'gutsmack') {
         const undead = mine.filter(u => isUndead(s, a, u) && !untgt(u));
-        live.forEach(x => undead.filter(u => u !== x.target).forEach(u => A.push({ type: 'cardReaction', mode: 'gutsmack', uid: r, source: r, target: x.uid, id: u,
+        live.forEach(x => undead.filter(u => u !== x.target).forEach(u => A.push({ type: 'cardReaction', mode: 'gutsmack', uid: r, source: r, target: x.uid, was: twice(x), id: u,
           label: `Gutsmack: ${nm(x.uid)} hits ${nm(u)} instead of ${nm(x.target)}` })));
       }
       if (d.id === 'werebat') {
@@ -539,7 +541,7 @@
       a.log(s, `Cloak of Sabotage: ${a.nameOf(s, act.target)} has no effect (${before - s.spellHits.length} hit${before - s.spellHits.length === 1 ? '' : 's'} stopped).`, q);
       return;
     }
-    const x = act.mode === 'hide' ? s.attacks.find(y => y.uid === act.target && y.target === act.uid && !y.hid) : s.attacks.find(y => y.uid === act.target && !y.stopped && (act.mode !== 'deflect' || y.target === act.uid));
+    const x = act.mode === 'hide' ? s.attacks.find(y => y.uid === act.target && y.target === act.uid && !y.hid) : s.attacks.find(y => y.uid === act.target && !y.stopped && (act.mode !== 'deflect' || y.target === act.uid) && (!act.was || y.target === act.was));
     if (!x) return;
     if (act.mode === 'hide') {
       const n = act.n || 2;
