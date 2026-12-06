@@ -51,7 +51,7 @@
       if (!d.attack && !d.armor) v = d.ranged ? 0.8 : 0.3; // Reactions / Ranged only
       v += (GEAR_EXTRA[d.id] || 0);
       if (d.id === 'war-standard') v += 1.1 * A.partyCreatures(s, p).filter(u => A.alive(s, u)).length;
-      if (d.id === 'pocket-pistol') v += 2.5; // a 2nd attack and Raid 2 a hit
+      if (d.id === 'pocket-pistol') v += 2.5; // Raid 2 a hit on a Hero (a 4 loot swing); each attack costs the Main and Quick Action
       if (d.id === 'staff-of-swiftness' || d.id === 'mana-gem') v += s.players[p].hand.concat(s.players[p].stash).filter(u => A.def(s, u).type === 'Spell').length * 0.4;
       const hd = A.def(s, host);
       if (hd.id === 'beastman' && d.tags.includes('Weapon')) v += 2.4;
@@ -325,6 +325,7 @@
         case 'stopAttack': return non.slice().sort((x, y) => { const ax = s.attacks[+x.id], ay = s.attacks[+y.id]; return atkOf(s, ay.uid, ay.target) - atkOf(s, ax.uid, ax.target); })[0] || acts[0];
         case 'chicken': return non.slice().sort((x, y) => compWorth(s, y.id) - compWorth(s, x.id))[0] || acts[0];
         case 'flameBlast': { const b = bestZone(s, p); return opt(b.id) || non[0] || acts[0]; }
+        case 'flailHeal': return acts.slice().sort((x, y) => (s.objs[y.id] ? s.objs[y.id].damage : 0) - (s.objs[x.id] ? s.objs[x.id].damage : 0))[0] || acts[0]; // most hurt
         case 'amuletReturn': return non.slice().sort((x, y) => (A.def(s, y.id).cost || 0) - (A.def(s, x.id).cost || 0))[0] || acts[0];
         default: return non[0] || acts[0];
       }

@@ -1,8 +1,8 @@
-// Sims for Proposed 3.0, Mitch's big item patch (from Mitch, Dec 2026). Test bot (src/smartbot.js) on
+// Sims for rules 2.8: Mitch's big item patch and his R38 answers (from Mitch, Dec 2026). Test bot (src/smartbot.js) on
 // random test decks. Point it at another checkout for the "before" numbers:
-//   node tests/sims-3-0.js [games] [root]      root defaults to this repo
-// With this repo it runs: the new cards with the 2.7 rules, then each Proposed 3.0 flag on its own,
-// then everything on (the 3.0 draft defaults). With an older checkout it runs that build's defaults.
+//   node tests/sims-2-8.js [games] [root]      root defaults to this repo
+// With this repo it runs: the new cards with the 2.7 rules, then each 2.8 switch on its own,
+// then everything on (the 2.8 defaults). With an older checkout it runs that build's defaults.
 const fs = require('fs'), path = require('path');
 const N = parseInt(process.argv[2] || '400', 10);
 const root = path.resolve(process.argv[3] || path.join(__dirname, '..'));
@@ -11,13 +11,13 @@ const G = globalThis.Greed;
 const rd = f => fs.readFileSync(path.join(root, 'data', f), 'utf8');
 const db = G.loadData({ cards: rd('cards.csv'), encounters: rd('encounters.csv'), monsters: rd('monsters.csv') });
 const isNew = (G.CONFIG_FLAGS || []).some(f => f.key === 'encounterDamage30');
-const OLDR = { encounterDamage30: false, encounterIgnoresArmor: true, stashEquipFree: false };
+const OLDR = { encounterDamage30: false, encounterIgnoresArmor: true, stashEquipFree: false, oneTrinket: false };
 const SETS = isNew ? [
   ['New cards, 2.7 rules', OLDR],
   ['+ monsters hit Armor', Object.assign({}, OLDR, { encounterIgnoresArmor: false })],
   ['+ Encounter damage buffs', Object.assign({}, OLDR, { encounterDamage30: true })],
-  ['+ Equip from Stash free', Object.assign({}, OLDR, { stashEquipFree: true })],
-  ['3.0 draft (all on)', {}]
+  ['+ 1 Trinket per Hero', Object.assign({}, OLDR, { oneTrinket: true })],
+  ['2.8 (all on)', {}]
 ] : [['2.7 live (main)', {}]];
 const CLS = ['Warrior', 'Rogue', 'Priest', 'Wizard', 'Neutral'];
 const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';

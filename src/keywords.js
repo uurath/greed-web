@@ -11,11 +11,11 @@
     // keywords
     'Flee': 'Remove your current room and its monsters, with no Rewards paid. Flip your next Encounter card and lose 3 loot. You cannot Flee a Boss or Mini-Boss.',
     'Ranged': 'Cannot be the target of a melee Counterattack, and grants a ranged Counterattack.',
-    'Raid': 'Take loot from your opponent: they lose it and you gain it. Raid X takes X. (Big item patch: was Steal.)',
+    'Raid': 'Take loot from your opponent: they lose it and you gain it. Raid X takes X. Raid only works against Heroes. (2.8: was Steal.)',
     'Piercing': 'Piercing damage ignores Armor and goes straight to Health.',
     'Lose Health': 'Goes straight to Health. Armor doesn\'t stop it.',
-    'Stash Action': 'Can be played from your Stash.',
-    'Equip': 'Pay the cost of a Gear card in your Stash, minus X, and attach it to the target as a Free Action. Equip with no number pays full cost.',
+    'Stash Action': 'Can be played from your Stash. It keeps its own action; the Stash usually lowers the cost, and Stash plays don\'t count toward your per-turn limits.',
+    'Equip': 'Pay the cost of a Gear card in your Stash, minus X, and attach it to the target. It still uses the card\'s own action (Play As). Equip with no number pays full cost. Stash plays don\'t count toward your per-turn limits.',
     'Rally': 'Pay the cost minus X to play a Companion from your Stash as a Free Action.',
     'Guard': 'Reaction (wording test): when one of your other creatures is targeted by a non-spell attack, this creature takes the hit instead. Guard X: it also takes X less damage that turn.',
     'Bond': 'Pay the cost of a Familiar in your Stash, minus X, and attach it to the target as a Free Action.',
@@ -32,7 +32,7 @@
     // zones and stats
     'Stash': 'A face-up backpack of cards saved for later. Stashed cards are neither in play nor removed.',
     'Exhausted': 'Cards removed for the rest of the game.',
-    'Armor': 'Damage hits Armor first, then Health. Refreshes every Armor Up Phase. Piercing damage ignores it. Proposed 3.0: Encounter damage hits Armor too (the lessons still play 2.7, where it ignores Armor). Magic goes through Armor unless it also works against magic.',
+    'Armor': 'Damage hits Armor first, then Health. Refreshes every Armor Up Phase. Piercing damage ignores it. Since 2.8 Encounter damage hits Armor too (the lessons still play 2.7, where it ignores Armor). Magic goes through Armor unless it also works against magic.',
     // card types and tribes
     'Heroic Class': 'Placed on top of a matching Hero. At the start of your next turn it is exhausted and the Hero reverts to base.',
     'Subclass': 'Slides under a matching Hero. One per Hero. Stays until the Hero dies or returns to hand.',

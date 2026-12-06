@@ -26,7 +26,7 @@ const fake = { gear: 'x', n: 2 };
 const noWords = [...new Set(modes)].filter(m => !G.hintPlain(e0, { objs: {}, players: [{}, {}] }, Object.assign({ type: 'cardReaction', mode: m }, fake)).length);
 check('every card Reaction mode has words', !noWords.length, noWords);
 
-// 2. hints in play: random 3.0 games, hint every 7th decision, plus every Trap / Reaction / Spell / Equip decision
+// 2. hints in play: random 2.8 games, hint every 7th decision, plus every Trap / Reaction / Spell / Equip decision
 const engine = G.createEngine(db, {});
 const hint = G.makeHinter(engine, { samples: 2, maxCands: 12, timeMs: 150 });
 const N = +(process.argv[2] || 6);

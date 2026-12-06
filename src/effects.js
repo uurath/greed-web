@@ -470,9 +470,11 @@
     const nm = u => a.nameOf(s, u);
     const untgt = u => !!(H.untargetable && H.untargetable(s, a, u));
     const noReact = u => H.reactionBlocked(s, a, u); // Shadow Hide, Werebat, Bree: Reactions can't target them
-    const pair = new Set(); // Pocket Pistol can make the same attack twice: one Reaction choice per attacker and target
+    const pair = new Set(); // one Reaction choice per attacker and target, even if the same attack is made twice
     const live = s.attacks.filter(x => !x.stopped && x.target !== 'stash' && s.objs[x.target] && s.objs[x.uid] && s.objs[x.target].owner === q)
       .filter(x => { const k = x.uid + '>' + x.target; if (pair.has(k)) return false; pair.add(k); return true; });
+    // was: which hit, only when one attacker has 2 live hits (Pocket Pistol), so older replays keep their move keys
+    const twice = x => (live.filter(y => y.uid === x.uid).length > 1 ? x.target : undefined);
     const spells = (s.spellHits || []).filter(x => x.targeted && s.objs[x.target] && s.objs[x.target].owner === q);
     const mine = a.partyCreatures(s, q).filter(u => a.alive(s, u));
     mine.filter(r => !s.objs[r].used.reaction && !a.hasCond(s.objs[r], 'Feared')).forEach(r => {
@@ -481,7 +483,7 @@
         const gd = a.def(s, g), gr = gearReaction(gd);
         if (!gr) return;
         if (gr.kind === 'guard' && !untgt(r)) {
-          if (!gr.spellOnly) live.filter(x => x.target !== r).forEach(x => A.push({ type: 'cardReaction', mode: 'gearguard', uid: r, source: r, target: x.uid, id: r, n: gr.n, gear: g,
+          if (!gr.spellOnly) live.filter(x => x.target !== r).forEach(x => A.push({ type: 'cardReaction', mode: 'gearguard', uid: r, source: r, target: x.uid, was: twice(x), id: r, n: gr.n, gear: g,
             label: `Guard${gr.n ? ' ' + gr.n : ''} (${gd.name}): ${nm(r)} takes ${nm(x.uid)}'s hit on ${nm(x.target)}` }));
           else spells.filter(x => x.target !== r).forEach((x, i) => A.push({ type: 'cardReaction', mode: 'spellguard', uid: r, source: r, target: x.target, id: r, n: gr.n, gear: g,
             label: `Guard ${gr.n} (${gd.name}): ${nm(r)} takes ${x.name} aimed at ${nm(x.target)}` }));
@@ -503,7 +505,7 @@
       }
       // Guard X on a creature (Ghost Boy: Guard 2, Lizardman Priest's Soldier: Guard 1, Decoy Dummy's Target Dummy: Guard)
       const gx = d.id === 'ghost-boy' ? 2 : (d.guard || 0);
-      if ((gx || d.guardKw) && !untgt(r)) live.filter(x => x.target !== r).forEach(x => A.push({ type: 'cardReaction', mode: 'guard', uid: r, source: r, target: x.uid, id: r, n: gx,
+      if ((gx || d.guardKw) && !untgt(r)) live.filter(x => x.target !== r).forEach(x => A.push({ type: 'cardReaction', mode: 'guard', uid: r, source: r, target: x.uid, was: twice(x), id: r, n: gx,
         label: `Guard${gx ? ' ' + gx : ''}: ${nm(r)} takes ${nm(x.uid)}'s hit on ${nm(x.target)}${gx ? ' (' + gx + ' less)' : ''}` }));
       if (d.id === 'lizardman-priest') {
         [q, a.opp(q)].forEach(side => a.partyCreatures(s, side).filter(u => a.alive(s, u) && s.objs[u].damage > 0).forEach(t => A.push({ type: 'cardReaction', mode: 'lizardman-priest', uid: r, source: r, target: t, id: t,
@@ -511,7 +513,7 @@
       }
       if (d.id === 'gutsmack') {
         const undead = mine.filter(u => isUndead(s, a, u) && !untgt(u));
-        live.forEach(x => undead.filter(u => u !== x.target).forEach(u => A.push({ type: 'cardReaction', mode: 'gutsmack', uid: r, source: r, target: x.uid, id: u,
+        live.forEach(x => undead.filter(u => u !== x.target).forEach(u => A.push({ type: 'cardReaction', mode: 'gutsmack', uid: r, source: r, target: x.uid, was: twice(x), id: u,
           label: `Gutsmack: ${nm(x.uid)} hits ${nm(u)} instead of ${nm(x.target)}` })));
       }
       if (d.id === 'werebat') {
@@ -539,7 +541,7 @@
       a.log(s, `Cloak of Sabotage: ${a.nameOf(s, act.target)} has no effect (${before - s.spellHits.length} hit${before - s.spellHits.length === 1 ? '' : 's'} stopped).`, q);
       return;
     }
-    const x = act.mode === 'hide' ? s.attacks.find(y => y.uid === act.target && y.target === act.uid && !y.hid) : s.attacks.find(y => y.uid === act.target && !y.stopped && (act.mode !== 'deflect' || y.target === act.uid));
+    const x = act.mode === 'hide' ? s.attacks.find(y => y.uid === act.target && y.target === act.uid && !y.hid) : s.attacks.find(y => y.uid === act.target && !y.stopped && (act.mode !== 'deflect' || y.target === act.uid) && (!act.was || y.target === act.was));
     if (!x) return;
     if (act.mode === 'hide') {
       const n = act.n || 2;
@@ -811,7 +813,7 @@
   function beastmanPer(d) { const m = /\+(\d+) Attack for each Weapon/.exec((d && d.effects && d.effects.Passive) || ''); return m ? parseInt(m[1], 10) : 2; }
   // Pocket Pistol: "The equipped Hero must use its Quick Action and Main Action to attack."
   H.actionsLocked = (s, a, u) => hasGear(s, a, u, 'pocket-pistol');
-  H.quickAttack = (s, a, u) => hasGear(s, a, u, 'pocket-pistol');
+  H.bothActionsAttack = (s, a, u) => hasGear(s, a, u, 'pocket-pistol'); // one attack spends Main and Quick (from Mitch, Dec 5 2026)
   // Main-Gauche: attack to exhaust the target's Weapon instead of dealing damage
   const weaponsOn = (s, a, u) => (s.objs[u] && s.objs[u].gear ? s.objs[u].gear : []).filter(g => (a.def(s, g).tags || []).includes('Weapon'));
   H.disarmOption = (s, a, u, t) => hasGear(s, a, u, 'main-gauche') && weaponsOn(s, a, t).length > 0;
@@ -865,17 +867,25 @@
     const src = h.src && s.objs[h.src];
     if (!src || src.kind === 'monster' || !h.targeted || h.spell) return;
     const p = src.owner, q = a.opp(p);
+    // Raid only works against Heroes (from Mitch, Dec 5 2026, R38): no Raid on hits against monsters or Companions
+    const vsHero = s.objs[h.target] && s.objs[h.target].kind !== 'monster' && a.isHero(s, h.target);
     const dbl = gearCount(s, a, h.src, 'ancient-doubloon');
-    if (dbl && h.dmg >= 5) a.raidLoot(s, q, p, dbl * Math.floor(h.dmg / 5), 'Raid (Ancient Doubloon)');
+    if (vsHero && dbl && h.dmg >= 5) a.raidLoot(s, q, p, dbl * Math.floor(h.dmg / 5), 'Raid (Ancient Doubloon)');
     const pistol = gearCount(s, a, h.src, 'pocket-pistol');
-    if (pistol) a.raidLoot(s, q, p, 2 * pistol, 'Raid (Pocket Pistol)');
+    if (vsHero && pistol) a.raidLoot(s, q, p, 2 * pistol, 'Raid (Pocket Pistol)');
+    // Flail of Light: you pick the creature it heals (from Mitch, Dec 5 2026, R38), once combat damage is done
     const flail = gearCount(s, a, h.src, 'flail-of-light');
-    if (flail && h.dmg >= 2) {
-      const mine = a.partyCreatures(s, p).filter(u => a.alive(s, u) && s.objs[u].damage > 0)
-        .sort((x, y) => s.objs[y].damage - s.objs[x].damage);
-      if (mine[0]) { a.log(s, 'Flail of Light heals:', p); a.heal(s, mine[0], flail * Math.floor(h.dmg / 2)); }
-    }
+    if (flail && h.dmg >= 2) (s.healQueue = s.healQueue || []).push({ kind: 'flail', p, n: flail * Math.floor(h.dmg / 2), src: h.src });
   };
+  // Heals waiting after combat damage (Flail of Light): the player picks a damaged creature they control
+  H.healJob = (s, a, job) => {
+    if (job.kind !== 'flail') return false;
+    const mine = a.partyCreatures(s, job.p).filter(u => a.alive(s, u) && s.objs[u].damage > 0);
+    if (!mine.length) { a.log(s, `Flail of Light: no damaged creature to heal.`, job.p); return false; }
+    return a.ask(s, job.p, `Flail of Light: heal which creature you control by ${job.n}?`,
+      mine.map(u => ({ id: u, label: `Heal ${a.nameOf(s, u)} by ${job.n}` })), 'flailHeal', { n: job.n });
+  };
+  H.choices.flailHeal = (s, a, ctx, id, p) => { a.log(s, 'Flail of Light heals:', p); a.heal(s, id, ctx.n); };
   // Jack-of-all-Bracelet: when equipped, choose a class to add
   H.cards['jack-of-all-bracelet'] = {
     onEquip(s, a, p, uid, host) {

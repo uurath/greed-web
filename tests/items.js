@@ -1,4 +1,4 @@
-// Rules checks for Mitch's big item patch (Proposed 3.0, from Mitch, Dec 2026): the new Gear, Traps
+// Rules checks for Mitch's big item patch (rules 2.8, from Mitch, Dec 2026): the new Gear, Traps
 // and Spells, Raid, Piercing, Guard X, the Stash Actions, Beastman +1 and the class Hero stats.
 // Each test builds a small board by hand. Run: node tests/items.js
 const fs = require('fs'), path = require('path');
@@ -83,35 +83,47 @@ function took(s, u, n0) {
   check('Flame Blast plays from Stash for cost, Holy Nova for 1 less', c['flame-blast'].stashPlay.x === 0 && c['holy-nova'].stashPlay.x === 1);
   check('War Standard and Impale cannot be played from Stash', c['war-standard'].noStashPlay && !c['war-standard'].stashEquip && c['impale'].noStashPlay && !c['impale'].stashPlay);
 }
-// ---- Equip from Stash is a Free Action (keyword), playing the same Armor from hand takes the Quick Action
+// ---- A stashed card keeps its own action (from Mitch, Dec 5 2026, R38): Equip from Stash uses the card's
+// Play As, the Stash only lowers the cost, and Stash plays don't count toward the 1 Item a turn
 {
   let s = game(['bonnie-big-back'], ['gutsmack'], ['leather-armor', 'ring-armor']);
   const bon = uidOf(s, 0, 'bonnie-big-back');
   toStash(s, 0, 'leather-armor'); const ra = toHand(s, 0, 'ring-armor');
   const st = find(s, a => a.type === 'stashPlay' && a.target === bon);
   s = e.apply(s, st);
-  check('Equip from Stash: Free Action (Quick Action still open)', !s.objs[bon].used.quick);
-  s = e.apply(s, find(s, a => a.type === 'play' && a.uid === ra));
-  check('Ring Armor from hand: uses the Quick Action, replaces Leather Armor (1 Armor slot)', s.objs[bon].used.quick && s.objs[bon].gear.length === 1 && e.armorNow(s, bon) === 3 + 4);
-  const e2 = G.createEngine(db, Object.assign({}, CFG, { stashEquipFree: false }));
+  check('Equip from Stash: Leather Armor (Play As Quick Action) uses the Quick Action', s.objs[bon].used.quick && s.objs[bon].gear.length === 1);
+  check('... and Ring Armor from hand is not offered with the Quick Action spent', !find(s, a => a.type === 'play' && a.uid === ra));
+  let u = game(['bonnie-big-back'], ['gutsmack'], ['short-sword', 'knife']);
+  const b3 = uidOf(u, 0, 'bonnie-big-back');
+  const kn = toHand(u, 0, 'knife'); toStash(u, 0, 'short-sword');
+  u = e.apply(u, find(u, a => a.type === 'play' && a.uid === kn));
+  check('Knife from hand (Free Action): the 1 Item for the turn is used', (u.flags.played.Item || 0) === 1);
+  const st2 = find(u, a => a.type === 'stashPlay' && a.target === b3);
+  check('Short Sword can still Equip (1) from Stash: Stash plays don\'t count toward the limit', !!st2 && /\(1 loot\)|\(2 loot\)/.test(st2.label), st2 && st2.label);
+  if (st2) { u = e.apply(u, st2); check('... Item count unchanged after the Stash Equip', (u.flags.played.Item || 0) === 1); }
+  const e2 = G.createEngine(db, Object.assign({}, CFG, { stashEquipFree: true }));
   let t = game(['bonnie-big-back'], ['gutsmack'], ['leather-armor'], null, e2);
   toStash(t, 0, 'leather-armor');
   t = e2.apply(t, find(t, a => a.type === 'stashPlay', e2));
-  check('stashEquipFree off: Equip from Stash takes the Quick Action (2.7 build)', t.objs[uidOf(t, 0, 'bonnie-big-back')].used.quick);
+  check('stashEquipFree on (the Dec 5 test): Equip from Stash leaves the Quick Action open', !t.objs[uidOf(t, 0, 'bonnie-big-back')].used.quick);
 }
-// ---- Equip from Stash after the Hero's Quick Action is spent (Jacob, Dec 5 2026: Equip is always a Free Action from Stash)
 {
   let s = game(['bonnie-big-back'], ['gutsmack'], ['javelin', 'leather-armor']);
   const bon = uidOf(s, 0, 'bonnie-big-back');
   const jv = toStash(s, 0, 'javelin'); toStash(s, 0, 'leather-armor');
   s.objs[bon].used.quick = true;
-  const st = find(s, a => a.type === 'stashPlay' && a.uid === jv && a.target === bon);
-  check('Javelin (Play As Quick Action) can Equip from Stash with the Quick Action already used', !!st);
-  if (st) { s = e.apply(s, st); check('... and the Quick Action stays used, Main stays open', s.objs[bon].used.quick && !s.objs[bon].used.main && s.objs[bon].gear.includes(jv)); }
-  let t = game(['bonnie-big-back'], ['gutsmack'], ['leather-armor']);
-  const b2 = uidOf(t, 0, 'bonnie-big-back'); toStash(t, 0, 'leather-armor');
-  t = e.apply(t, find(t, a => a.type === 'stashPlay' && a.target === b2));
-  check('Equip from Stash with Quick open leaves it open (used.quick unchanged)', !t.objs[b2].used.quick);
+  check('Javelin (Play As Quick Action) can\'t Equip from Stash once the Quick Action is used', !find(s, a => a.type === 'stashPlay' && a.uid === jv && a.target === bon));
+}
+// ---- 1 Trinket per Hero (from Mitch, Dec 5 2026, R38)
+{
+  let s = game(['bonnie-big-back'], ['gutsmack'], ['ancient-doubloon', 'mother-s-amulet']);
+  const bon = uidOf(s, 0, 'bonnie-big-back');
+  equip(s, 0, 'bonnie-big-back', 'ancient-doubloon');
+  const wd = toHand(s, 0, 'mother-s-amulet');
+  const am = find(s, a => a.type === 'play' && a.uid === wd && a.target === bon);
+  if (am) s = e.apply(s, am);
+  const tr = s.objs[bon].gear.filter(g => (e.def(s, g).tags || []).includes('Trinket'));
+  check('A second Trinket replaces the first (Doubloon goes to the Stash)', tr.length === 1 && e.def(s, tr[0]).id === 'mother-s-amulet' && s.players[0].stash.some(u => e.def(s, u).id === 'ancient-doubloon'), tr.map(g => e.def(s, g).id));
 }
 // ---- Piercing ignores Armor: Hidden Spike
 {
@@ -166,7 +178,7 @@ function took(s, u, n0) {
   s = done(toReaction(attack(s, rix, gut)));
   check('Morning Star: 3 + 2 + 2 more into a Hero with Armor = 7', took(s, gut, n0) === 7, took(s, gut, n0));
 }
-// ---- Raid: Ancient Doubloon (1 per 5 damage) and Pocket Pistol (Raid 2, two attacks)
+// ---- Raid: Ancient Doubloon (1 per 5 damage) and Pocket Pistol (Raid 2; one attack takes the Main and Quick Action)
 {
   let s = game(['bonnie-big-back'], ['gutsmack'], ['ancient-doubloon', 'battle-axe']);
   equip(s, 0, 'bonnie-big-back', 'ancient-doubloon'); equip(s, 0, 'bonnie-big-back', 'battle-axe');
@@ -177,11 +189,44 @@ function took(s, u, n0) {
   equip(t, 0, 'zed-the-ripper', 'pocket-pistol');
   const zed = uidOf(t, 0, 'zed-the-ripper');
   t = attack(t, zed, uidOf(t, 1, 'gutsmack'));
-  check('Pocket Pistol: a second attack with the Quick Action', !!find(t, a => a.type === 'attack' && a.uid === zed));
-  t = attack(t, zed, uidOf(t, 1, 'bonnie-big-back'));
+  // from Mitch, Dec 5 2026: no 2nd attack; the one attack spends both actions (reloading)
+  check('Pocket Pistol: no second attack (from Mitch, Dec 5 2026)', !find(t, a => a.type === 'attack' && a.uid === zed));
+  check('Pocket Pistol: the attack spends the Main and the Quick Action', t.objs[zed].used.main && t.objs[zed].used.quick, t.objs[zed].used);
   t = done(toReaction(t));
   const r2 = lootBy(t, /Raid/);
-  check('Pocket Pistol: Raid 2 on each hit (2 hits = 4 loot)', r2[0] === 4 && r2[3] === 4, r2);
+  check('Pocket Pistol: Raid 2 on the hit', r2[0] === 2 && r2[3] === 2, r2);
+  let w = game(['zed-the-ripper'], ['gutsmack'], ['pocket-pistol']);
+  equip(w, 0, 'zed-the-ripper', 'pocket-pistol');
+  w.objs[uidOf(w, 0, 'zed-the-ripper')].used.quick = true;
+  check('Pocket Pistol: no attack once the Quick Action is spent', !find(w, a => a.type === 'attack' && a.uid === uidOf(w, 0, 'zed-the-ripper')));
+  // Raid only works against Heroes (from Mitch, Dec 5 2026, R38): a hit on a Companion Raids nothing
+  let v = game(['zed-the-ripper'], ['gutsmack'], ['pocket-pistol'], ['giant-spider']);
+  equip(v, 0, 'zed-the-ripper', 'pocket-pistol');
+  const sp = grab(v, 1, 'giant-spider'); v.players[1].party.push(sp); e.api.creatureInit(v.objs[sp]); v.objs[sp].entered = 0;
+  v = done(toReaction(attack(v, uidOf(v, 0, 'zed-the-ripper'), sp)));
+  const r3 = lootBy(v, /Raid/);
+  check('Pocket Pistol: no Raid on a hit against a Companion (Heroes only)', !r3[0] && !r3[3], r3);
+}
+// ---- Flail of Light: you pick the creature it heals (from Mitch, Dec 5 2026, R38)
+{
+  let s = game(['old-tombtongue', 'lizardman'], ['gutsmack'], ['flail-of-light']);
+  equip(s, 0, 'old-tombtongue', 'flail-of-light');
+  const tt = uidOf(s, 0, 'old-tombtongue'), lz = uidOf(s, 0, 'lizardman');
+  s.objs[tt].damage = 2; s.objs[lz].damage = 5;
+  s = done(toReaction(attack(s, tt, uidOf(s, 1, 'gutsmack'))));
+  const pend = s.pending && s.pending.handler === 'flailHeal';
+  check('Flail of Light asks which creature to heal (2 damaged creatures)', pend, s.pending && s.pending.handler);
+  if (pend) {
+    const before = s.objs[tt].damage;
+    s = choose(s, tt); // pick the less hurt one, so the old "most hurt" rule would have healed Lizardman
+    check('... and heals the one you pick (Old Tombtongue), not the most hurt', s.objs[tt].damage < before && s.objs[lz].damage === 5, [s.objs[tt].damage, s.objs[lz].damage]);
+  }
+}
+// ---- Encounter End Phase text follows the damage switch (2.8 numbers from Mitch, Dec 1 2026)
+{
+  const inn = db.encounters['enc-lightfist-inn'];
+  check('Encounter text: 2.8 shows 5 damage, the 2.7 switch shows 3', /Deal 5 damage/.test(G.encEndText(inn, e.cfg)) && /Deal 3 damage/.test(G.encEndText(inn, Object.assign({}, e.cfg, { encounterDamage30: false }))),
+    [G.encEndText(inn, e.cfg)]);
 }
 // ---- Main-Gauche: exhaust the target's Weapon instead of damage, then itself
 {
@@ -340,10 +385,10 @@ function took(s, u, n0) {
   t = e.apply(t, find(t, a => a.type === 'play' && e.def(t, a.uid).id === 'flame-blast'));
   check('Mana Gem: casting a Main Action Spell draws a card', t.players[0].hand.length === h); // -1 Flame Blast, +1 draw
 }
-// ---- Encounter damage and Armor (Proposed 3.0)
+// ---- Encounter damage and Armor (rules 2.8)
 {
   const cfg = G.defaultConfig();
-  check('Proposed 3.0 defaults: Encounter damage hits Armor, Mitch\'s Dec 1 numbers', cfg.encounterIgnoresArmor === false && cfg.encounterDamage30 === true);
+  check('2.8 defaults: Encounter damage hits Armor, Mitch\'s Dec 1 numbers', cfg.encounterIgnoresArmor === false && cfg.encounterDamage30 === true);
 }
 console.log(`\n${passes} passed, ${fails} failed.`);
 process.exit(fails ? 1 : 0);

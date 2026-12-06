@@ -14,6 +14,7 @@
     const k = [a.type, a.mode || null, a.uid || null, a.target || null, a.id === undefined ? null : a.id];
     if (a.asTrap) k.push('asTrap'); // only added when set, so every other move keeps its old key
     if (a.as) k.push('as:' + a.as); // Staff of Swiftness: the same Spell cast with a cheaper action
+    if (a.was) k.push('was:' + a.was); // Guard and Gutsmack: which of an attacker's hits is redirected (one attacker can hit 2 targets)
     return JSON.stringify(k);
   };
 
@@ -673,6 +674,11 @@
         return;
       }
       if (step === 'deaths') {
+        // Heals that wait for combat damage to finish (Flail of Light: the player picks the target)
+        while (s.healQueue && s.healQueue.length) {
+          const job = s.healQueue.shift();
+          if (H().healJob && H().healJob(s, api, job)) { s.step--; return; }
+        }
         if (cfg.lastHeroRevive && askRevive(s)) { s.step--; return; } // run this step again once they answer
         for (const q of [p, o]) partyCreatures(s, q).slice().forEach(u => { if (health(s, u) <= 0) killCreature(s, u); });
         // On Death choices (Ghoul Knight, Turtle Sage) wait in a queue so two of them never share one prompt
@@ -789,9 +795,9 @@
       const key = d.type === 'Companion' && d.tribeBase === 'Beast' ? 'Beast' : d.type;
       s.flags.played[key] = (s.flags.played[key] || 0) + 1;
     }
-    // The action a Gear takes to equip: its Play As from hand. From your Stash, Equip is a Free Action
-    // (rules doc Equip keyword): it never spends the Hero's Quick or Main Action, whatever the card's
-    // Play As (Jacob, Dec 5 2026). stashEquipFree off = the old build, where Equip from Stash used Play As.
+    // The action a Gear takes to equip: its Play As, from hand or Stash. A stashed card keeps its own
+    // action; the Stash lowers the cost (Equip (X)) and plays from it don't count toward the per-turn
+    // limits (from Mitch, Dec 5 2026, R38). stashEquipFree on = the Dec 5 build test (Equip from Stash free).
     function equipAction(gd, fromStash) {
       if (fromStash && gd.stashEquip && cfg.stashEquipFree) return 'free';
       return gd.playAs === 'Quick Action' ? 'quick' : gd.playAs === 'Main Action' ? 'main' : 'free';
@@ -872,8 +878,9 @@
       const d = def(s, uid);
       if (d.type === 'Companion' && !cfg.R31_companionsAttack) return false;
       if ((d.attack === null || d.attack === undefined) && !o.heroic && d.type === 'Companion') return false;
-      if (cfg.R31_meleeIsMain ? canMain(s, uid) : canQuick(s, uid)) return true;
-      return !!(H().quickAttack && H().quickAttack(s, api, uid) && canQuick(s, uid)); // Pocket Pistol: its Quick Action attacks too
+      // Pocket Pistol (from Mitch, Dec 5 2026): one attack takes both the Main and the Quick Action (reloading)
+      if (H().bothActionsAttack && H().bothActionsAttack(s, api, uid)) return canMain(s, uid) && canQuick(s, uid);
+      return cfg.R31_meleeIsMain ? canMain(s, uid) : canQuick(s, uid);
     }
 
     function legalActions(s) {
@@ -1144,8 +1151,8 @@
         case 'attack': {
           enterCombat(s);
           const o = s.objs[a.uid];
-          const viaQuick = cfg.R31_meleeIsMain && !canMain(s, a.uid); // Pocket Pistol's 2nd attack
-          if (cfg.R31_meleeIsMain && !viaQuick) o.used.main = true; else o.used.quick = true;
+          if (H().bothActionsAttack && H().bothActionsAttack(s, api, a.uid)) { o.used.main = true; o.used.quick = true; } // Pocket Pistol
+          else if (cfg.R31_meleeIsMain) o.used.main = true; else o.used.quick = true;
           const at = { uid: a.uid, target: a.target };
           if (a.mode === 'gauche') at.gauche = true;
           if (a.target !== 'stash' && s.objs[a.target] && s.objs[a.target].kind !== 'monster') at.targetArmor = armorNow(s, a.target); // Morning Star
