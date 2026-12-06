@@ -32,6 +32,8 @@ jobs:
         run: node tests/cards.js
       - name: Big item patch cards (rules 2.8)
         run: node tests/items.js
+      - name: Bot uses every automated card (coverage, fair play)
+        run: node tests/coverage.js
       - name: Hints know the cards
         run: node tests/hints.js 4
       - name: Stat breakdowns add up

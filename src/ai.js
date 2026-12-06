@@ -63,7 +63,10 @@
     // trust: chance to play the test bot's pick without looking ahead (0 = always look ahead)
     opts = Object.assign({ samples: 4, maxCands: 14, seed: 11, timeMs: 0, trust: 0 }, opts || {});
     const A = engine.api, cfg = engine.cfg;
-    const policy = [G.makeSmartBot(engine, {}), G.makeSmartBot(engine, {})];
+    // rollouts use the test bot's plain rules (no Reaction look-ahead inside a look-ahead, too slow);
+    // the move it would pick on its own (the "guess") uses the full test bot
+    const policy = [G.makeSmartBot(engine, { lookReact: false }), G.makeSmartBot(engine, { lookReact: false })];
+    const full = [G.makeSmartBot(engine, {}), G.makeSmartBot(engine, {})];
     const rnd = seeded(opts.seed);
     const trapLike = d => d && (d.type === 'Trap' || /play this card like it.s a Trap/i.test((d.effects && d.effects.Passive) || ''));
 
@@ -175,7 +178,7 @@
       const acts = engine.legalActions(s);
       if (!acts.length) return null;
       const me = engine.actor(s);
-      const guess = policy[me](s);
+      const guess = full[me](s);
       if (acts.length === 1 || s.phase === 'setup' || (guess && guess.urgent)) return guess; // urgent: e.g. Flee a room that would kill the last Hero
       if (opts.trust && rnd() < opts.trust) return guess;
       let cands = candidates(s);
