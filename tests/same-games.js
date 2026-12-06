@@ -68,8 +68,8 @@ function play(name, db, cfg, seed, botKind, opts) {
 const out = [];
 const flipped = {};
 (G.CONFIG_FLAGS || []).forEach(f => { if (typeof f.def === 'boolean') flipped[f.key] = !f.def; });
-const OLDR = { encounterDamage30: false, encounterIgnoresArmor: true, stashEquipFree: false };
-const RULES = [['default', {}], ['flipped', flipped], ['2.7 rules', OLDR], ['4 starters', { startingHeroes: 4 }], ['one trinket', { oneTrinket: true }]];
+const OLDR = { encounterDamage30: false, encounterIgnoresArmor: true, stashEquipFree: false, oneTrinket: false };
+const RULES = [['default', {}], ['flipped', flipped], ['2.7 rules', OLDR], ['4 starters', { startingHeroes: 4 }], ['stash equip free', { stashEquipFree: true }]];
 RULES.forEach(([n, c]) => { for (let g = 0; g < 40; g++) out.push(play('random/' + n, live, c, 3000 + g)); });
 RULES.forEach(([n, c]) => { for (let g = 0; g < 12; g++) out.push(play('smart/' + n, live, c, 4000 + g, 'smart')); });
 if (old) {

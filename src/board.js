@@ -260,20 +260,20 @@
   // Setting one face down: a puff of shadow over the Trap row.
   function trapFx(fresh) {
     if (calm()) return;
-    const sprung = fresh.map(l => l.text.match(/^(.+?) springs (.+?)(?: into play)?\./)).filter(Boolean);
+    const sprung = fresh.filter(l => l.ev && l.ev.t === 'spring');
     if (sprung.length) {
-      const m = sprung[sprung.length - 1];
+      const ln = sprung[sprung.length - 1], S0 = S(), by = S0 && S0.players[ln.p] ? S0.players[ln.p].name : '', card = S0 ? E().nameOf(S0, ln.ev.u) : '';
       const l = layer();
       const el = document.createElement('div');
       el.className = 'fx-trap';
-      el.innerHTML = `<div class="ft-shroud"></div><div class="ft-mid"><div class="ft-jaws">${K.ic('trap')}</div><div class="ft-title">Trap!</div><div class="ft-name">${esc(m[2])}</div><div class="ft-by">${esc(m[1])} springs it</div></div>`;
+      el.innerHTML = `<div class="ft-shroud"></div><div class="ft-mid"><div class="ft-jaws">${K.ic('trap')}</div><div class="ft-title">Trap!</div><div class="ft-name">${esc(card)}</div><div class="ft-by">${esc(by)} springs it</div></div>`;
       l.appendChild(el);
       setTimeout(() => el.remove(), 1900);
       const b = document.querySelector('.board');
       if (b) b.classList.add('fx-quake');
     }
     fresh.forEach(x => {
-      if (!/ sets a Trap face down/.test(x.text) || (x.p !== 0 && x.p !== 1)) return;
+      if (!x.ev || x.ev.t !== 'setTrap' || (x.p !== 0 && x.p !== 1)) return;
       const t = document.querySelector(`[data-plate="${x.p}"] .traps`) || document.querySelector(`[data-plate="${x.p}"]`);
       if (!t) return;
       const r = t.getBoundingClientRect(), el = document.createElement('div');
@@ -291,7 +291,8 @@
     const combatish = prev.turn !== s.turn || ['combat', 'reaction', 'end'].includes(prev.phase) || s.winner;
     if (!combatish) return;
     const e = E(), evs = [];
-    const died = new Set(fresh.map(l => (l.text.match(/^(.+?) dies\./) || [])[1]).filter(Boolean));
+    // by uid, from the log's events: two cards with one name (two Soldiers) are told apart
+    const died = new Set(fresh.filter(l => l.ev && l.ev.t === 'dies').map(l => l.ev.u));
     Object.keys(prev.objs).forEach(u => {
       if (!inPlay(prev, u) || inPlay(s, u)) return;
       const po = prev.objs[u];
@@ -302,12 +303,11 @@
       const d = e.def(prev, u);
       if (!d) return;
       const zone = s.objs[u] ? e.zoneOf(s, u) : null;
-      const label = died.has(d.name) ? 'Died' : zone === 'exhausted' ? 'Exhausted' : zone === 'stash' ? 'Stashed' : zone === 'hand' ? 'Back to hand' : zone === 'deck' ? 'Back in the deck' : 'Removed';
+      const label = died.has(u) ? 'Died' : zone === 'exhausted' ? 'Exhausted' : zone === 'stash' ? 'Stashed' : zone === 'hand' ? 'Back to hand' : zone === 'deck' ? 'Back in the deck' : 'Removed';
       evs.push({ kind: 'card', id: d.id, uid: u, name: d.name, owner: po.owner, label, bad: label === 'Died' });
     });
     fresh.forEach(l => {
-      const m = l.text.match(/^(.+?) is saved with /);
-      if (m) evs.push({ kind: 'save', name: m[1], owner: l.p, label: 'Last stand' });
+      if (l.ev && l.ev.t === 'saved') evs.push({ kind: 'save', name: e.nameOf(s, l.ev.u), owner: l.p, label: 'Last stand' });
     });
     if (!evs.length) return;
     const loot = [0, 1].map(q => s.players[q].loot - prev.players[q].loot);

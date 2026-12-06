@@ -1467,14 +1467,15 @@
     const a = app.shownActor;
     return a === 0 || a === 1 ? a : null;
   }
-  const BANNER_RE = / plays | declares | takes \d+ .*damage| dies\.| flips | Flees | springs | is saved with |Counterattack|Reaction Phase: .* skipped|draws \d+ extra/;
+  // Which lines it shows, the turn starts and the loot totals come from the log's events (G.events,
+  // src/engine.js), not its wording. tests/events.js checks they pick the lines the old text match did.
   function bannerHTML() {
     const s = S(), v = bannerViewer();
     if (app.tut) return ''; // the coach tells you what the AI did
     if (v === null || s.winner || s.phase === 'setup' || s.phase === 'reaction') return ''; // during a Reaction the attack itself is on screen
     if (remoteTurn(E().actor(s))) return '';
     // their latest turn, from where you last looked (you may have acted in its Reaction Phase)
-    const L = s.log, from = app.seen[v] || 0, isTurn = l => /^--- Turn/.test(l.text);
+    const L = s.log, from = app.seen[v] || 0, isTurn = G.events.isTurn;
     let t = L.length - 1;
     while (t >= 0 && !(isTurn(L[t]) && L[t].p === 1 - v)) t--;
     if (t < 0) return '';
@@ -1482,8 +1483,8 @@
     while (end < L.length && !isTurn(L[end])) end++;
     if (from >= end) return '';
     const fresh = L.slice(Math.max(from, t), end);
-    const net = s.players.map((P, q) => { let n = 0; fresh.forEach(l => { const m = l.p === q && l.text.match(/ (gains|loses) (\d+) loot/); if (m) n += (m[1] === 'gains' ? 1 : -1) * +m[2]; }); return n; });
-    const lines = fresh.filter(l => BANNER_RE.test(l.text)).map(l => l.text.replace(/ Now \d+\.?$/, '')).slice(-7);
+    const net = s.players.map((P, q) => G.events.lootFor(fresh, q));
+    const lines = fresh.filter(G.events.banner).map(l => l.text.replace(/ Now \d+\.?$/, '')).slice(-7);
     if (!lines.length && from > t) return '';
     const who = s.players[1 - v].name;
     const lootLine = [0, 1].filter(q => net[q]).map(q => `${s.players[q].name} ${net[q] > 0 ? '+' : ''}${net[q]} loot`).join(', ');
@@ -1542,16 +1543,7 @@
       evs.push('attack');
       s.attacks.slice((prev.attacks || []).length).forEach(x => { const el = document.querySelector(`[data-unit="${x.uid}"]`); if (el) el.classList.add('fx-lunge'); });
     }
-    s.log.slice(prev.log.length).forEach(l => {
-      const x = l.text;
-      if (/ plays /.test(x)) evs.push('card-play');
-      if (/ flips /.test(x)) evs.push('room-flip');
-      if (/ Flees /.test(x)) evs.push('flee');
-      if (/springs/i.test(x)) evs.push('trap');
-      if (/ mulligans /.test(x)) evs.push('shuffle');
-      if (/ is saved with /.test(x)) evs.push('save');
-      if (/^--- Turn/.test(x)) evs.push('turn');
-    });
+    s.log.slice(prev.log.length).forEach(l => { const n = G.events.sound(l); if (n) evs.push(n); });
     if (s.winner && !prev.winner) evs.push('win');
     if (G.sfx) [...new Set(evs)].forEach((n, i) => setTimeout(() => G.sfx.play(n), i * 70));
   }

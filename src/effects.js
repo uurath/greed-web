@@ -418,7 +418,7 @@
       if (!all.length) return;
       a.enterCombat(s);
       s.spellHits = (s.spellHits || []).concat(all.map(t => ({ target: t, dmg, side: p, name: 'Fireball', kind: 'magic', src: caster || null })));
-      a.log(s, `Fireball: ${a.pname(s, a.opp(p))} has ${s.players[a.opp(p)].loot - s.players[p].loot} more loot, so every Hero takes ${dmg} magic damage${phoenix ? ' (+1 from Phoenix)' : ''} when combat damage lands.`, p, { t: 'aim', p, id: 'fireball', n: dmg, targets: all });
+      a.log(s, `Fireball: ${a.pname(s, a.opp(p))} has ${s.players[a.opp(p)].loot - s.players[p].loot} more loot, so every Hero takes ${dmg} magic damage${phoenix ? ' (+1 from Phoenix)' : ''} when combat damage lands.`, p, { t: 'aim', id: 'fireball' });
     },
   };
   H.choices.poisonIt = (s, a, ctx, id) => a.addCond(s, id, 'Poisoned', ctx.until);
@@ -977,7 +977,7 @@
         health: 5, attack: null, armor: 0, effects: { Reaction: 'Guard.' }, tags: [], tribe: 'Mech', tribeBase: 'Mech', race: '', cls: '', guardKw: true, playable: true } });
       a.creatureInit(s.objs[u]); s.objs[u].entered = s.turn;
       s.players[q].party.push(u);
-      a.log(s, `${a.pname(s, q)} plays a Target Dummy (5 Health, Guard). It can Guard right away.`, q, { t: 'play', p: q, u, id: 'token-target-dummy', name: 'Target Dummy' });
+      a.log(s, `${a.pname(s, q)} plays a Target Dummy (5 Health, Guard). It can Guard right away.`, q, { t: 'play', u });
     },
   };
   // Shadow Clone (Rogue): target Rogue may use two Reactions this turn at no cost
@@ -1037,7 +1037,7 @@
     if (!z) return;
     const phoenix = liveHeroes(s, a, ctx.p).some(u => a.def(s, u).id === 'phoenix') && (a.db.cards['flame-blast'].tags || []).includes('Fire');
     spellHit(s, a, ctx.p, ctx.uid, ctx.caster, z.list.map(t => ({ target: t, dmg: 2 + (phoenix ? 1 : 0), name: 'Flame Blast' })));
-    a.log(s, `Flame Blast: ${z.label.replace(/ \(\d+\)$/, '')} takes 2 damage each when combat damage lands.`, ctx.p, { t: 'aim', p: ctx.p, id: 'flame-blast', n: 2, targets: z.list });
+    a.log(s, `Flame Blast: ${z.label.replace(/ \(\d+\)$/, '')} takes 2 damage each when combat damage lands.`, ctx.p, { t: 'aim', id: 'flame-blast' });
   };
   // Holy Nova (Priest): 1 damage to all creatures you don't control, restore 1 Health to all creatures you control
   H.cards['holy-nova'] = {

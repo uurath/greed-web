@@ -18,6 +18,38 @@
     return JSON.stringify(k);
   };
 
+  // ---------- events ----------
+  // Log lines the screen reads carry l.ev, the same thing as data, so the banner, sounds, Trap effect and
+  // recap never match the English text (wording can change freely). Kept small: the log is most of the
+  // state, and the state is copied every move. The player is the line's own l.p. Added Dec 2026.
+  //   turn                      a player's turn starts
+  //   loot {n, for}             loot gained (n > 0) or lost (n < 0); for: 'counter' when it paid for a Counterattack
+  //   extraDraw {n}, mulligan, flip {enc}, flee
+  //   play {u}                  a Hero or Companion comes into play (also tokens like the Target Dummy)
+  //   return {u}                back into play without being played (Ritual Chamber)
+  //   setTrap, spring {u}       a Trap set face down, a Trap (or a Hero played like one) sprung
+  //   attack {u}, counter {u}, forced {u}  an attack or Counterattack declared, a Charmed Hero's forced attack
+  //   aim {id}                  an attack Spell is aimed; it lands with combat damage
+  //   reactSkipped              no Reactions possible, so the Reaction Phase is skipped
+  //   damage {u, n, k}          k: encounter, magic, piercing, lose (Health loss); left out for combat
+  //   heal {u, n}, dies {u, id}, saved {u}
+  // Private lines (logPrivate) never carry one, and no event names a card in a hand or deck (tests/events.js).
+  const evOf = l => (l && l.ev) || {};
+  G.events = {
+    // lines for the "what just happened" banner
+    banner: l => {
+      const e = evOf(l);
+      if (['play', 'flip', 'flee', 'spring', 'attack', 'counter', 'dies', 'saved', 'reactSkipped', 'extraDraw', 'aim'].includes(e.t)) return true;
+      if (e.t === 'damage') return e.k !== 'lose';
+      return e.t === 'loot' && e.for === 'counter';
+    },
+    // the sound each line plays (sfx/README.txt names)
+    sound: l => ({ play: 'card-play', flip: 'room-flip', flee: 'flee', spring: 'trap', mulligan: 'shuffle', saved: 'save', turn: 'turn' })[evOf(l).t] || null,
+    isTurn: l => evOf(l).t === 'turn',
+    // loot change for player q over some lines
+    lootFor: (lines, q) => lines.reduce((n, l) => n + (evOf(l).t === 'loot' && l.p === q ? evOf(l).n : 0), 0),
+  };
+
   G.createEngine = function (db, config) {
     const cfg = Object.assign(G.defaultConfig(), config || {});
     const H = () => G.handlers; // card + encounter handlers (effects.js)
@@ -71,14 +103,14 @@
     function gainLoot(s, p, n, why) {
       if (!n) return;
       s.players[p].loot += n;
-      log(s, `${pname(s, p)} gains ${n} loot${why ? ' (' + why + ')' : ''}. Now ${s.players[p].loot}.`, p, { t: 'loot', p, n, why: why || '' });
+      log(s, `${pname(s, p)} gains ${n} loot${why ? ' (' + why + ')' : ''}. Now ${s.players[p].loot}.`, p, { t: 'loot', n });
     }
-    function loseLoot(s, p, n, why) {
+    function loseLoot(s, p, n, why, tag) { // tag: what the loot paid for, on its event (counter)
       if (!n) return 0;
       const P = s.players[p];
       const lost = Math.min(P.loot, n);
       P.loot -= lost;
-      log(s, `${pname(s, p)} loses ${lost} loot${why ? ' (' + why + ')' : ''}. Now ${P.loot}.`, p, { t: 'loot', p, n: -lost, why: why || '' });
+      log(s, `${pname(s, p)} loses ${lost} loot${why ? ' (' + why + ')' : ''}. Now ${P.loot}.`, p, tag ? { t: 'loot', n: -lost, for: tag } : { t: 'loot', n: -lost });
       return lost;
     }
     // Raid X (big item patch, Dec 2026, was "Steal"): take X loot from your opponent and give it to you.
@@ -116,7 +148,7 @@
         if (!P.deck.length) { log(s, `${P.name}'s Main deck is empty, no card drawn.`, p); return; }
         P.hand.push(P.deck.shift());
       }
-      log(s, `${P.name} draws ${n} card${n > 1 ? 's' : ''}.`, p, { t: 'draw', p, n });
+      log(s, `${P.name} draws ${n} card${n > 1 ? 's' : ''}.`, p);
     }
     // Rules 2.7 (Mitch and Jacob, Nov 30 2026): Heroes can't be stashed
     function canStash(s, uid) { const d = def(s, uid); return !(cfg.heroesNoStash && d && d.type === 'Hero'); }
@@ -124,7 +156,7 @@
       const o = s.objs[uid];
       if (!canStash(s, uid)) { log(s, `${nameOf(s, uid)} is a Hero, and Heroes can't be stashed.`, o.owner); return; }
       moveTo(s, uid, 'stash');
-      log(s, `${pname(s, o.owner)} stashes ${nameOf(s, uid)}${why ? ' (' + why + ')' : ''}.`, o.owner, { t: 'stash', u: uid });
+      log(s, `${pname(s, o.owner)} stashes ${nameOf(s, uid)}${why ? ' (' + why + ')' : ''}.`, o.owner);
       if (H().onStash) H().onStash(s, api, o.owner, uid);
     }
     // A token leaving play is gone for good: also take it off the creature it was attached to,
@@ -139,7 +171,7 @@
       const o = s.objs[uid];
       if (o.token) { dropToken(s, uid); return; }
       moveTo(s, uid, 'exhausted');
-      log(s, `${nameOf(s, uid)} is Exhausted${why ? ' (' + why + ')' : ''}.`, o.owner, { t: 'exhaust', u: uid });
+      log(s, `${nameOf(s, uid)} is Exhausted${why ? ' (' + why + ')' : ''}.`, o.owner);
     }
 
     // ---------- creatures and stats ----------
@@ -178,7 +210,7 @@
       const o = s.objs[uid];
       o.conds = o.conds.filter(c => c.name !== name);
       o.conds.push({ name, until });
-      log(s, `${nameOf(s, uid)} is ${name}.`, o.owner, { t: 'cond', u: uid, name });
+      log(s, `${nameOf(s, uid)} is ${name}.`, o.owner);
     }
     // expiry helpers. Turn numbers are global: each player-turn is +1.
     const untilEndOfThisTurn = s => ({ at: 'end', turn: s.turn });
@@ -270,11 +302,11 @@
       const hp = health(s, uid);
       log(s, `${nameOf(s, uid)} takes ${amount} ${kind === 'lose' ? 'Health loss' : kind === 'piercing' ? 'Piercing damage' : kind + ' damage'}` +
         (absorbed ? ` (${absorbed} to Armor)` : '') + `${why ? ' from ' + why : ''}. Health ${Math.max(0, hp)}/${stats(s, uid).maxHealth}.`, o.owner,
-        { t: 'damage', u: uid, n: amount, armor: absorbed, k: kind, by: source === undefined ? null : source });
+        kind === 'combat' ? { t: 'damage', u: uid, n: amount } : { t: 'damage', u: uid, n: amount, k: kind });
       if (wasAlive && hp <= 0) {
         o.killer = source === undefined ? null : source;
-        if (o.kind === 'monster') { o.diedTurn = s.turn; log(s, `${o.name} is defeated.`, undefined, { t: 'defeated', u: uid }); }
-        else log(s, `${nameOf(s, uid)} drops to 0 Health.`, o.owner, { t: 'down', u: uid });
+        if (o.kind === 'monster') { o.diedTurn = s.turn; log(s, `${o.name} is defeated.`); }
+        else log(s, `${nameOf(s, uid)} drops to 0 Health.`, o.owner);
       }
       if (H().afterDamage) H().afterDamage(s, api, uid, amount, kind, source);
       return left;
@@ -358,7 +390,7 @@
       const P = s.players[p];
       opts = opts || {};
       if (P.encounter && aliveMonsters(s, p).length && !opts.noFlee) {
-        log(s, `${P.name} Flees ${encDef(s, p).name}. No Rewards.`, p, { t: 'flee', p, enc: P.encounter.id });
+        log(s, `${P.name} Flees ${encDef(s, p).name}. No Rewards.`, p, { t: 'flee' });
         if (!opts.noFleeLoss) loseLoot(s, p, cfg.fleeLoss, 'Flee');
       }
       clearEncounter(s, p);
@@ -375,7 +407,7 @@
             maxHealth: m.health, reward: monsterReward(m), damage: 0 }));
         }
       });
-      log(s, `${P.name} flips ${d.name} (${d.slot}).`, p, { t: 'flip', p, enc: id });
+      log(s, `${P.name} flips ${d.name} (${d.slot}).`, p, { t: 'flip', enc: id });
       if (opts.deferNew && d.newEncounter && d.newEncounter !== '(blank)') {
         P.encounter.newPending = true;
         log(s, `New Encounter waits for ${P.name}'s 1st turn, after their Draw Phase: ${d.newEncounter}`, p);
@@ -567,7 +599,7 @@
         for (let p = 0; p < 2; p++) {
           const them = s.setup.mull[opp(p)], mine = cfg.mulliganCancel ? s.setup.mull[p] : 0;
           const extra = Math.max(0, them - mine) * Math.max(0, Math.floor(Number(cfg.mulliganBonus) || 0));
-          if (extra) { draw(s, p, extra); log(s, `${pname(s, p)} draws ${extra} extra card${extra > 1 ? 's' : ''} for ${pname(s, opp(p))}'s mulligan${extra > 1 ? 's' : ''}.`, p, { t: 'extraDraw', p, n: extra }); }
+          if (extra) { draw(s, p, extra); log(s, `${pname(s, p)} draws ${extra} extra card${extra > 1 ? 's' : ''} for ${pname(s, opp(p))}'s mulligan${extra > 1 ? 's' : ''}.`, p, { t: 'extraDraw', n: extra }); }
         }
       }
       startFirstTurn(s);
@@ -576,7 +608,7 @@
       const P = s.players[p];
       s.setup.kept[p] = true;
       if (id === 'mulligan') {
-        log(s, `${P.name} mulligans and reveals: ${P.hand.map(u => nameOf(s, u)).join(', ') || 'nothing'}.`, p, { t: 'mulligan', p });
+        log(s, `${P.name} mulligans and reveals: ${P.hand.map(u => nameOf(s, u)).join(', ') || 'nothing'}.`, p, { t: 'mulligan' });
         P.hand.forEach(u => P.deck.push(u)); P.hand = [];
         shuffle(s, P.deck);
         draw(s, p, cfg.startHand);
@@ -612,7 +644,7 @@
           startTurnFlags(s);
           expire(s, 'start');
           const p = s.active, P = s.players[p];
-          log(s, `--- Turn ${s.turn}: ${P.name} ---`, p, { t: 'turn', p, turn: s.turn });
+          log(s, `--- Turn ${s.turn}: ${P.name} ---`, p, { t: 'turn' });
           if (P.loot <= 0) { return win(s, opp(p), `${P.name} started their turn with 0 loot`); }
           gainLoot(s, p, 1, 'Start Phase');
           guildStartLoot(s, p);
@@ -652,7 +684,7 @@
     }
     function win(s, p, reason) {
       s.winner = { player: p }; s.winReason = reason; s.phase = 'over'; s.pending = null;
-      log(s, `${pname(s, p)} wins: ${reason}.`, p, { t: 'win', p });
+      log(s, `${pname(s, p)} wins: ${reason}.`, p);
     }
     function revertHeroic(s, uid) {
       const o = s.objs[uid], hc = o.heroic;
@@ -771,7 +803,7 @@
       const max = stats(s, id).maxHealth;
       const keep = Math.max(1, Math.ceil(max * (Number(cfg.reviveHealthPct) || 50) / 100));
       o.damage = Math.max(0, max - keep); o.killer = null;
-      log(s, `${nameOf(s, id)} is saved with ${keep} Health.`, q, { t: 'saved', u: id, hp: keep });
+      log(s, `${nameOf(s, id)} is saved with ${keep} Health.`, q, { t: 'saved', u: id });
     }
 
     // ---------- legal actions ----------
@@ -1118,7 +1150,7 @@
           if (zoneOf(s, f.uid) === 'party' && alive(s, f.uid) && zoneOf(s, f.target) === 'party' && alive(s, f.target)) {
             s.attacks.push({ uid: f.uid, target: f.target, forced: true });
             s.objs[f.uid].used.main = true;
-            log(s, `${nameOf(s, f.uid)} is forced to attack ${nameOf(s, f.target)} (Charmed).`, s.active, { t: 'declare', how: 'forced', u: f.uid, target: f.target });
+            log(s, `${nameOf(s, f.uid)} is forced to attack ${nameOf(s, f.target)} (Charmed).`, s.active, { t: 'forced', u: f.uid });
           }
         });
         s.forced = s.forced.filter(f => f.player !== s.active);
@@ -1128,11 +1160,11 @@
       if (!s.attacks.length && !(s.spellHits || []).length && !cfg.gap_reactionWithoutAttacks) { s.phase = 'end'; s.step = 0; return; }
       s.phase = 'reaction';
       if (cfg.skipEmptyReaction && legalActions(s).length === 1) { // only "Done reacting"
-        log(s, `Reaction Phase: ${pname(s, opp(s.active))} has no Reactions, so it is skipped.`, opp(s.active), { t: 'reactSkipped', p: opp(s.active) });
+        log(s, `Reaction Phase: ${pname(s, opp(s.active))} has no Reactions, so it is skipped.`, opp(s.active), { t: 'reactSkipped' });
         resolveCombat(s); s.phase = 'end'; s.step = 0;
         return;
       }
-      log(s, `Reaction Phase: ${pname(s, opp(s.active))} may react.`, opp(s.active), { t: 'reactPhase', p: opp(s.active) });
+      log(s, `Reaction Phase: ${pname(s, opp(s.active))} may react.`, opp(s.active));
     }
     function doAction(s, a) {
       const p = s.active, P = s.players[p];
@@ -1183,7 +1215,7 @@
           s.attacks.push(at);
           const t = a.target === 'stash' ? null : s.objs[a.target];
           if (t && t.kind === 'monster' && t.owner !== p) s.flags.attackedOpp = true;
-          log(s, `${nameOf(s, a.uid)} declares Main Action, Melee on ${a.target === 'stash' ? pname(s, opp(p)) + "'s Stash" : nameOf(s, a.target)}.`, p, { t: 'declare', how: 'attack', u: a.uid, target: a.target });
+          log(s, `${nameOf(s, a.uid)} declares Main Action, Melee on ${a.target === 'stash' ? pname(s, opp(p)) + "'s Stash" : nameOf(s, a.target)}.`, p, { t: 'attack', u: a.uid });
           tookAction(s, a.uid, cfg.R31_meleeIsMain ? 'main' : 'quick');
           if (H().whenAttacking) H().whenAttacking(s, api, a.uid, a.target);
           return;
@@ -1195,10 +1227,10 @@
         case 'doneAttacking': return toReaction(s);
         case 'counter': {
           const q = opp(p);
-          if (!a.free) loseLoot(s, q, cfg.counterattackCost, 'Counterattack');
+          if (!a.free) loseLoot(s, q, cfg.counterattackCost, 'Counterattack', 'counter');
           useReaction(s, a.uid);
           s.counters.push({ uid: a.uid, target: a.target, targetArmor: s.objs[a.target] && s.objs[a.target].kind !== 'monster' ? armorNow(s, a.target) : 0 });
-          log(s, `${nameOf(s, a.uid)} declares Counterattack on ${nameOf(s, a.target)}.`, q, { t: 'declare', how: 'counter', u: a.uid, target: a.target });
+          log(s, `${nameOf(s, a.uid)} declares Counterattack on ${nameOf(s, a.target)}.`, q, { t: 'counter', u: a.uid });
           tookAction(s, a.uid, 'reaction');
           return;
         }
@@ -1217,7 +1249,7 @@
           }
           const th = H().cards[d.id];
           exhaustCard(s, a.uid, 'Trap sprung');
-          const ev = { t: 'spring', p: q, u: a.uid, id: d.id, name: d.name };
+          const ev = { t: 'spring', u: a.uid };
           if (th && th.onSpring) { log(s, `${pname(s, q)} springs ${d.name}.`, q, ev); th.onSpring(s, api, q, a.uid); }
           else log(s, `${pname(s, q)} springs ${d.name}. ${d.effects['On Play'] || ''} (resolve by hand)`, q, ev);
           return;
@@ -1242,7 +1274,7 @@
       const p = s.active, P = s.players[p];
       s.flags.played.Trap = (s.flags.played.Trap || 0) + 1; // counts as your 1 Trap, not your Hero (R35 check)
       moveTo(s, uid, 'traps'); s.flags.trapsPlaced++;
-      log(s, `${P.name} sets a Trap face down.`, p, { t: 'setTrap', p });
+      log(s, `${P.name} sets a Trap face down.`, p, { t: 'setTrap' });
     }
     function playCard(s, uid, target, fromHand, opts) {
       opts = opts || {};
@@ -1262,14 +1294,14 @@
         removeFromZones(s, uid); s.objs[uid].attachedTo = target;
         const h = s.objs[target];
         h.heroic = uid; h.heroicTurn = s.turn; h.heroicDamageAtPlay = h.damage;
-        log(s, `${nameOf(s, target)} becomes ${d.name} until the start of ${P.name}'s next turn.`, p, { t: 'attach', u: uid, host: target, id: d.id });
+        log(s, `${nameOf(s, target)} becomes ${d.name} until the start of ${P.name}'s next turn.`, p);
         if (d.effects['On Play']) runOnPlay(s, uid, target);
         return;
       }
       if (d.type === 'Subclass') {
         removeFromZones(s, uid); s.objs[uid].attachedTo = target;
         s.objs[target].subclass = uid;
-        log(s, `${d.name} slides under ${nameOf(s, target)}.`, p, { t: 'attach', u: uid, host: target, id: d.id });
+        log(s, `${d.name} slides under ${nameOf(s, target)}.`, p);
         if (d.effects['On Play']) runOnPlay(s, uid, target);
         return;
       }
@@ -1280,7 +1312,7 @@
       }
       if (d.type === 'Trap') {
         moveTo(s, uid, 'traps'); s.flags.trapsPlaced++;
-        log(s, `${P.name} sets a Trap face down.`, p, { t: 'setTrap', p });
+        log(s, `${P.name} sets a Trap face down.`, p, { t: 'setTrap' });
         return;
       }
       // Items (non-Gear) and Spells. opts.as: Staff of Swiftness casts a Main Action Spell as Quick, or Quick as Free.
@@ -1289,7 +1321,7 @@
       if (target && spellAct === 'quick') { s.objs[target].used.quick = true; tookAction(s, target, 'quick'); }
       else if (target && spellAct === 'main') { s.objs[target].used.main = true; tookAction(s, target, 'main'); }
       else if (target) tookAction(s, target, 'free');
-      log(s, `${P.name} ${d.type === 'Spell' ? 'casts' : 'uses'} ${d.name}${target ? ' with ' + nameOf(s, target) : ''}.`, p, { t: d.type === 'Spell' ? 'cast' : 'use', p, u: uid, id: d.id, by: target || null });
+      log(s, `${P.name} ${d.type === 'Spell' ? 'casts' : 'uses'} ${d.name}${target ? ' with ' + nameOf(s, target) : ''}.`, p);
       removeFromZones(s, uid);
       s.players[p][cfg.gap_usedItemsExhaust ? 'exhausted' : 'stash'].push(uid);
       const h = H().cards[d.id];
@@ -1326,7 +1358,7 @@
         out.forEach(g => { h.gear = h.gear.filter(x => x !== g); if (s.objs[g].token) dropToken(s, g); else stashCard(s, g, `replaced by ${d.name}`); });
       }
       h.gear.push(uid);
-      log(s, `${d.name} is equipped to ${nameOf(s, host)}${why ? ' (' + why + ')' : ''}.`, p, { t: 'equip', u: uid, host });
+      log(s, `${d.name} is equipped to ${nameOf(s, host)}${why ? ' (' + why + ')' : ''}.`, p);
       const hd = H().cards[d.id];
       if (hd && hd.onEquip) hd.onEquip(s, api, p, uid, host); // Jack-of-all-Bracelet
     }
@@ -1339,7 +1371,7 @@
       const o = s.objs[uid], p = o.owner, d = def(s, uid);
       moveTo(s, uid, 'party');
       o.entered = s.turn;
-      log(s, line, p, { t: opts.ev || 'play', p, u: uid, id: d.id, name: d.name });
+      log(s, line, p, { t: opts.ev || 'play', u: uid });
       if (opts.draw) draw(s, p, 1);
       if (opts.companion && d.type === 'Companion' && H().companionPlayed) H().companionPlayed(s, api, p, uid);
       if (opts.onPlay === 'run' && d.effects['On Play']) runOnPlay(s, uid);
@@ -1420,7 +1452,7 @@
     // All damage is dealt at once: every hit is worked out first (collectHits), then each one lands.
     function resolveCombat(s) {
       const hits = collectHits(s);
-      if (hits.length) log(s, 'Combat damage resolves.', undefined, { t: 'combat' });
+      if (hits.length) log(s, 'Combat damage resolves.');
       hits.forEach(h => resolveHit(s, h));
       s.attacks = []; s.counters = []; s.trapHits = []; s.spellHits = [];
     }
