@@ -165,7 +165,8 @@
       if (!P.deck.length) return;
       const u = P.deck[0];
       a.draw(s, k, 1);
-      if (!a.canStash(s, u)) { a.log(s, `Floating Eye Reward: drew ${a.nameOf(s, u)} (a Hero, so it can't be stashed).`, k); return; }
+      // the card goes to a hand, so only its owner reads its name
+      if (!a.canStash(s, u)) { a.logPrivate(s, `Floating Eye Reward: drew ${a.nameOf(s, u)} (a Hero, so it can't be stashed).`, `Floating Eye Reward: ${a.pname(s, k)} draws a card.`, k); return; }
       a.ask(s, k, `Floating Eye Reward: you drew ${a.nameOf(s, u)}. Stash it?`, [{ id: u, label: 'Stash it' }, { id: 'skip', label: 'Keep in hand' }], 'stashFromHand', { why: 'Floating Eye' });
     },
   };

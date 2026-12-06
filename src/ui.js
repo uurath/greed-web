@@ -297,7 +297,7 @@
     const n = app.net, g = n.sess && n.sess.guest();
     if (!g || !g.online) { flash('Wait for your opponent to join first.'); return; }
     const sel = $('#netfirst'); if (sel) n.first = sel.value;
-    n.gameId = G.net.randomId();
+    n.gameId = G.net.randomId(); n.fixAsk = null;
     app.config = Object.assign(G.defaultConfig(), n.config); app.bot = false; app.solo = false;
     const names = [n.name, g.name];
     n.sess.push({ t: 'start', gameId: n.gameId, texts: app.texts, config: app.config, names });
@@ -328,14 +328,43 @@
       if (S() === s && h) n.sess.push({ t: 'hint', gameId: gid, n: at, h });
     }, 150);
   }
+  // Every guest message is checked by Greed.online.checkGuestAction (src/online.js): a move must
+  // be legal right now, a Manual fix is rebuilt from whole numbers and cards the guest can see.
+  // Fixes to the guest's own side go through and the host gets a note; fixes to the host's side
+  // wait for the host to tap Allow (one at a time).
   function netGuestAction(a, k) {
-    if (!app.state || !app.net.gameId || !a || typeof a !== 'object' || k !== app.actions.length) { netPush(); return; }
-    if (a.type === 'manual') {
-      // Manual fixes from the guest may only touch cards the guest can see
-      if (a.uid && !G.online.viewFor(E(), S(), 1).objs[a.uid]) { netSay({ t: 'flash', msg: 'You can only fix cards you can see.' }); netPush(); return; }
-      a.by = 1;
-    } else if (E().actor(S()) !== 1) { netPush(); return; }
-    act(a, 'remote');
+    const n = app.net;
+    if (!app.state || !n.gameId || k !== app.actions.length) { netPush(); return; }
+    const r = G.online.checkGuestAction(E(), S(), a, 1);
+    if (!r.ok) { netSay({ t: 'flash', msg: r.why }); netPush(); return; }
+    if (r.a.type !== 'manual') { act(r.a, 'remote'); return; }
+    if (r.ask) {
+      if (n.fixAsk) { netSay({ t: 'flash', msg: `${n.name} hasn’t answered your last fix yet.` }); netPush(); return; }
+      n.fixAsk = { a: r.a, text: r.text };
+      netSay({ t: 'flash', msg: `Asked ${n.name} to allow: ${r.text}.` });
+      netPush(); render(); return;
+    }
+    act(r.a, 'remote');
+    flash(`${peerName()} used a Manual fix: ${r.text}.`);
+  }
+  function netFixAnswer(yes) {
+    const n = app.net, ask = n && n.fixAsk;
+    if (!ask) return;
+    n.fixAsk = null;
+    if (!yes) { netSay({ t: 'flash', msg: `${n.name} said no to: ${ask.text}.` }); render(); return; }
+    const r = G.online.checkGuestAction(E(), S(), ask.a, 1); // the board may have moved on since
+    if (!r.ok) { flash('That fix no longer fits the board: ' + r.why); netSay({ t: 'flash', msg: `That fix no longer fits the board: ${r.why}` }); render(); return; }
+    netSay({ t: 'flash', msg: `${n.name} allowed: ${ask.text}.` });
+    act(r.a, 'remote');
+  }
+  function fixAskHTML() {
+    const ask = isHost() && app.state && app.net.fixAsk;
+    if (!ask) return '';
+    return `<div class="scrim center fix-ask"><div class="win-box confirm-box" role="dialog" aria-label="Allow this fix?">
+      <h2>Allow this fix?</h2>
+      <p><b>${esc(peerName())}</b> asks for a Manual fix on your side: <b>${esc(ask.text)}</b>.</p>
+      <p class="note">Manual fixes are for card text the game doesn’t do by itself yet. Say no if it doesn’t match a card that was played.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn" data-ui="fixno">Say no</button><button class="btn gold" data-ui="fixyes">Allow</button></div></div></div>`;
   }
 
   // ----- guest -----
@@ -1046,7 +1075,8 @@
       }
       if (o.kind === 'card') ['hand', 'stash', 'exhausted', 'party', 'deck'].forEach(z => { if (E().zoneOf(s, sel) !== z) h += b({ op: 'move', uid: sel, zone: z }, 'Move to ' + z); });
     }
-    return `<details class="fix"><summary>${ic('wrench')} Manual fixes for this card</summary><div class="acts">${h}</div></details>`;
+    const askFirst = isGuest() && (o.owner !== app.net.seat) ? `<p class="note">This card is on ${esc(peerName())}’s side, so they get asked to allow each fix.</p>` : '';
+    return `<details class="fix"><summary>${ic('wrench')} Manual fixes for this card</summary>${askFirst}<div class="acts">${h}</div></details>`;
   }
   function actsFor(id) {
     return app.actions_now.map((a, i) => [a, i]).filter(([a]) => a.source === id || (S().pending && a.id === id))
@@ -1128,6 +1158,7 @@
       title = 'Manual fixes';
       const m = x => esc(JSON.stringify(Object.assign({ type: 'manual' }, x)));
       body = '<p class="note">For effects that are not automated yet. To fix a single card, open it (tap it, then Look) and use its Manual fixes.</p>';
+      if (isGuest()) body += `<p class="note">Fixes to your own side go straight through. Fixes to ${esc(peerName())}’s side ask them to allow it first.</p>`;
       [0, 1].forEach(p => {
         body += `<div class="i-block" style="display:flex;flex-direction:column;gap:6px"><h3>${esc(s.players[p].name)} · ${s.players[p].loot} loot</h3><div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="btn small" data-man="${m({ op: 'loot', player: p, delta: -1 })}">−1 loot</button><button class="btn small" data-man="${m({ op: 'loot', player: p, delta: 1 })}">+1 loot</button>
@@ -1421,7 +1452,7 @@
       <svg id="arrows" aria-hidden="true"></svg>
     </div>
     <div class="preview" hidden></div><div class="peek" hidden></div>
-    ${bannerHTML()}${drawerHTML()}${G.board.recapHTML()}${G.board.stashViewHTML()}${inspectHTML()}${winHTML()}${coachModal()}${confirmHTML()}${netLostHTML()}<div id="fx" aria-hidden="true"></div>`;
+    ${bannerHTML()}${drawerHTML()}${G.board.recapHTML()}${G.board.stashViewHTML()}${inspectHTML()}${winHTML()}${coachModal()}${confirmHTML()}${fixAskHTML()}${netLostHTML()}<div id="fx" aria-hidden="true"></div>`;
     postRender();
     runFx(rects);
     scheduleBot();
@@ -1814,6 +1845,7 @@
     if (u === 'setup') { app.overlay = 'setup'; render(); }
     if (u === 'resetflags') { app.config = G.defaultConfig(); render(); }
     if (u === 'undo') undo();
+    if (u === 'fixyes' || u === 'fixno') { netFixAnswer(u === 'fixyes'); return; }
     if (u === 'confirmyes') { const a = app.confirm && app.confirm.action; app.confirm = null; act(a); }
     if (u === 'confirmno') { app.confirm = null; render(); }
     if (u === 'reveal') { app.shownActor = E().actor(S()); render(); }
