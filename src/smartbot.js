@@ -6,11 +6,11 @@
 
   // Rough worth (in loot) of Gear text the stat sum misses: big item patch, from Mitch, Dec 2026
   const GEAR_EXTRA = { 'hide-armor': 1, 'steel-breastplate': 3, 'buckler': 0.5, 'wooden-shield': 0.4, 'steel-shield': 0.7, 'lantern-shield': 0.2,
-    'whip': 0.5, 'morning-star': 1, 'ancient-doubloon': 1.2, 'smithing-hammer': 1.2, 'jack-of-all-bracelet': 0.3, 'mother-s-amulet': 1.2,
-    'tower-shield': 0.5, 'shadow-hide': 1, 'main-gauche': 0.8, 'cloak-of-sabotage': 0.4, 'radiation-robes': 1, 'chalice-of-the-gods': 0.4,
-    'flail-of-light': 0.8, 'corrupted-egg': 1.5, 'cloak-of-zero': 1.6, 'deflecting-orb': 1, 'hide': 1, 'spear': 0.8 };
+    'whip': 0.5, 'morning-star': 1, 'ancient-doubloon': 1.2, 'smithing-hammer': 1.2, 'mother-s-amulet': 1.2,
+    'tower-shield': 0.5, 'shadow-hide': 1, 'radiation-robes': 1,
+    'flail-of-light': 0.8, 'corrupted-egg': 1.5, 'cloak-of-zero': 1.6, 'hide': 1, 'spear': 0.8 };
   function mk(engine, opts) {
-    opts = Object.assign({ style: 'balanced', reserve: 4, fleeRatio: 3 }, opts || {});
+    opts = Object.assign({ style: 'balanced', reserve: 4, fleeRatio: 3, lookReact: true, reactCands: 10, reactMargin: 0.3 }, opts || {});
     const A = engine.api;
 
     const isHeroDef = d => d && d.type === 'Hero';
@@ -53,6 +53,7 @@
       if (d.id === 'war-standard') v += 1.1 * A.partyCreatures(s, p).filter(u => A.alive(s, u)).length;
       if (d.id === 'pocket-pistol') v += 2.5; // Raid 2 a hit on a Hero (a 4 loot swing); each attack costs the Main and Quick Action
       if (d.id === 'staff-of-swiftness' || d.id === 'mana-gem') v += s.players[p].hand.concat(s.players[p].stash).filter(u => A.def(s, u).type === 'Spell').length * 0.4;
+      v += trickValue(s, p, d, host);
       const hd = A.def(s, host);
       if (hd.id === 'beastman' && d.tags.includes('Weapon')) v += 2.4;
       const o = s.objs[host];
@@ -70,6 +71,36 @@
       v *= Math.min(1, A.health(s, host) / 6);
       return v;
     }
+    // Gear whose worth is a trick rather than Attack or Armor (Dec 2026, bots learn Reactions):
+    // what the trick is likely worth against this opponent, in loot.
+    const castersOf = (s, p) => myHeroes(s, p).filter(u => ['Wizard', 'Priest'].some(c => A.hasClass(s, u, c))).length;
+    const weaponWorth = (s, u) => (s.objs[u].gear || []).map(g => A.def(s, g)).filter(g => g.tags.includes('Weapon'))
+      .reduce((m, g) => Math.max(m, (g.attack || 0) * 1.2 + (GEAR_EXTRA[g.id] || 0) + 0.6), 0);
+    // cards in hand or Stash that a Hero of class c could use and this Hero can't yet
+    function classCards(s, p, host, c) {
+      const P = s.players[p];
+      if (A.hasClass(s, host, c)) return 0;
+      return P.hand.concat(P.stash).filter(u => { const d = A.def(s, u); return d && d.cls === c && d.type !== 'Hero'; }).length;
+    }
+    function bestBraceletClass(s, p, host) {
+      return ['Warrior', 'Rogue', 'Priest', 'Wizard'].map(c => ({ c, n: classCards(s, p, host, c) })).sort((x, y) => y.n - x.n)[0];
+    }
+    function trickValue(s, p, d, host) {
+      const q = 1 - p;
+      switch (d.id) {
+        case 'main-gauche': { // one swing that exhausts their best Weapon, then it's gone
+          const best = Math.max(0, ...myHeroes(s, q).map(u => weaponWorth(s, u)));
+          return best ? best * 0.9 : 0.4;
+        }
+        case 'chalice-of-the-gods': return castersOf(s, q) * 0.9 + (s.players[q].loot - s.players[p].loot >= 10 ? 1 : 0); // Fireball grows with the loot gap
+        case 'deflecting-orb': return 2.2; // turns one attack a turn on this Hero into a hit on something else
+        case 'cloak-of-sabotage': return (s.players[p].traps.length + s.players[p].hand.filter(u => A.def(s, u).type === 'Trap').length > 0 ? 0.8 : 0) + castersOf(s, q) * 0.8;
+        case 'mana-gem': return 0.3;
+        case 'staff-of-swiftness': return 0.3;
+        case 'jack-of-all-bracelet': { const b = bestBraceletClass(s, p, host); return b ? b.n * 0.9 : 0; }
+        default: return 0;
+      }
+    }
     function playValue(s, p, a) {
       const d = A.def(s, a.uid), P = s.players[p];
       const c = Math.max(0, A.cost(s, a.uid, p) - (a.type === 'stashPlay' && d.stashEquip ? d.stashEquip.x : 0) - (a.type === 'stashPlay' && d.stashPlay ? d.stashPlay.x : 0));
@@ -81,6 +112,8 @@
         const host = a.target, hd = A.def(s, host);
         if (d.id === 'berserker') v = (hd.armor || 0) * 1.1 - c;
         else if (d.id === 'undead-hunter') v = 1 - c;
+        else if (d.id === 'blackguard') v = 3 * 0.9 + 3 * 0.15 + 1 + engine.cfg.companionDeathLoss - c; // a 3/3 demon that heals the Hero
+        else if (d.id === 'runecaster') v = classCards(s, p, host, 'Wizard') * 0.9 - c * 0.8; // Wizard Spells and Items in hand
         else v = -99; // not automated or no cards it works with yet
       } else if (d.type === 'Heroic Class') {
         const o = s.objs[a.target];
@@ -93,9 +126,12 @@
         // a body for its cost (1 loot = 1 Attack or 1 Armor); Grace Bennett pays 1 back for the first
         v = (d.attack || 0) * 0.9 + (d.armor || 0) * 0.5 + (d.health || 0) * 0.15 - c * 0.8;
         if (hasLive(s, p, 'grace-bennett') && !(s.flags.grace && s.flags.grace[p])) v += 1;
+        if (d.id === 'lynx-medic') v += healValue(s, p, 3);
       } else if (d.id === 'fireball') v = fireballValue(s, p, a, c);
       else if (d.type === 'Trap') v = G.handlers.cards[d.id] && G.handlers.cards[d.id].onSpring ? 0.6 : -99; // set face down for free
-      else if (d.id === 'impale') v = bestImpale(s, p) - c;
+      else if (d.id === 'impale') v = bestImpale(s, p) - c - mainCost(s, a);
+      else if (d.id === 'heal') v = healValue(s, p, 4) - c * 0.8;
+      else if (d.id === 'poison-strikes') v = poisonValue(s, p) - c;
       else if (d.id === 'flame-blast') v = bestZone(s, p).v - c;
       else if (d.id === 'holy-nova') v = novaValue(s, p) - c;
       else if (d.id === 'backpack') v = 0.5;
@@ -108,9 +144,23 @@
     const hasLive = (s, p, id) => myHeroes(s, p).some(u => A.def(s, u).id === id);
     // Big item patch Spells (from Mitch, Dec 2026)
     const compWorth = (s, u) => { const st = A.stats(s, u); return 1 + st.attack * 0.9 + st.armorMax * 0.4 + A.health(s, u) * 0.15; };
-    function bestImpale(s, p) {
+    function bestImpale(s, p) { // their Companion's worth, plus the loot they lose when it dies
       const l = A.partyCreatures(s, 1 - p).filter(u => A.alive(s, u) && !A.isHero(s, u));
-      return l.length ? Math.max(...l.map(u => compWorth(s, u))) : -99;
+      return l.length ? Math.max(...l.map(u => compWorth(s, u))) + engine.cfg.companionDeathLoss + 0.5 : -99;
+    }
+    // what a Main Action Spell costs the caster: its melee swing this turn (none when the Staff makes it Quick)
+    function mainCost(s, a) { return a.as ? 0 : A.stats(s, a.target).attack * 0.3; }
+    // healing N: Health back on your most hurt Hero, worth much more when it's about to die
+    function healValue(s, p, n) {
+      const hurt = myHeroes(s, p).filter(u => s.objs[u].damage > 0);
+      if (!hurt.length) return -99;
+      return Math.max(...hurt.map(u => { const h = Math.min(n, s.objs[u].damage); return h * 0.45 + (A.health(s, u) <= roomThreat(s, p) + 1 ? 1.5 : 0); }));
+    }
+    // Poison: 1 magic damage each time it takes an action until the end of their next turn
+    function poisonValue(s, p) {
+      const l = A.partyCreatures(s, 1 - p).filter(u => A.alive(s, u) && !(A.hasCond && A.hasCond(s.objs[u], 'Poisoned')));
+      if (!l.length) return -99;
+      return Math.max(...l.map(u => (A.health(s, u) <= 2 && A.isHero(s, u) ? VAL_KILL_HERO * 0.5 : 2 * 0.35)));
     }
     // Flame Blast: 2 damage to every creature in one zone. Kills count most.
     function zoneValue(s, p, list, sign) {
@@ -224,6 +274,11 @@
         const dmg = atkOf(s, a.uid, a.target);
         if (a.target === 'stash') { const v = 3; if (v > bv) { bv = v; best = a; } return; }
         const t = s.objs[a.target]; if (!t) return;
+        if (a.mode === 'gauche') { // Main-Gauche: exhaust their best Weapon instead of dealing damage (once, then it's gone)
+          const v = weaponWorth(s, a.target) * (A.isHero(s, a.target) ? 1 : 0.5) - 0.8;
+          if (v > bv) { bv = v; best = a; }
+          return;
+        }
         const already = planned[a.target] || 0;
         const left = effHP(s, a.target) - already;
         if (left <= 0) return; // overkill
@@ -326,12 +381,68 @@
         case 'chicken': return non.slice().sort((x, y) => compWorth(s, y.id) - compWorth(s, x.id))[0] || acts[0];
         case 'flameBlast': { const b = bestZone(s, p); return opt(b.id) || non[0] || acts[0]; }
         case 'flailHeal': return acts.slice().sort((x, y) => (s.objs[y.id] ? s.objs[y.id].damage : 0) - (s.objs[x.id] ? s.objs[x.id].damage : 0))[0] || acts[0]; // most hurt
+        case 'braceletClass': { const b = bestBraceletClass(s, p, pd.ctx.host); return (b && opt(b.c)) || non[0] || acts[0]; }
         case 'amuletReturn': return non.slice().sort((x, y) => (A.def(s, y.id).cost || 0) - (A.def(s, x.id).cost || 0))[0] || acts[0];
         default: return non[0] || acts[0];
       }
     }
 
-    return function bot(s) {
+    // ---------- Reaction Phase look-ahead (Dec 2026) ----------
+    // Traps and card Reactions do very different things (stop a hit, move it, take it, heal, add a
+    // body, give free Reactions), so instead of a rule per card the bot tries each one: it plays the
+    // Reaction, finishes the Reaction Phase with its plain rules, lets combat damage land, and
+    // scores what's left on the table. Only public cards are scored, so it can't peek.
+    const cfg = engine.cfg;
+    function worthOf(s, u) {
+      const hp = A.health(s, u);
+      if (hp <= 0) return 0;
+      const st = A.stats(s, u), hero = A.isHero(s, u);
+      const swing = hero ? cfg.heroDeathLoss + cfg.heroKillGain : cfg.companionDeathLoss;
+      return swing + 1 + hp * 0.35 + st.attack * 0.9 + A.armorNow(s, u) * 0.3 + (s.objs[u].gear || []).length * 0.5;
+    }
+    function tableValue(s, q) {
+      if (s.winner) return s.winner.player === q ? 1000 : -1000;
+      const side = p => {
+        const P = s.players[p];
+        let v = P.loot + P.traps.length * 1.2; // a face-down Trap keeps its threat until it's sprung
+        if (P.loot < opts.reserve) v -= (opts.reserve - P.loot) * 0.8; // near 0 loot you can lose to a drain
+        A.partyCreatures(s, p).forEach(u => { if (A.alive(s, u)) v += worthOf(s, u); });
+        return v;
+      };
+      return side(q) - side(1 - q);
+    }
+    // play on with the plain rules until combat damage has landed (the next input after the Reaction Phase)
+    function settle(s) {
+      for (let n = 0; n < 80 && !s.winner && (s.phase === 'reaction' || s.pending); n++) {
+        const a = decide(s, false);
+        if (!a) break;
+        s = engine.apply(s, a);
+      }
+      return s;
+    }
+    function lookReaction(s, q, acts) {
+      const tricks = acts.filter(a => a.type === 'spring' || a.type === 'cardReaction');
+      if (!tricks.length) return null;
+      // cap the list: the plain rules rank it, and every Trap is always tried
+      const ranked = tricks.map(a => ({ a, h: reactionValue(s, q, a) })).filter(x => x.h > -50).sort((x, y) => y.h - x.h);
+      const cands = ranked.filter(x => x.a.type === 'spring').concat(ranked.filter(x => x.a.type !== 'spring').slice(0, opts.reactCands)).map(x => x.a);
+      if (!cands.length) return null;
+      const done = acts.find(a => a.type === 'doneReacting');
+      const counter = bestCounter(s, q, acts);
+      const base = [done, counter].filter(Boolean);
+      let best = null, bv = -Infinity, doneV = -Infinity;
+      base.concat(cands).forEach(a => {
+        let v;
+        try { v = tableValue(settle(engine.apply(s, a)), q); } catch (e) { return; }
+        if (a === done) doneV = v;
+        if (v > bv) { bv = v; best = a; }
+      });
+      // a Trap or Reaction has to beat doing nothing by a little, so near-ties keep the card
+      if (best && best !== done && best !== counter && bv < Math.max(doneV, -Infinity) + opts.reactMargin) return counter || done;
+      return best;
+    }
+
+    function decide(s, look) {
       const acts = engine.legalActions(s);
       if (!acts.length) return null;
       const p = engine.actor(s), P = s.players[p];
@@ -374,6 +485,7 @@
         return acts.find(a => a.type === 'doneAttacking') || acts.find(a => a.type === 'endTurn');
       }
       if (s.phase === 'reaction') {
+        if (look && opts.lookReact) { const r = lookReaction(s, p, acts); if (r) return r; }
         let best = null, bv = 1;
         acts.filter(a => a.type === 'spring' || a.type === 'cardReaction').forEach(a => { const v = reactionValue(s, p, a); if (v > bv) { bv = v; best = a; } });
         if (best) return best;
@@ -382,7 +494,8 @@
         return acts.find(a => a.type === 'doneReacting');
       }
       return acts[0];
-    };
+    }
+    return function bot(s) { return decide(s, true); };
   }
   G.makeSmartBot = mk;
 })(globalThis.Greed = globalThis.Greed || {});
