@@ -49,7 +49,6 @@
     a.heroes(s, p).forEach(h => (s.objs[h].gear || []).forEach(g => out.push(g)));
     return out;
   }
-  function detachGear(s, g) { Object.values(s.objs).forEach(h => { if (h.gear) h.gear = h.gear.filter(x => x !== g); }); }
 
   // ---------- generic choice handlers ----------
   H.choices.stashFromHand = (s, a, ctx, id) => { if (id !== 'skip') a.stashCard(s, id, ctx.why); };
@@ -260,12 +259,12 @@
     if (!a.heroRoom(s, p, id)) { // 2.3: a 5th Hero fizzles and stays Exhausted (2.7: so does a 2nd copy)
       a.log(s, `${a.nameOf(s, id)} can't come into play: ${a.heroRoomWhy(s, p, id)}. It stays Exhausted.`, p); return;
     }
-    a.moveTo(s, id, 'party');
-    s.objs[id].entered = s.turn; // cannot act until your next turn
-    a.log(s, `${a.nameOf(s, id)} returns to the Party Zone. It cannot act until next turn.`, p);
+    a.enterPlay(s, id, `${a.nameOf(s, id)} returns to the Party Zone. It cannot act until next turn.`, { ev: 'return' }); // cannot act until your next turn
   };
   H.encounters['enc-slave-pens'] = {
     onFlip(s, a, p) { s.players[p].encounter.noFlee = true; },
+    // While its monsters live, only Rogues may attack anything else
+    lockAttacks(s, a, attacker) { return !a.hasClass(s, attacker, 'Rogue'); },
     endPhase(s, a, owner, v) {
       const l = liveHeroes(s, a, v).filter(u => !a.hasClass(s, u, 'Rogue'));
       if (!l.length) return;
@@ -354,7 +353,7 @@
       a.ask(s, p, 'Belt Pouch: stash an Item from your Party Zone.', cardOpts(s, a, attachedGear(s, a, p)), 'beltPouch', {});
     },
   };
-  H.choices.beltPouch = (s, a, ctx, id) => { detachGear(s, id); a.stashCard(s, id, 'Belt Pouch'); };
+  H.choices.beltPouch = (s, a, ctx, id) => { a.detachGear(s, id); a.stashCard(s, id, 'Belt Pouch'); };
   H.cards['flint-and-steel'] = {
     onUse(s, a, p) {
       const items = s.players[p].stash.filter(u => a.def(s, u).type === 'Item');
@@ -371,15 +370,13 @@
     onPlay(s, a, p, uid) {
       const P = s.players[p];
       // Equip (2) still follows the Gear's class (a Wizard-only Gear can't go on Rix, a Warrior)
-      const gear = P.stash.filter(u => { const d = a.def(s, u); return d.isGear && (!d.cls || d.cls === 'Neutral' || a.hasClass(s, uid, d.cls)) && Math.max(0, a.cost(s, u, p) - 2) <= P.loot; });
+      const gear = P.stash.filter(u => a.def(s, u).isGear && a.canWear(s, uid, u) && Math.max(0, a.cost(s, u, p) - 2) <= P.loot);
       a.ask(s, p, 'Rix the Ready On Play: Equip (2) a Gear from your Stash to Rix?', cardOpts(s, a, gear).concat([{ id: 'skip', label: 'No' }]), 'equipX', { host: uid, x: 2 });
     },
   };
   H.choices.equipX = (s, a, ctx, id, p) => {
     if (id === 'skip') return;
-    const c = Math.max(0, a.cost(s, id, p) - ctx.x);
-    a.loseLoot(s, p, c, a.nameOf(s, id));
-    a.equipGear(s, ctx.host, id);
+    a.equip(s, ctx.host, id, { pay: Math.max(0, a.cost(s, id, p) - ctx.x) }); // the Hero ability already used its action
   };
 
   // ---------- Placeholder cards (Nov 29 2026, for Mitch to rewrite) ----------
@@ -421,7 +418,7 @@
       if (!all.length) return;
       a.enterCombat(s);
       s.spellHits = (s.spellHits || []).concat(all.map(t => ({ target: t, dmg, side: p, name: 'Fireball', kind: 'magic', src: caster || null })));
-      a.log(s, `Fireball: ${a.pname(s, a.opp(p))} has ${s.players[a.opp(p)].loot - s.players[p].loot} more loot, so every Hero takes ${dmg} magic damage${phoenix ? ' (+1 from Phoenix)' : ''} when combat damage lands.`, p);
+      a.log(s, `Fireball: ${a.pname(s, a.opp(p))} has ${s.players[a.opp(p)].loot - s.players[p].loot} more loot, so every Hero takes ${dmg} magic damage${phoenix ? ' (+1 from Phoenix)' : ''} when combat damage lands.`, p, { t: 'aim', p, id: 'fireball', n: dmg, targets: all });
     },
   };
   H.choices.poisonIt = (s, a, ctx, id) => a.addCond(s, id, 'Poisoned', ctx.until);
@@ -567,13 +564,7 @@
   // Gear in your Stash that Equip (X) could put on this Hero (the Gear's class must match, as with Rix)
   function equipChoices(s, a, p, host, x) {
     const P = s.players[p];
-    const sub = s.objs[host].subclass ? a.def(s, s.objs[host].subclass).id : null;
-    return P.stash.filter(u => {
-      const d = a.def(s, u);
-      if (!d.isGear) return false;
-      if (d.cls && d.cls !== 'Neutral' && !a.hasClass(s, host, d.cls) && !(sub === 'runecaster' && d.cls === 'Wizard')) return false;
-      return Math.max(0, a.cost(s, u, p) - x) <= P.loot;
-    });
+    return P.stash.filter(u => a.def(s, u).isGear && a.canWear(s, host, u) && Math.max(0, a.cost(s, u, p) - x) <= P.loot);
   }
   H.abilities = (s, a, p) => {
     const A = [];
@@ -615,11 +606,7 @@
   function putCompanion(s, a, p, uid, x, why) {
     const c = Math.max(0, a.cost(s, uid, p) - (x || 0));
     a.loseLoot(s, p, c, why);
-    a.moveTo(s, uid, 'party'); s.objs[uid].entered = s.turn;
-    a.log(s, `${a.pname(s, p)} plays ${a.nameOf(s, uid)} from Stash (${why}).`, p);
-    if (H.companionPlayed) H.companionPlayed(s, a, p, uid);
-    const h = H.cards[a.def(s, uid).id];
-    if (h && h.onPlay) h.onPlay(s, a, p, uid);
+    a.enterPlay(s, uid, `${a.pname(s, p)} plays ${a.nameOf(s, uid)} from Stash (${why}).`, { companion: true, onPlay: 'handler' });
   }
   const rallyChoices = (s, a, p, x) => s.players[p].stash.filter(u => { const d = a.def(s, u); return d.type === 'Companion' && d.playable && Math.max(0, a.cost(s, u, p) - x) <= s.players[p].loot; });
   function askRally(s, a, p, x, why) {
@@ -647,8 +634,7 @@
   };
   H.choices.ghostBoy = (s, a, ctx, id) => {
     const p = ctx.p, fromDeck = s.players[p].deck.includes(id);
-    a.moveTo(s, id, 'party'); s.objs[id].entered = s.turn;
-    a.log(s, `${a.pname(s, p)} plays Ghost Boy from their ${fromDeck ? 'deck' : 'hand'} (Ghost Girl).`, p);
+    a.enterPlay(s, id, `${a.pname(s, p)} plays Ghost Boy from their ${fromDeck ? 'deck' : 'hand'} (Ghost Girl).`);
     if (fromDeck) a.shuffle(s, s.players[p].deck);
     a.draw(s, p, 1); // you draw a card when you play a Hero
   };
@@ -714,10 +700,9 @@
   H.choices.turtleShell = (s, a, ctx, id) => {
     const p = ctx.p;
     if (id === 'skip') { a.log(s, 'Turtle Sage\'s Armor is not attached, so it is gone.', p); return; }
-    a.loseLoot(s, p, 1, 'Turtle Sage Armor');
     const g = a.newObj(s, { kind: 'token', owner: p, token: { id: 'token-turtle-sage-armor', name: 'Turtle Sage (Armor)', type: 'Item', subtype: 'Gear', isGear: true,
       armor: 2, attack: null, health: null, tags: ['Armor'], effects: { Passive: '+2 Armor. Turtle Sage became this Gear when it died.' }, cls: 'Neutral', tribe: '', tribeBase: '', race: '', playable: false } });
-    a.equipGear(s, id, g, 'Turtle Sage On Death: +2 Armor');
+    a.equip(s, id, g, { pay: 1, payWhy: 'Turtle Sage Armor', why: 'Turtle Sage On Death: +2 Armor' });
   };
   // Grace Bennett: your 1st Companion each turn gives you 1 loot and may attack the turn it is played.
   H.companionPlayed = (s, a, p, uid) => {
@@ -737,6 +722,12 @@
   H.itemsFromStash = (s, a, p) => hasAlive(s, a, p, 'pip-cogwhistle');
 
   // ---------- passives and hooks ----------
+  // Subclass rules the engine asks about (engine.js lists them above stats())
+  const subId = (s, a, u) => { const o = s.objs[u]; return o && o.subclass ? (a.def(s, o.subclass) || {}).id : null; };
+  H.gearArmorOff = (s, a, u) => subId(s, a, u) === 'berserker'; // Berserker: Armor becomes Attack, Gear Armor too
+  H.heroDeathLoss = (s, a, u, loss) => (subId(s, a, u) === 'cavalier' ? 4 : loss); // Cavalier
+  H.noCounterattack = (s, a, u) => subId(s, a, u) === 'defender'; // Defender loses Counterattack
+  H.countsAsClass = (s, a, u, cls) => cls === 'Wizard' && subId(s, a, u) === 'runecaster'; // Runecaster: Wizard Gear and Spells
   const hasAlive = (s, a, p, id) => a.partyCreatures(s, p).some(u => a.def(s, u).id === id && a.alive(s, u));
   // note(label, change) is optional: the board's stat breakdown uses it to name each change.
   H.modifyStats = (s, a, uid, st, base, note) => {
@@ -822,9 +813,9 @@
     const w = weaponsOn(s, a, h.target).sort((x, y) => (a.def(s, y).attack || 0) - (a.def(s, x).attack || 0))[0];
     const mg = liveGear(s, a, h.src).find(g => a.def(s, g).id === 'main-gauche');
     if (!w) { a.log(s, `Main-Gauche: ${a.nameOf(s, h.target)} has no Weapon left. No damage.`, h.side); return; }
-    s.objs[h.target].gear = s.objs[h.target].gear.filter(x => x !== w);
+    a.detachGear(s, w);
     a.exhaustCard(s, w, 'Main-Gauche');
-    if (mg) { s.objs[h.src].gear = s.objs[h.src].gear.filter(x => x !== mg); a.exhaustCard(s, mg, 'used to disarm'); }
+    if (mg) { a.detachGear(s, mg); a.exhaustCard(s, mg, 'used to disarm'); }
   };
   // Staff of Swiftness: once per turn, cast a Main Action Spell as Quick, or a Quick Action Spell as Free
   H.staffOk = (s, a, u) => hasGear(s, a, u, 'staff-of-swiftness') && s.objs[u].used.staff !== s.turn;
@@ -986,7 +977,7 @@
         health: 5, attack: null, armor: 0, effects: { Reaction: 'Guard.' }, tags: [], tribe: 'Mech', tribeBase: 'Mech', race: '', cls: '', guardKw: true, playable: true } });
       a.creatureInit(s.objs[u]); s.objs[u].entered = s.turn;
       s.players[q].party.push(u);
-      a.log(s, `${a.pname(s, q)} plays a Target Dummy (5 Health, Guard). It can Guard right away.`, q);
+      a.log(s, `${a.pname(s, q)} plays a Target Dummy (5 Health, Guard). It can Guard right away.`, q, { t: 'play', p: q, u, id: 'token-target-dummy', name: 'Target Dummy' });
     },
   };
   // Shadow Clone (Rogue): target Rogue may use two Reactions this turn at no cost
@@ -1046,7 +1037,7 @@
     if (!z) return;
     const phoenix = liveHeroes(s, a, ctx.p).some(u => a.def(s, u).id === 'phoenix') && (a.db.cards['flame-blast'].tags || []).includes('Fire');
     spellHit(s, a, ctx.p, ctx.uid, ctx.caster, z.list.map(t => ({ target: t, dmg: 2 + (phoenix ? 1 : 0), name: 'Flame Blast' })));
-    a.log(s, `Flame Blast: ${z.label.replace(/ \(\d+\)$/, '')} takes 2 damage each when combat damage lands.`, ctx.p);
+    a.log(s, `Flame Blast: ${z.label.replace(/ \(\d+\)$/, '')} takes 2 damage each when combat damage lands.`, ctx.p, { t: 'aim', p: ctx.p, id: 'flame-blast', n: 2, targets: z.list });
   };
   // Holy Nova (Priest): 1 damage to all creatures you don't control, restore 1 Health to all creatures you control
   H.cards['holy-nova'] = {

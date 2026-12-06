@@ -38,7 +38,8 @@
       return arr;
     }
     const opp = p => 1 - p;
-    function log(s, text, p) { s.log.push({ turn: s.turn, p: p === undefined ? null : p, text }); }
+    // ev (optional): the same thing as data, so the screen never has to read the English text. See EVENTS below.
+    function log(s, text, p, ev) { const l = { turn: s.turn, p: p === undefined ? null : p, text }; if (ev) l.ev = ev; s.log.push(l); }
     // A line only player `p` may read (a look at their own deck). Everyone else sees `pub`.
     // The screen and online.viewFor show `pub` to anyone but `p`.
     function logPrivate(s, text, pub, p) { s.log.push({ turn: s.turn, p, text, only: p, pub }); }
@@ -70,14 +71,14 @@
     function gainLoot(s, p, n, why) {
       if (!n) return;
       s.players[p].loot += n;
-      log(s, `${pname(s, p)} gains ${n} loot${why ? ' (' + why + ')' : ''}. Now ${s.players[p].loot}.`, p);
+      log(s, `${pname(s, p)} gains ${n} loot${why ? ' (' + why + ')' : ''}. Now ${s.players[p].loot}.`, p, { t: 'loot', p, n, why: why || '' });
     }
     function loseLoot(s, p, n, why) {
       if (!n) return 0;
       const P = s.players[p];
       const lost = Math.min(P.loot, n);
       P.loot -= lost;
-      log(s, `${pname(s, p)} loses ${lost} loot${why ? ' (' + why + ')' : ''}. Now ${P.loot}.`, p);
+      log(s, `${pname(s, p)} loses ${lost} loot${why ? ' (' + why + ')' : ''}. Now ${P.loot}.`, p, { t: 'loot', p, n: -lost, why: why || '' });
       return lost;
     }
     // Raid X (big item patch, Dec 2026, was "Steal"): take X loot from your opponent and give it to you.
@@ -115,7 +116,7 @@
         if (!P.deck.length) { log(s, `${P.name}'s Main deck is empty, no card drawn.`, p); return; }
         P.hand.push(P.deck.shift());
       }
-      log(s, `${P.name} draws ${n} card${n > 1 ? 's' : ''}.`, p);
+      log(s, `${P.name} draws ${n} card${n > 1 ? 's' : ''}.`, p, { t: 'draw', p, n });
     }
     // Rules 2.7 (Mitch and Jacob, Nov 30 2026): Heroes can't be stashed
     function canStash(s, uid) { const d = def(s, uid); return !(cfg.heroesNoStash && d && d.type === 'Hero'); }
@@ -123,7 +124,7 @@
       const o = s.objs[uid];
       if (!canStash(s, uid)) { log(s, `${nameOf(s, uid)} is a Hero, and Heroes can't be stashed.`, o.owner); return; }
       moveTo(s, uid, 'stash');
-      log(s, `${pname(s, o.owner)} stashes ${nameOf(s, uid)}${why ? ' (' + why + ')' : ''}.`, o.owner);
+      log(s, `${pname(s, o.owner)} stashes ${nameOf(s, uid)}${why ? ' (' + why + ')' : ''}.`, o.owner, { t: 'stash', u: uid });
       if (H().onStash) H().onStash(s, api, o.owner, uid);
     }
     // A token leaving play is gone for good: also take it off the creature it was attached to,
@@ -138,7 +139,7 @@
       const o = s.objs[uid];
       if (o.token) { dropToken(s, uid); return; }
       moveTo(s, uid, 'exhausted');
-      log(s, `${nameOf(s, uid)} is Exhausted${why ? ' (' + why + ')' : ''}.`, o.owner);
+      log(s, `${nameOf(s, uid)} is Exhausted${why ? ' (' + why + ')' : ''}.`, o.owner, { t: 'exhaust', u: uid });
     }
 
     // ---------- creatures and stats ----------
@@ -154,12 +155,30 @@
       const o = s.objs[uid];
       return !!(o && o.extraCls && o.extraCls.includes(cls));
     }
+    // Class-only Gear and Spells: the Hero's classes, plus anything that lets it count as one for them
+    // (Runecaster counts as a Wizard, effects.js countsAsClass). One check for Gear, Spells, Equip (X) and whyNot.
+    function actsAsClass(s, uid, cls) { return hasClass(s, uid, cls) || !!(H().countsAsClass && H().countsAsClass(s, api, uid, cls)); }
+    function classOk(s, uid, d) { return !d.cls || d.cls === 'Neutral' || actsAsClass(s, uid, d.cls); }
+    // Can this Hero wear this Gear? (class only; the slot rule swaps, it never blocks)
+    function canWear(s, host, gid) { return classOk(s, host, def(s, gid)); }
+
+    // ---------- Gear slots ----------
+    // 1 Weapon, 1 Armor, 1 Shield by tag (and 1 Trinket with oneTrinket). Cards change the limits
+    // (effects.js noSlotLimit: Beastman Weapons, Pip; extraSlots: Wolf Pelt Backpack).
+    const slotList = () => (cfg.oneTrinket ? ['Weapon', 'Armor', 'Shield', 'Trinket'] : ['Weapon', 'Armor', 'Shield']);
+    function slotOf(s, gid) { const d = def(s, gid); return ((d && d.tags) || []).find(t => slotList().includes(t)); }
+    function gearInSlot(s, host, slot) { return (s.objs[host].gear || []).filter(g => (def(s, g).tags || []).includes(slot)); }
+    function slotLimit(s, host, slot) {
+      if (!slot) return Infinity;
+      if (H().noSlotLimit && H().noSlotLimit(s, api, host, slot)) return Infinity;
+      return 1 + (H().extraSlots ? H().extraSlots(s, api, host, slot) : 0);
+    }
     function hasCond(o, name) { return o.conds && o.conds.some(c => c.name === name); }
     function addCond(s, uid, name, until) {
       const o = s.objs[uid];
       o.conds = o.conds.filter(c => c.name !== name);
       o.conds.push({ name, until });
-      log(s, `${nameOf(s, uid)} is ${name}.`, o.owner);
+      log(s, `${nameOf(s, uid)} is ${name}.`, o.owner, { t: 'cond', u: uid, name });
     }
     // expiry helpers. Turn numbers are global: each player-turn is +1.
     const untilEndOfThisTurn = s => ({ at: 'end', turn: s.turn });
@@ -172,6 +191,13 @@
       });
     }
 
+    // Card rules the engine asks effects.js about, so no card ID lives in the engine:
+    //   gearArmorOff(uid)       this creature gets no Armor from its Gear (Berserker)
+    //   heroDeathLoss(uid, n)   loot lost when this Hero dies (Cavalier: 4)
+    //   noCounterattack(uid)    this Hero can't Counterattack (Defender)
+    //   countsAsClass(uid, cls) counts as cls for Gear and Spells (Runecaster: Wizard)
+    //   encounters[id].lockAttacks(attacker)  must attack this room's monsters first (Slave Pens)
+    const gearArmorOff = (s, uid) => !!(H().gearArmorOff && H().gearArmorOff(s, api, uid));
     function stats(s, uid) {
       const o = s.objs[uid];
       if (!o) return { maxHealth: 0, attack: 0, armorMax: 0, ranged: false };
@@ -180,8 +206,7 @@
       let hp = base.health || 0, atk = base.attack || 0, arm = base.armor || 0;
       let ranged = !!base.ranged;
       const disarmed = hasCond(o, 'Disarmed');
-      const sub = o.subclass ? def(s, o.subclass) : null;
-      const berserk = sub && sub.id === 'berserker';
+      const berserk = gearArmorOff(s, uid); // Berserker
       // Disarmed (doc 2.1+): "attached Items have no effect. Disarmed does not affect Armor."
       // So a Disarmed Hero loses its Gear's Attack and Ranged but keeps its Gear's Armor.
       (o.gear || []).forEach(g => {
@@ -205,8 +230,7 @@
       const base = o.heroic ? def(s, o.heroic) : def(s, uid);
       const parts = [{ label: o.heroic ? base.name + ' (Heroic Class)' : 'Printed', kind: 'base', attack: base.attack || 0, armor: base.armor || 0, health: base.health || 0 }];
       const disarmed = hasCond(o, 'Disarmed');
-      const sub = o.subclass ? def(s, o.subclass) : null;
-      const berserk = sub && sub.id === 'berserker';
+      const berserk = gearArmorOff(s, uid);
       (o.gear || []).forEach(g => {
         const gd = def(s, g);
         if (!gd.attack && !gd.armor) return;
@@ -245,11 +269,12 @@
       o.damage = (o.damage || 0) + left;
       const hp = health(s, uid);
       log(s, `${nameOf(s, uid)} takes ${amount} ${kind === 'lose' ? 'Health loss' : kind === 'piercing' ? 'Piercing damage' : kind + ' damage'}` +
-        (absorbed ? ` (${absorbed} to Armor)` : '') + `${why ? ' from ' + why : ''}. Health ${Math.max(0, hp)}/${stats(s, uid).maxHealth}.`, o.owner);
+        (absorbed ? ` (${absorbed} to Armor)` : '') + `${why ? ' from ' + why : ''}. Health ${Math.max(0, hp)}/${stats(s, uid).maxHealth}.`, o.owner,
+        { t: 'damage', u: uid, n: amount, armor: absorbed, k: kind, by: source === undefined ? null : source });
       if (wasAlive && hp <= 0) {
         o.killer = source === undefined ? null : source;
-        if (o.kind === 'monster') { o.diedTurn = s.turn; log(s, `${o.name} is defeated.`); }
-        else log(s, `${nameOf(s, uid)} drops to 0 Health.`, o.owner);
+        if (o.kind === 'monster') { o.diedTurn = s.turn; log(s, `${o.name} is defeated.`, undefined, { t: 'defeated', u: uid }); }
+        else log(s, `${nameOf(s, uid)} drops to 0 Health.`, o.owner, { t: 'down', u: uid });
       }
       if (H().afterDamage) H().afterDamage(s, api, uid, amount, kind, source);
       return left;
@@ -258,7 +283,7 @@
       const o = s.objs[uid];
       const before = o.damage;
       o.damage = n === Infinity ? 0 : Math.max(0, o.damage - n);
-      if (before !== o.damage) log(s, `${nameOf(s, uid)} heals ${before - o.damage}.`, o.owner);
+      if (before !== o.damage) log(s, `${nameOf(s, uid)} heals ${before - o.damage}.`, o.owner, { t: 'heal', u: uid, n: before - o.damage });
     }
     function tookAction(s, uid, kind) { // Poisoned: 1 magic damage per action (R30)
       const o = s.objs[uid];
@@ -284,12 +309,12 @@
     // ---------- deaths ----------
     function killCreature(s, uid) {
       const o = s.objs[uid], p = o.owner, d = def(s, uid);
-      log(s, `${nameOf(s, uid)} dies.`, p);
+      log(s, `${nameOf(s, uid)} dies.`, p, { t: 'dies', u: uid, id: d.id });
       if (d.effects && d.effects['On Death']) log(s, `On Death (resolve by hand if needed): ${d.effects['On Death']}`, p);
       if (H().onDeath) H().onDeath(s, api, uid);
       if (d.type === 'Hero') {
         let loss = cfg.heroDeathLoss;
-        if (o.subclass && def(s, o.subclass).id === 'cavalier') loss = 4;
+        if (H().heroDeathLoss) loss = H().heroDeathLoss(s, api, uid, loss); // Cavalier
         const zero = H().noDeathLoot && H().noDeathLoot(s, api, uid); // Cloak of Zero
         if (zero) log(s, `${zero}: ${pname(s, p)} loses no loot and ${pname(s, opp(p))} gains none.`, p);
         else {
@@ -333,7 +358,7 @@
       const P = s.players[p];
       opts = opts || {};
       if (P.encounter && aliveMonsters(s, p).length && !opts.noFlee) {
-        log(s, `${P.name} Flees ${encDef(s, p).name}. No Rewards.`, p);
+        log(s, `${P.name} Flees ${encDef(s, p).name}. No Rewards.`, p, { t: 'flee', p, enc: P.encounter.id });
         if (!opts.noFleeLoss) loseLoot(s, p, cfg.fleeLoss, 'Flee');
       }
       clearEncounter(s, p);
@@ -350,7 +375,7 @@
             maxHealth: m.health, reward: monsterReward(m), damage: 0 }));
         }
       });
-      log(s, `${P.name} flips ${d.name} (${d.slot}).`, p);
+      log(s, `${P.name} flips ${d.name} (${d.slot}).`, p, { t: 'flip', p, enc: id });
       if (opts.deferNew && d.newEncounter && d.newEncounter !== '(blank)') {
         P.encounter.newPending = true;
         log(s, `New Encounter waits for ${P.name}'s 1st turn, after their Draw Phase: ${d.newEncounter}`, p);
@@ -542,7 +567,7 @@
         for (let p = 0; p < 2; p++) {
           const them = s.setup.mull[opp(p)], mine = cfg.mulliganCancel ? s.setup.mull[p] : 0;
           const extra = Math.max(0, them - mine) * Math.max(0, Math.floor(Number(cfg.mulliganBonus) || 0));
-          if (extra) { draw(s, p, extra); log(s, `${pname(s, p)} draws ${extra} extra card${extra > 1 ? 's' : ''} for ${pname(s, opp(p))}'s mulligan${extra > 1 ? 's' : ''}.`, p); }
+          if (extra) { draw(s, p, extra); log(s, `${pname(s, p)} draws ${extra} extra card${extra > 1 ? 's' : ''} for ${pname(s, opp(p))}'s mulligan${extra > 1 ? 's' : ''}.`, p, { t: 'extraDraw', p, n: extra }); }
         }
       }
       startFirstTurn(s);
@@ -551,7 +576,7 @@
       const P = s.players[p];
       s.setup.kept[p] = true;
       if (id === 'mulligan') {
-        log(s, `${P.name} mulligans and reveals: ${P.hand.map(u => nameOf(s, u)).join(', ') || 'nothing'}.`, p);
+        log(s, `${P.name} mulligans and reveals: ${P.hand.map(u => nameOf(s, u)).join(', ') || 'nothing'}.`, p, { t: 'mulligan', p });
         P.hand.forEach(u => P.deck.push(u)); P.hand = [];
         shuffle(s, P.deck);
         draw(s, p, cfg.startHand);
@@ -587,7 +612,7 @@
           startTurnFlags(s);
           expire(s, 'start');
           const p = s.active, P = s.players[p];
-          log(s, `--- Turn ${s.turn}: ${P.name} ---`, p);
+          log(s, `--- Turn ${s.turn}: ${P.name} ---`, p, { t: 'turn', p, turn: s.turn });
           if (P.loot <= 0) { return win(s, opp(p), `${P.name} started their turn with 0 loot`); }
           gainLoot(s, p, 1, 'Start Phase');
           guildStartLoot(s, p);
@@ -627,7 +652,7 @@
     }
     function win(s, p, reason) {
       s.winner = { player: p }; s.winReason = reason; s.phase = 'over'; s.pending = null;
-      log(s, `${pname(s, p)} wins: ${reason}.`, p);
+      log(s, `${pname(s, p)} wins: ${reason}.`, p, { t: 'win', p });
     }
     function revertHeroic(s, uid) {
       const o = s.objs[uid], hc = o.heroic;
@@ -746,7 +771,7 @@
       const max = stats(s, id).maxHealth;
       const keep = Math.max(1, Math.ceil(max * (Number(cfg.reviveHealthPct) || 50) / 100));
       o.damage = Math.max(0, max - keep); o.killer = null;
-      log(s, `${nameOf(s, id)} is saved with ${keep} Health.`, q);
+      log(s, `${nameOf(s, id)} is saved with ${keep} Health.`, q, { t: 'saved', u: id, hp: keep });
     }
 
     // ---------- legal actions ----------
@@ -810,12 +835,11 @@
       return heroes(s, p).filter(h => {
         if (!alive(s, h)) return false;
         const o = s.objs[h];
-        const sub = o.subclass ? def(s, o.subclass).id : null;
-        if (gd.cls && gd.cls !== 'Neutral' && !hasClass(s, h, gd.cls) && !(sub === 'runecaster' && gd.cls === 'Wizard')) return false;
+        if (!canWear(s, h, gid)) return false;
         // Equip from Stash swapping a copy for a copy (same card already in that slot, slot full) changes
         // nothing: not offered, so free 0-cost Gear can't loop forever. From hand it is still allowed.
-        const slot = (gd.tags || []).find(t => (cfg.oneTrinket ? ['Weapon', 'Armor', 'Shield', 'Trinket'] : ['Weapon', 'Armor', 'Shield']).includes(t));
-        if (fromStash && slot && (o.gear || []).some(g => def(s, g).id === gd.id) && (o.gear || []).filter(g => (def(s, g).tags || []).includes(slot)).length >= slotLimit(s, h, slot)) return false;
+        const slot = slotOf(s, gid);
+        if (fromStash && slot && (o.gear || []).some(g => def(s, g).id === gd.id) && gearInSlot(s, h, slot).length >= slotLimit(s, h, slot)) return false;
         const act = equipAction(gd, fromStash);
         if (act === 'quick' && !canQuick(s, h)) return false;
         if (act === 'main' && !canMain(s, h)) return false;
@@ -828,7 +852,8 @@
       const out = [];
       const charmed = hasCond(o, 'Charmed');
       const myEnc = s.players[p].encounter;
-      const pens = myEnc && myEnc.id === 'enc-slave-pens' && aliveMonsters(s, p).length && !hasClass(s, attacker, 'Rogue');
+      const eh = myEnc && H().encounters[myEnc.id];
+      const pens = eh && eh.lockAttacks && aliveMonsters(s, p).length && eh.lockAttacks(s, api, attacker); // Slave Pens
       if (!charmed) aliveMonsters(s, p).forEach(m => out.push(m));
       if (pens) return out;
       if (!charmed) aliveMonsters(s, q).forEach(m => out.push(m));
@@ -851,12 +876,8 @@
       return Math.max(1, Math.round(m.health * k / 5));
     }
     function canCast(s, h, d) {
-      const need = d.cls;
-      if (!need || need === 'Neutral') return true;
-      if (hasClass(s, h, need)) return true;
-      if (H().castUnlock && H().castUnlock(s, api, s.objs[h].owner, need)) return true; // Ghost Girl, Turtle Sage
-      const o = s.objs[h];
-      return need === 'Wizard' && !!o.subclass && def(s, o.subclass).id === 'runecaster';
+      if (classOk(s, h, d)) return true;
+      return !!(H().castUnlock && H().castUnlock(s, api, s.objs[h].owner, d.cls)); // Ghost Girl, Turtle Sage
     }
     // Who can cast a Spell, and with which action. Staff of Swiftness (once a turn): a Main Action Spell
     // as a Quick Action, or a Quick Action Spell as a Free Action. Pocket Pistol locks Quick and Main for attacks.
@@ -1005,7 +1026,7 @@
           if (!alive(s, u) || o.used.reaction || hasCond(o, 'Feared')) return;
           const free = o.clone === s.turn; // Shadow Clone: Reactions at no cost
           if (!free && Q.loot < cfg.counterattackCost) return;
-          if (o.subclass && def(s, o.subclass).id === 'defender') return; // loses Counterattack
+          if (H().noCounterattack && H().noCounterattack(s, api, u)) return; // Defender loses Counterattack
           const myRanged = stats(s, u).ranged;
           const tg = cfg.gap_counterOnlyAttackers ? [...new Set(s.attacks.map(a => a.uid))] : partyCreatures(s, p);
           tg.forEach(t => {
@@ -1049,7 +1070,7 @@
       if (s.phase !== 'precombat') return 'Cards are played in your Pre-Combat Phase.';
       if (d.playAs === 'Reaction') return 'This is a Reaction: use it in your opponent\'s Reaction Phase.';
       const live = heroes(s, p).filter(h => alive(s, h));
-      const clsOk = h => { const sub = s.objs[h].subclass ? def(s, s.objs[h].subclass).id : null; return !d.cls || d.cls === 'Neutral' || hasClass(s, h, d.cls) || (sub === 'runecaster' && d.cls === 'Wizard') || (d.type === 'Spell' && canCast(s, h, d)); };
+      const clsOk = h => classOk(s, h, d) || (d.type === 'Spell' && canCast(s, h, d));
       if (zone === 'stash') {
         const pip = H().itemsFromStash && H().itemsFromStash(s, api, p) && d.type === 'Item';
         const undead = d.tribeBase === 'Undead' && (d.type === 'Hero' || d.type === 'Companion');
@@ -1097,7 +1118,7 @@
           if (zoneOf(s, f.uid) === 'party' && alive(s, f.uid) && zoneOf(s, f.target) === 'party' && alive(s, f.target)) {
             s.attacks.push({ uid: f.uid, target: f.target, forced: true });
             s.objs[f.uid].used.main = true;
-            log(s, `${nameOf(s, f.uid)} is forced to attack ${nameOf(s, f.target)} (Charmed).`, s.active);
+            log(s, `${nameOf(s, f.uid)} is forced to attack ${nameOf(s, f.target)} (Charmed).`, s.active, { t: 'declare', how: 'forced', u: f.uid, target: f.target });
           }
         });
         s.forced = s.forced.filter(f => f.player !== s.active);
@@ -1107,11 +1128,11 @@
       if (!s.attacks.length && !(s.spellHits || []).length && !cfg.gap_reactionWithoutAttacks) { s.phase = 'end'; s.step = 0; return; }
       s.phase = 'reaction';
       if (cfg.skipEmptyReaction && legalActions(s).length === 1) { // only "Done reacting"
-        log(s, `Reaction Phase: ${pname(s, opp(s.active))} has no Reactions, so it is skipped.`, opp(s.active));
+        log(s, `Reaction Phase: ${pname(s, opp(s.active))} has no Reactions, so it is skipped.`, opp(s.active), { t: 'reactSkipped', p: opp(s.active) });
         resolveCombat(s); s.phase = 'end'; s.step = 0;
         return;
       }
-      log(s, `Reaction Phase: ${pname(s, opp(s.active))} may react.`, opp(s.active));
+      log(s, `Reaction Phase: ${pname(s, opp(s.active))} may react.`, opp(s.active), { t: 'reactPhase', p: opp(s.active) });
     }
     function doAction(s, a) {
       const p = s.active, P = s.players[p];
@@ -1162,7 +1183,7 @@
           s.attacks.push(at);
           const t = a.target === 'stash' ? null : s.objs[a.target];
           if (t && t.kind === 'monster' && t.owner !== p) s.flags.attackedOpp = true;
-          log(s, `${nameOf(s, a.uid)} declares Main Action, Melee on ${a.target === 'stash' ? pname(s, opp(p)) + "'s Stash" : nameOf(s, a.target)}.`, p);
+          log(s, `${nameOf(s, a.uid)} declares Main Action, Melee on ${a.target === 'stash' ? pname(s, opp(p)) + "'s Stash" : nameOf(s, a.target)}.`, p, { t: 'declare', how: 'attack', u: a.uid, target: a.target });
           tookAction(s, a.uid, cfg.R31_meleeIsMain ? 'main' : 'quick');
           if (H().whenAttacking) H().whenAttacking(s, api, a.uid, a.target);
           return;
@@ -1177,7 +1198,7 @@
           if (!a.free) loseLoot(s, q, cfg.counterattackCost, 'Counterattack');
           useReaction(s, a.uid);
           s.counters.push({ uid: a.uid, target: a.target, targetArmor: s.objs[a.target] && s.objs[a.target].kind !== 'monster' ? armorNow(s, a.target) : 0 });
-          log(s, `${nameOf(s, a.uid)} declares Counterattack on ${nameOf(s, a.target)}.`, q);
+          log(s, `${nameOf(s, a.uid)} declares Counterattack on ${nameOf(s, a.target)}.`, q, { t: 'declare', how: 'counter', u: a.uid, target: a.target });
           tookAction(s, a.uid, 'reaction');
           return;
         }
@@ -1191,16 +1212,14 @@
           }
           const d = def(s, a.uid);
           if (d.type === 'Hero') { // a Hero played like a Trap comes into play
-            moveTo(s, a.uid, 'party'); s.objs[a.uid].entered = s.turn;
-            log(s, `${pname(s, q)} springs ${d.name} into play.`, q);
-            draw(s, q, 1);
-            if (d.effects['On Play']) runOnPlay(s, a.uid);
+            enterPlay(s, a.uid, `${pname(s, q)} springs ${d.name} into play.`, { draw: true, onPlay: 'run', ev: 'spring' });
             return;
           }
           const th = H().cards[d.id];
           exhaustCard(s, a.uid, 'Trap sprung');
-          if (th && th.onSpring) { log(s, `${pname(s, q)} springs ${d.name}.`, q); th.onSpring(s, api, q, a.uid); }
-          else log(s, `${pname(s, q)} springs ${d.name}. ${d.effects['On Play'] || ''} (resolve by hand)`, q);
+          const ev = { t: 'spring', p: q, u: a.uid, id: d.id, name: d.name };
+          if (th && th.onSpring) { log(s, `${pname(s, q)} springs ${d.name}.`, q, ev); th.onSpring(s, api, q, a.uid); }
+          else log(s, `${pname(s, q)} springs ${d.name}. ${d.effects['On Play'] || ''} (resolve by hand)`, q, ev);
           return;
         }
         case 'cardReaction': {
@@ -1223,7 +1242,7 @@
       const p = s.active, P = s.players[p];
       s.flags.played.Trap = (s.flags.played.Trap || 0) + 1; // counts as your 1 Trap, not your Hero (R35 check)
       moveTo(s, uid, 'traps'); s.flags.trapsPlaced++;
-      log(s, `${P.name} sets a Trap face down.`, p);
+      log(s, `${P.name} sets a Trap face down.`, p, { t: 'setTrap', p });
     }
     function playCard(s, uid, target, fromHand, opts) {
       opts = opts || {};
@@ -1236,41 +1255,32 @@
       if (d.type === 'Trap') c = 0; // set face down for free; the cost is paid when it springs
       if (c) loseLoot(s, p, c, d.name);
       if (d.type === 'Hero' || d.type === 'Companion') {
-        moveTo(s, uid, 'party');
-        s.objs[uid].entered = s.turn;
-        log(s, `${P.name} plays ${d.name}${fromHand ? '' : ' from Stash'}.`, p);
-        if (d.type === 'Hero') draw(s, p, 1);
-        if (d.type === 'Companion' && H().companionPlayed) H().companionPlayed(s, api, p, uid);
-        if (d.effects['On Play']) runOnPlay(s, uid);
+        enterPlay(s, uid, `${P.name} plays ${d.name}${fromHand ? '' : ' from Stash'}.`, { draw: d.type === 'Hero', companion: true, onPlay: 'run' });
         return;
       }
       if (d.type === 'Heroic Class') {
         removeFromZones(s, uid); s.objs[uid].attachedTo = target;
         const h = s.objs[target];
         h.heroic = uid; h.heroicTurn = s.turn; h.heroicDamageAtPlay = h.damage;
-        log(s, `${nameOf(s, target)} becomes ${d.name} until the start of ${P.name}'s next turn.`, p);
+        log(s, `${nameOf(s, target)} becomes ${d.name} until the start of ${P.name}'s next turn.`, p, { t: 'attach', u: uid, host: target, id: d.id });
         if (d.effects['On Play']) runOnPlay(s, uid, target);
         return;
       }
       if (d.type === 'Subclass') {
         removeFromZones(s, uid); s.objs[uid].attachedTo = target;
         s.objs[target].subclass = uid;
-        log(s, `${d.name} slides under ${nameOf(s, target)}.`, p);
+        log(s, `${d.name} slides under ${nameOf(s, target)}.`, p, { t: 'attach', u: uid, host: target, id: d.id });
         if (d.effects['On Play']) runOnPlay(s, uid, target);
         return;
       }
       if (d.isGear) {
-        const h = s.objs[target];
         const act = opts.pip ? (d.playAs === 'Quick Action' ? 'quick' : d.playAs === 'Main Action' ? 'main' : 'free') : equipAction(d, !fromHand);
-        if (act === 'quick') { h.used.quick = true; tookAction(s, target, 'quick'); }
-        else if (act === 'main') { h.used.main = true; tookAction(s, target, 'main'); }
-        else tookAction(s, target, 'free');
-        equipGear(s, target, uid);
+        equip(s, target, uid, { act }); // paid above, with every other card type
         return;
       }
       if (d.type === 'Trap') {
         moveTo(s, uid, 'traps'); s.flags.trapsPlaced++;
-        log(s, `${P.name} sets a Trap face down.`, p);
+        log(s, `${P.name} sets a Trap face down.`, p, { t: 'setTrap', p });
         return;
       }
       // Items (non-Gear) and Spells. opts.as: Staff of Swiftness casts a Main Action Spell as Quick, or Quick as Free.
@@ -1279,7 +1289,7 @@
       if (target && spellAct === 'quick') { s.objs[target].used.quick = true; tookAction(s, target, 'quick'); }
       else if (target && spellAct === 'main') { s.objs[target].used.main = true; tookAction(s, target, 'main'); }
       else if (target) tookAction(s, target, 'free');
-      log(s, `${P.name} ${d.type === 'Spell' ? 'casts' : 'uses'} ${d.name}${target ? ' with ' + nameOf(s, target) : ''}.`, p);
+      log(s, `${P.name} ${d.type === 'Spell' ? 'casts' : 'uses'} ${d.name}${target ? ' with ' + nameOf(s, target) : ''}.`, p, { t: d.type === 'Spell' ? 'cast' : 'use', p, u: uid, id: d.id, by: target || null });
       removeFromZones(s, uid);
       s.players[p][cfg.gap_usedItemsExhaust ? 'exhausted' : 'stash'].push(uid);
       const h = H().cards[d.id];
@@ -1287,28 +1297,53 @@
       else log(s, `Effect (resolve by hand): ${Object.values(d.effects).join(' ')}`, p);
       if (d.type === 'Spell' && target && H().afterCast) H().afterCast(s, api, p, target, d); // Mana Gem
     }
-    // Attach a Gear to a Hero. Slots: 1 Weapon, 1 Armor, 1 Shield by tag (and 1 Trinket with oneTrinket).
-    // An extra one of the same tag goes to your Stash. Wolf Pelt Backpack: 1 more Weapon. Beastman: no Weapon limit.
-    function slotLimit(s, host, slot) {
-      if (!slot) return Infinity;
-      if (H().noSlotLimit && H().noSlotLimit(s, api, host, slot)) return Infinity;
-      return 1 + (H().extraSlots ? H().extraSlots(s, api, host, slot) : 0);
+    // ---------- Equip ----------
+    // The one way Gear goes onto a Hero: from hand, from the Stash (Equip), Pip, Rix and Bonnie's Equip (X),
+    // Turtle Sage's shell. opts.pay: loot to pay first (opts.payWhy names it, default the Gear's name).
+    // opts.act: 'quick' | 'main' | 'free' spends that action on the Hero (and Poisoned hurts for it). Leave
+    // it out when no action is used, or it was already paid (Bonnie's Main Action ability). Then attachGear.
+    // Take a Gear off whichever Hero wears it (Belt Pouch, Main-Gauche). It stays put until something moves it.
+    function detachGear(s, gid) { Object.values(s.objs).forEach(h => { if (h.gear) h.gear = h.gear.filter(x => x !== gid); }); }
+    function equip(s, host, gid, opts) {
+      opts = opts || {};
+      const h = s.objs[host];
+      if (opts.pay) loseLoot(s, h.owner, opts.pay, opts.payWhy || nameOf(s, gid));
+      if (opts.act === 'quick') { h.used.quick = true; tookAction(s, host, 'quick'); }
+      else if (opts.act === 'main') { h.used.main = true; tookAction(s, host, 'main'); }
+      else if (opts.act === 'free') tookAction(s, host, 'free');
+      attachGear(s, host, gid, opts.why);
     }
-    function equipGear(s, host, uid, why) {
+    // Attach a Gear to a Hero by the slot rule: an extra one of the same slot goes to your Stash (oldest first).
+    // Wolf Pelt Backpack: 1 more Weapon. Beastman: no Weapon limit. Then the Gear's onEquip (Jack-of-all-Bracelet).
+    function attachGear(s, host, uid, why) {
       const h = s.objs[host], d = def(s, uid), p = h.owner;
-      const slots = cfg.oneTrinket ? ['Weapon', 'Armor', 'Shield', 'Trinket'] : ['Weapon', 'Armor', 'Shield'];
-      const slot = (d.tags || []).find(t => slots.includes(t));
+      const slot = slotOf(s, uid);
       removeFromZones(s, uid); s.objs[uid].attachedTo = host;
       if (slot) {
-        const same = h.gear.filter(g => (def(s, g).tags || []).includes(slot));
+        const same = gearInSlot(s, host, slot);
         const lim = slotLimit(s, host, slot);
         const out = same.slice(0, Math.max(0, same.length + 1 - lim)); // oldest first
         out.forEach(g => { h.gear = h.gear.filter(x => x !== g); if (s.objs[g].token) dropToken(s, g); else stashCard(s, g, `replaced by ${d.name}`); });
       }
       h.gear.push(uid);
-      log(s, `${d.name} is equipped to ${nameOf(s, host)}${why ? ' (' + why + ')' : ''}.`, p);
+      log(s, `${d.name} is equipped to ${nameOf(s, host)}${why ? ' (' + why + ')' : ''}.`, p, { t: 'equip', u: uid, host });
       const hd = H().cards[d.id];
       if (hd && hd.onEquip) hd.onEquip(s, api, p, uid, host); // Jack-of-all-Bracelet
+    }
+    // A Hero or Companion comes into play: played from hand or Stash, sprung like a Trap, Rallied, fetched by
+    // Ghost Girl, returned by the Ritual Chamber. line is its log line. opts.draw: Heroes draw a card when played.
+    // opts.companion: Grace Bennett's companionPlayed hook. opts.onPlay: 'run' runs its On Play (or shows the
+    // text to resolve by hand), 'handler' runs only an automated one, left out skips it. opts.ev: event type.
+    function enterPlay(s, uid, line, opts) {
+      opts = opts || {};
+      const o = s.objs[uid], p = o.owner, d = def(s, uid);
+      moveTo(s, uid, 'party');
+      o.entered = s.turn;
+      log(s, line, p, { t: opts.ev || 'play', p, u: uid, id: d.id, name: d.name });
+      if (opts.draw) draw(s, p, 1);
+      if (opts.companion && d.type === 'Companion' && H().companionPlayed) H().companionPlayed(s, api, p, uid);
+      if (opts.onPlay === 'run' && d.effects['On Play']) runOnPlay(s, uid);
+      if (opts.onPlay === 'handler') { const h = H().cards[d.id]; if (h && h.onPlay) h.onPlay(s, api, p, uid); }
     }
     function runOnPlay(s, uid, target) {
       const d = def(s, uid), o = s.objs[uid];
@@ -1321,39 +1356,72 @@
       if (H().attackBonus) dmg += H().attackBonus(s, api, a.uid, a.target, isReaction);
       return Math.max(0, dmg);
     }
-    function resolveCombat(s) {
-      const p = s.active, q = opp(p);
-      // all damage is dealt at once: compute every hit first, then apply
-      const hits = [];
-      s.attacks.forEach(a => hits.push({ src: a.uid, target: a.target, dmg: Math.max(0, attackDamage(s, a, false) - (a.reduce || 0)), side: p, atk: a, targeted: true }));
-      s.counters.forEach(c => hits.push({ src: c.uid, target: c.target, dmg: Math.max(0, attackDamage(s, c, true) - (c.reduce || 0)), side: q, atk: c, targeted: true, counter: true }));
-      (s.spellHits || []).forEach(t => hits.push(Object.assign({ trap: true, spell: true }, t))); // attack Spells (Lantern Shield can Guard targeted ones)
-      (s.trapHits || []).forEach(t => hits.push(Object.assign({ trap: true }, t)));
-      if (hits.length) log(s, 'Combat damage resolves.');
-      hits.forEach(h => {
-        if (!h.trap && !s.objs[h.src]) return;
-        if (h.atk && h.atk.stopped) { log(s, `${nameOf(s, h.src)}'s attack deals no damage (${h.atk.stopped}).`, h.side); return; } // Gummy Grenade, Alchemical Ambush, Bear Trap
-        if (h.target === 'stash') { loseLoot(s, opp(h.side), cfg.stashHitLoss, `${nameOf(s, h.src)} hits the Stash`); return; }
-        if (!s.objs[h.target]) return;
-        if (H().onTargeted) H().onTargeted(s, api, h); // Radiation Robes
-        if (h.atk && h.atk.gauche && H().gauche) { H().gauche(s, api, h); return; } // Main-Gauche: exhaust a Weapon instead of damage
-        if (h.defeat) { // Impale: defeat target Companion
-          const td = def(s, h.target);
-          if (td && td.type === 'Companion' && alive(s, h.target)) { log(s, `${h.name} defeats ${nameOf(s, h.target)}.`, h.side); damage(s, h.target, health(s, h.target), 'lose', h.side, h.name); }
-          else log(s, `${h.name} fizzles: ${nameOf(s, h.target)} is not a Companion in play.`, h.side);
-          return;
-        }
-        if (h.heal) { heal(s, h.target, h.heal); return; } // Holy Nova
-        if (!h.trap && H().beforeHit && H().beforeHit(s, api, h)) return; // handler replaced the hit
-        if (H().modifyHit) H().modifyHit(s, api, h); // Steel Breastplate, Chalice of the gods, Staff of Swiftness
+    // ---------- the hit pipeline ----------
+    // Every hit that lands when combat damage resolves is one record, whatever made it:
+    //   via        'attack' (declared in your Pre-Combat or Combat Phase), 'counter' (a Counterattack),
+    //              'spell' (an attack Spell, s.spellHits), 'trap' (a Trap, s.trapHits)
+    //   src        the creature dealing it (null for a Trap), side: the player dealing it
+    //   target     a creature uid, or 'stash'
+    //   dmg        damage before the steps below; kind: combat (default), magic, piercing, lose
+    //   targeted   an attack, a Counterattack or a targeted Spell (Radiation Robes, Steel Breastplate...)
+    //   atk        the declared attack record (s.attacks / s.counters), so Reactions that changed it count
+    //   trap, spell, counter: older flags the card hooks still read (trap = not a creature's own attack)
+    // Cards change hits through hooks in effects.js, never by poking at the lists. Damage, Armor and
+    // Piercing are in damage(); Raid is raidLoot (Werebat, Ancient Doubloon, Pocket Pistol).
+    function collectHits(s) {
+      const p = s.active, q = opp(p), hits = [];
+      s.attacks.forEach(a => hits.push({ src: a.uid, target: a.target, dmg: Math.max(0, attackDamage(s, a, false) - (a.reduce || 0)), side: p, atk: a, targeted: true, via: 'attack' }));
+      s.counters.forEach(c => hits.push({ src: c.uid, target: c.target, dmg: Math.max(0, attackDamage(s, c, true) - (c.reduce || 0)), side: q, atk: c, targeted: true, counter: true, via: 'counter' }));
+      (s.spellHits || []).forEach(t => hits.push(Object.assign({ trap: true, spell: true, via: 'spell' }, t))); // attack Spells (Lantern Shield can Guard targeted ones)
+      (s.trapHits || []).forEach(t => hits.push(Object.assign({ trap: true, via: 'trap' }, t)));
+      return hits;
+    }
+    // The steps every hit goes through, in order. A step returns true to end that hit there.
+    const HIT_STEPS = [
+      // the attacker left play before damage (a Trap or Reaction killed it)
+      ['attacker gone', (s, h) => !h.trap && !s.objs[h.src]],
+      // Gummy Grenade, Alchemical Ambush, Bear Trap
+      ['stopped', (s, h) => { if (!(h.atk && h.atk.stopped)) return false; log(s, `${nameOf(s, h.src)}'s attack deals no damage (${h.atk.stopped}).`, h.side); return true; }],
+      ['Stash hit', (s, h) => { if (h.target !== 'stash') return false; loseLoot(s, opp(h.side), cfg.stashHitLoss, `${nameOf(s, h.src)} hits the Stash`); return true; }],
+      ['target gone', (s, h) => !s.objs[h.target]],
+      // Radiation Robes answer a targeted hit
+      ['targeted', (s, h) => { if (H().onTargeted) H().onTargeted(s, api, h); return false; }],
+      // Main-Gauche: exhaust a Weapon instead of damage
+      ['Main-Gauche', (s, h) => { if (!(h.atk && h.atk.gauche && H().gauche)) return false; H().gauche(s, api, h); return true; }],
+      // Impale: defeat target Companion
+      ['defeat', (s, h) => {
+        if (!h.defeat) return false;
+        const td = def(s, h.target);
+        if (td && td.type === 'Companion' && alive(s, h.target)) { log(s, `${h.name} defeats ${nameOf(s, h.target)}.`, h.side); damage(s, h.target, health(s, h.target), 'lose', h.side, h.name); }
+        else log(s, `${h.name} fizzles: ${nameOf(s, h.target)} is not a Companion in play.`, h.side);
+        return true;
+      }],
+      // Holy Nova heals your own creatures
+      ['heal', (s, h) => { if (!h.heal) return false; heal(s, h.target, h.heal); return true; }],
+      // a card replaces the hit (Werebat Raids instead of damage); also notes the last hit (Bree Tealeaf)
+      ['replace', (s, h) => !h.trap && !!(H().beforeHit && H().beforeHit(s, api, h))],
+      // Morning Star, Steel Breastplate, Chalice of the gods, Staff of Swiftness
+      ['modify', (s, h) => { if (H().modifyHit) H().modifyHit(s, api, h); return false; }],
+      // Guard X: the Guarding creature takes X less in total this turn
+      ['Guard X', (s, h) => {
         const t = s.objs[h.target];
-        if (t.dmgPool && t.dmgPool.turn === s.turn && t.dmgPool.n > 0 && h.dmg > 0) { // Guard X: X less total this turn
+        if (t.dmgPool && t.dmgPool.turn === s.turn && t.dmgPool.n > 0 && h.dmg > 0) {
           const r = Math.min(t.dmgPool.n, h.dmg); t.dmgPool.n -= r; h.dmg -= r;
           log(s, `${nameOf(s, h.target)} takes ${r} less (${t.dmgPool.why}).`, t.owner);
         }
-        damage(s, h.target, h.dmg, h.kind || 'combat', h.side, h.trap ? h.name : nameOf(s, h.src));
-        if (H().afterHit && h.dmg > 0) H().afterHit(s, api, h); // Ancient Doubloon, Pocket Pistol, Flail of Light
-      });
+        return false;
+      }],
+      // Armor soaks it (unless Piercing, Health loss, or magic with R30), then Health
+      ['damage', (s, h) => { damage(s, h.target, h.dmg, h.kind || 'combat', h.side, h.trap ? h.name : nameOf(s, h.src)); return false; }],
+      // Ancient Doubloon and Pocket Pistol Raid, Flail of Light heals
+      ['after', (s, h) => { if (H().afterHit && h.dmg > 0) H().afterHit(s, api, h); return false; }],
+    ];
+    function resolveHit(s, h) { for (const [, step] of HIT_STEPS) if (step(s, h)) return; }
+    // All damage is dealt at once: every hit is worked out first (collectHits), then each one lands.
+    function resolveCombat(s) {
+      const hits = collectHits(s);
+      if (hits.length) log(s, 'Combat damage resolves.', undefined, { t: 'combat' });
+      hits.forEach(h => resolveHit(s, h));
       s.attacks = []; s.counters = []; s.trapHits = []; s.spellHits = [];
     }
 
@@ -1438,7 +1506,8 @@
       untilEndOfThisTurn, untilStartOfNext, untilEndOfNext, stats, health, armorNow, alive, damage, heal, monstersOf,
       aliveMonsters, encDef, flipEncounter, ask, opp, zoneOf, cost, actor, canQuick, canMain, canStash, heroRoom, heroRoomWhy,
       listCost, exhaustValue, gearTargets, canCast, isCreatureDef: d => isCreatureDef(d), tookAction, playCard,
-      raidLoot, hasClass, equipGear, useReaction, killCreature };
+      raidLoot, hasClass, actsAsClass, canWear, slotOf, slotLimit, equip, equipGear: attachGear, attachGear, detachGear, enterPlay,
+      useReaction, killCreature, collectHits, hitSteps: () => HIT_STEPS.map(x => x[0]) };
 
     return { cfg, db, newGame, legalActions, apply, actor, api, previewEnd, afterCombat, whyNot, listCost: (s, u) => listCost(s, u), stats: (s, u) => stats(s, u), statParts: (s, u) => statParts(s, u),
       health: (s, u) => health(s, u), armorNow: (s, u) => armorNow(s, u), alive: (s, u) => alive(s, u),
