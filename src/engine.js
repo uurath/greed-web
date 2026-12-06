@@ -55,7 +55,18 @@
     const H = () => G.handlers; // card + encounter handlers (effects.js)
 
     // ---------- small helpers ----------
-    const clone = s => JSON.parse(JSON.stringify(s));
+    // A move copies the state, but not the log line by line: log lines are never changed once written, so
+    // the new state shares them (a new list, the same lines). The log is most of the state, so this keeps
+    // a move fast on phones and in the AI's look-ahead (Dec 2026, with the log events).
+    function clone(s) {
+      const log = s.log;
+      if (!Array.isArray(log)) return JSON.parse(JSON.stringify(s));
+      s.log = null;
+      let c;
+      try { c = JSON.parse(JSON.stringify(s)); } finally { s.log = log; }
+      c.log = log.slice();
+      return c;
+    }
     function rand(s) { // mulberry32, state kept in s.rng so games replay exactly
       s.rng = (s.rng + 0x6D2B79F5) >>> 0;
       let t = s.rng;

@@ -26,6 +26,7 @@ Rules version: 2.3 (Greed v2.3 doc, Nov 28 2026). Build: plain HTML and JavaScri
      - **Coming into play:** `api.enterPlay(s, uid, line, { draw, companion, onPlay, ev })` for every Hero or Companion that enters (played, sprung, Rallied, Ghost Girl, Ritual Chamber).
      - **No card IDs in the engine:** it asks effects.js `gearArmorOff` (Berserker), `heroDeathLoss` (Cavalier), `noCounterattack` (Defender), `countsAsClass` (Runecaster) and an Encounter's `lockAttacks` (Slave Pens).
      - **Events:** log lines the screen cares about carry `l.ev` (type plus uids and numbers; list at the top of engine.js). The banner, sounds, Trap effect, recap and Lesson 2 read `G.events`, never the English text, so wording can change freely. Private lines never carry one and no event names a hidden card.
+   - A move copies the state but shares the log's lines (they never change once written), so the log, which is most of the state, isn't copied line by line every move. With the events added, a move still applies about 2x faster than before (0.29 to 0.15 ms, Node, test bot games).
    - `node tests/same-games.js --compare <old checkout>` proves a refactor changes nothing: 346 seeded games (random bot, test bot, AI, 5 rule sets, both card lists, both lessons) fingerprinted move by move, including every move list, the End Phase preview, stat breakdowns and whyNot.
 3. **UI** (`src/ui.js`, `src/style.css`). Draws the state and turns taps into actions. It never changes the state itself. Hot-seat, the AI and online play will all just be different sources of actions.
 
