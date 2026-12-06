@@ -180,12 +180,14 @@
     function partyCreatures(s, p) { return s.players[p].party.filter(u => isCreatureDef(def(s, u))); }
     function heroes(s, p) { return s.players[p].party.filter(u => isHero(s, u)); }
     function heroClass(s, uid) { return (def(s, uid) || {}).cls; }
-    // A Hero's classes: its own, plus any a card gave it (Jack-of-all-Bracelet, big item patch Dec 2026)
+    // A Hero's classes: its own, plus any its Gear gives it while attached (Jack-of-all-Bracelet keeps its
+    // pick on the Bracelet as grantCls, so the class goes when the Bracelet is swapped out or the Hero dies).
+    // Fixed Dec 6 2026: the class used to stay on the Hero for good.
     function hasClass(s, uid, cls) {
       if (!cls) return false;
       if (heroClass(s, uid) === cls) return true;
       const o = s.objs[uid];
-      return !!(o && o.extraCls && o.extraCls.includes(cls));
+      return !!(o && o.gear && o.gear.some(g => s.objs[g] && s.objs[g].grantCls === cls));
     }
     // Class-only Gear and Spells: the Hero's classes, plus anything that lets it count as one for them
     // (Runecaster counts as a Wizard, effects.js countsAsClass). One check for Gear, Spells, Equip (X) and whyNot.
@@ -1335,7 +1337,12 @@
     // opts.act: 'quick' | 'main' | 'free' spends that action on the Hero (and Poisoned hurts for it). Leave
     // it out when no action is used, or it was already paid (Bonnie's Main Action ability). Then attachGear.
     // Take a Gear off whichever Hero wears it (Belt Pouch, Main-Gauche). It stays put until something moves it.
-    function detachGear(s, gid) { Object.values(s.objs).forEach(h => { if (h.gear) h.gear = h.gear.filter(x => x !== gid); }); }
+    function detachGear(s, gid) {
+      Object.values(s.objs).forEach(h => { if (h.gear && h.gear.includes(gid)) { h.gear = h.gear.filter(x => x !== gid); gearLeft(s, h.uid, gid); } });
+    }
+    // A Gear left a Hero that stays in play (swapped out, Belt Pouch, Main-Gauche): effects.js unequipped
+    // undoes what it allowed (Wolf Pelt Backpack's 2nd Weapon).
+    function gearLeft(s, host, gid) { if (s.objs[host] && H().unequipped) H().unequipped(s, api, host, gid); }
     function equip(s, host, gid, opts) {
       opts = opts || {};
       const h = s.objs[host];
@@ -1355,7 +1362,7 @@
         const same = gearInSlot(s, host, slot);
         const lim = slotLimit(s, host, slot);
         const out = same.slice(0, Math.max(0, same.length + 1 - lim)); // oldest first
-        out.forEach(g => { h.gear = h.gear.filter(x => x !== g); if (s.objs[g].token) dropToken(s, g); else stashCard(s, g, `replaced by ${d.name}`); });
+        out.forEach(g => { h.gear = h.gear.filter(x => x !== g); if (s.objs[g].token) dropToken(s, g); else stashCard(s, g, `replaced by ${d.name}`); gearLeft(s, host, g); });
       }
       h.gear.push(uid);
       log(s, `${d.name} is equipped to ${nameOf(s, host)}${why ? ' (' + why + ')' : ''}.`, p);

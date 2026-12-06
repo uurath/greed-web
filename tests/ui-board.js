@@ -129,7 +129,7 @@ const path = require('path');
     // Trap effect: feed the effect a spring line the way the log writes it (the effect reads its event, l.ev)
     await page.evaluate(() => {
       const s = Greed._app.state, p = Object.assign({}, s, { log: s.log.slice(0, -1) });
-      const card = Object.values(s.objs).find(o => o.kind === 'card' && o.owner === 1);
+      const mine = Object.values(s.objs).filter(o => o.kind === 'card' && o.owner === 1), card = mine.find(o => /trap|spike|grenade/.test(o.id)) || mine[0];
       Greed.board.afterRender(p, Object.assign({}, s, { log: s.log.slice(0, -1).concat([{ text: 'AI springs Rusty Bear Trap.', p: 1, ev: { t: 'spring', u: card.uid } }, { text: 'AI sets a Trap face down.', p: 1, ev: { t: 'setTrap' } }]) }));
     });
     await page.waitForTimeout(350);

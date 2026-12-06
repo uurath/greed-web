@@ -753,6 +753,23 @@
     (slot && slot !== 'Weapon' && slot !== 'Armor' && a.def(s, host).id === 'pip-cogwhistle'); // Pip: any number of non-Weapon, non-Armor Items
   // Wolf Pelt Backpack: 1 more Weapon
   H.extraSlots = (s, a, host, slot) => (slot === 'Weapon' ? gearCount(s, a, host, 'wolf-pelt-backpack') : 0);
+  // Wolf Pelt Backpack leaves (swapped for another Trinket, Belt Pouch...): the Hero is back to its Weapon
+  // limit, so the Weapon equipped last goes. Where it goes is an open question for Mitch (Dec 6 2026):
+  // wolfPeltStash on = Stash (suggested default), off = Exhausted. Fixed Dec 6 2026: it used to keep 2 Weapons.
+  H.unequipped = (s, a, host, g) => {
+    if ((a.def(s, g) || {}).id !== 'wolf-pelt-backpack') return;
+    const o = s.objs[host];
+    if (H.noSlotLimit(s, a, host, 'Weapon')) return; // Beastman: no Weapon limit anyway
+    const pelts = (o.gear || []).filter(x => a.def(s, x).id === 'wolf-pelt-backpack').length;
+    const weapons = weaponsOn(s, a, host);
+    const extra = weapons.slice(1 + pelts); // the oldest stay, as when a new one replaces
+    extra.forEach(w => {
+      o.gear = o.gear.filter(x => x !== w);
+      const why = 'Wolf Pelt Backpack left, 1 Weapon only (open question for Mitch: where it goes)';
+      if (s.objs[w].token) { a.exhaustCard(s, w); return; }
+      if (a.cfg.wolfPeltStash) a.stashCard(s, w, why); else a.exhaustCard(s, w, why);
+    });
+  };
   H.attackBonus = (s, a, uid, target, isReaction) => {
     const o = s.objs[uid], d = a.def(s, uid);
     let b = 0;
@@ -879,15 +896,18 @@
   };
   H.choices.flailHeal = (s, a, ctx, id, p) => { a.log(s, 'Flail of Light heals:', p); a.heal(s, id, ctx.n); };
   // Jack-of-all-Bracelet: when equipped, choose a class to add
+  // The pick lives on the Bracelet (grantCls), so the Hero has the class only while it wears it (fixed Dec 6 2026).
   H.cards['jack-of-all-bracelet'] = {
     onEquip(s, a, p, uid, host) {
+      delete s.objs[uid].grantCls; // a pick from an earlier time it was worn doesn't count
       const opts = ['Warrior', 'Rogue', 'Priest', 'Wizard'].filter(c => !a.hasClass(s, host, c)).map(c => ({ id: c, label: `${a.nameOf(s, host)} becomes a ${c} too` }));
-      a.ask(s, p, 'Jack-of-all-Bracelet: choose a class to add.', opts, 'braceletClass', { host });
+      a.ask(s, p, 'Jack-of-all-Bracelet: choose a class to add.', opts, 'braceletClass', { host, gear: uid });
     },
   };
   H.choices.braceletClass = (s, a, ctx, id, p) => {
-    const o = s.objs[ctx.host];
-    o.extraCls = (o.extraCls || []).concat([id]);
+    const host = s.objs[ctx.host];
+    const g = ctx.gear || (host.gear || []).find(x => a.def(s, x).id === 'jack-of-all-bracelet' && !s.objs[x].grantCls);
+    if (g && s.objs[g]) s.objs[g].grantCls = id;
     a.log(s, `${a.nameOf(s, ctx.host)} is now a ${id} as well (Jack-of-all-Bracelet).`, p);
   };
   // On Death from Gear: Mother's Amulet (draw, then maybe return another Item to hand), Corrupted Egg (a Zombie)

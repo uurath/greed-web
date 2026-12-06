@@ -292,19 +292,37 @@ function took(s, u, n0) {
   check('Beastman: +1 Attack per Weapon (3 + 1 + 2 + 2 Weapons)', e.stats(s, bm).attack === 3 + 1 + 2 + 2, e.stats(s, bm).attack);
   equip(s, 0, 'rix-the-ready', 'war-standard');
   check('War Standard: +1 to every creature you control', e.stats(s, rix).attack === 4 && e.stats(s, bm).attack === 9);
-  let t = game(['rix-the-ready'], ['gutsmack'], ['wolf-pelt-backpack', 'knife', 'short-sword']);
+  let t = game(['rix-the-ready'], ['gutsmack'], ['wolf-pelt-backpack', 'knife', 'short-sword', 'mother-s-amulet']);
   const r2 = uidOf(t, 0, 'rix-the-ready');
   equip(t, 0, 'rix-the-ready', 'wolf-pelt-backpack'); equip(t, 0, 'rix-the-ready', 'knife');
   { const hu = toHand(t, 0, 'short-sword'); t = e.apply(t, find(t, a => a.type === 'play' && a.uid === hu)); }
   check('Wolf Pelt Backpack: 2 Weapons at once', t.objs[r2].gear.length === 3 && e.stats(t, r2).attack === 6);
+  // Fixed Dec 6 2026 (2.8 audit): swapping the Backpack for another Trinket used to leave 2 Weapons.
+  // The Weapon equipped last goes to the Stash (wolfPeltStash, open question for Mitch).
+  const sword = t.objs[r2].gear.find(g => t.objs[g].id === 'short-sword');
+  t.flags.played = {};
+  { const hu = toHand(t, 0, 'mother-s-amulet'); t = e.apply(t, find(t, a => a.type === 'play' && a.uid === hu)); }
+  const ids = t.objs[r2].gear.map(g => t.objs[g].id).sort().join(',');
+  check('Wolf Pelt swapped for a Trinket: back to 1 Weapon (Knife kept, Short Sword to the Stash)', ids === 'knife,mother-s-amulet' && t.players[0].stash.includes(sword), ids);
+  check('Wolf Pelt swapped: the log flags the open question for Mitch', t.log.some(l => /Short Sword.*open question for Mitch/.test(l.text)));
 }
 // ---- Jack-of-all-Bracelet: become another class too
 {
-  let s = game(['bonnie-big-back'], ['gutsmack'], ['jack-of-all-bracelet', 'holy-nova']);
+  let s = game(['bonnie-big-back'], ['gutsmack'], ['jack-of-all-bracelet', 'holy-nova', 'mother-s-amulet']);
   const bon = uidOf(s, 0, 'bonnie-big-back');
   { const hu = toHand(s, 0, 'jack-of-all-bracelet'); s = e.apply(s, find(s, a => a.type === 'play' && a.uid === hu)); }
   s = choose(s, 'Priest'); toHand(s, 0, 'holy-nova');
   check('Bracelet: Bonnie is a Priest too and can cast Holy Nova', !!find(s, a => a.type === 'play' && e.def(s, a.uid).id === 'holy-nova' && a.target === bon));
+  // Fixed Dec 6 2026 (2.8 audit): the class used to stay after the Bracelet left or the Hero died
+  s.flags.played = {};
+  { const hu = toHand(s, 0, 'mother-s-amulet'); s = e.apply(s, find(s, a => a.type === 'play' && a.uid === hu)); }
+  check('Bracelet swapped for another Trinket: Bonnie is no longer a Priest', !e.api.hasClass(s, bon, 'Priest') && !find(s, a => a.type === 'play' && e.def(s, a.uid).id === 'holy-nova' && a.target === bon));
+  let d = game(['bonnie-big-back'], ['gutsmack'], ['jack-of-all-bracelet']);
+  const b2 = uidOf(d, 0, 'bonnie-big-back');
+  { const hu = toHand(d, 0, 'jack-of-all-bracelet'); d = e.apply(d, find(d, a => a.type === 'play' && a.uid === hu)); }
+  d = choose(d, 'Wizard');
+  d.objs[b2].damage = 99; e.api.killCreature(d, b2);
+  check('Bracelet: a Hero that died is not a Wizard any more (if it comes back)', !e.api.hasClass(d, b2, 'Wizard'));
 }
 // ---- Holy Nova and Flame Blast
 {
