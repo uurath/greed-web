@@ -8,7 +8,7 @@
   const GEAR_EXTRA = { 'hide-armor': 1, 'steel-breastplate': 3, 'buckler': 0.5, 'wooden-shield': 0.4, 'steel-shield': 0.7, 'lantern-shield': 0.2,
     'whip': 0.5, 'morning-star': 1, 'ancient-doubloon': 1.2, 'smithing-hammer': 1.2, 'mother-s-amulet': 1.2,
     'tower-shield': 0.5, 'shadow-hide': 1, 'radiation-robes': 1,
-    'flail-of-light': 0.8, 'corrupted-egg': 1.5, 'cloak-of-zero': 1.6, 'hide': 1, 'spear': 0.8 };
+    'flail-of-light': 1.6, 'corrupted-egg': 1.5, 'cloak-of-zero': 1.6, 'hide': 1, 'spear': 0.8 };
   function mk(engine, opts) {
     opts = Object.assign({ style: 'balanced', reserve: 4, fleeRatio: 3, lookReact: true, reactCands: 10, reactMargin: 0.3 }, opts || {});
     const A = engine.api;
@@ -85,6 +85,7 @@
     function bestBraceletClass(s, p, host) {
       return ['Warrior', 'Rogue', 'Priest', 'Wizard'].map(c => ({ c, n: classCards(s, p, host, c) })).sort((x, y) => y.n - x.n)[0];
     }
+    const spellsHeld = (s, p) => s.players[p].hand.concat(s.players[p].stash).filter(u => A.def(s, u).type === 'Spell').length;
     function trickValue(s, p, d, host) {
       const q = 1 - p;
       switch (d.id) {
@@ -93,10 +94,13 @@
           return best ? best * 0.9 : 0.4;
         }
         case 'chalice-of-the-gods': return castersOf(s, q) * 0.9 + (s.players[q].loot - s.players[p].loot >= 10 ? 1 : 0); // Fireball grows with the loot gap
-        case 'deflecting-orb': return 2.2; // turns one attack a turn on this Hero into a hit on something else
-        case 'cloak-of-sabotage': return (s.players[p].traps.length + s.players[p].hand.filter(u => A.def(s, u).type === 'Trap').length > 0 ? 0.8 : 0) + castersOf(s, q) * 0.8;
-        case 'mana-gem': return 0.3;
-        case 'staff-of-swiftness': return 0.3;
+        case 'deflecting-orb': return 3.2; // turns one attack a turn on this Hero into a hit on something else
+        case 'cloak-of-sabotage': { // needs a face-down Trap to pay with, and a caster on their side to stop
+          const traps = s.players[p].traps.length + s.players[p].hand.filter(u => A.def(s, u).type === 'Trap').length;
+          return traps ? 0.8 + castersOf(s, q) * 1.5 : 0;
+        }
+        case 'mana-gem': return 0.3 + spellsHeld(s, p) * 0.5; // a card drawn per Quick or Main Action Spell
+        case 'staff-of-swiftness': return 0.3 + spellsHeld(s, p) * 0.4; // +1 damage and a cheaper action per Spell
         case 'jack-of-all-bracelet': { const b = bestBraceletClass(s, p, host); return b ? b.n * 0.9 : 0; }
         default: return 0;
       }
@@ -110,8 +114,18 @@
       else if (d.isGear) v = gearValue(s, p, d, a.target) * 1.6 - c;
       else if (d.type === 'Subclass') {
         const host = a.target, hd = A.def(s, host);
-        if (d.id === 'berserker') v = (hd.armor || 0) * 1.1 - c;
-        else if (d.id === 'undead-hunter') v = 1 - c;
+        if (d.id === 'berserker') { // base Armor turns into Attack, Gear Armor stops counting. More Attack means
+          // fewer hits to kill a Hero (6 Attack kills a 10 Health Hero in 2 hits, 3 Attack needs 4)
+          const gearArm = (s.objs[host].gear || []).reduce((x, g) => x + (A.def(s, g).armor || 0), 0);
+          const atk = A.stats(s, host).attack + (hd.armor || 0);
+          v = (hd.armor || 0) * 1.1 + (atk >= 5 ? 1.5 : 0) - gearArm * 0.9 - c * 0.8;
+        }
+        else if (d.id === 'undead-hunter') { // +2 damage on undead targets (Zombies, Skeletons, undead creatures); your own undead hit 2 less
+          const undead = u => { const o = s.objs[u], dd = A.def(s, u); return o.kind === 'monster' ? /Zombie|Skeleton/.test(o.name || '') : !!(dd && dd.tribeBase === 'Undead'); };
+          const foes = A.aliveMonsters(s, p).concat(A.partyCreatures(s, 1 - p).filter(u => A.alive(s, u))).filter(undead).length;
+          const mine = A.partyCreatures(s, p).filter(u => A.alive(s, u) && u !== host && undead(u)).length;
+          v = foes * 1.6 - mine * 1.2 - c * 0.8;
+        }
         else if (d.id === 'blackguard') v = 3 * 0.9 + 3 * 0.15 + 1 + engine.cfg.companionDeathLoss - c; // a 3/3 demon that heals the Hero
         else if (d.id === 'runecaster') v = classCards(s, p, host, 'Wizard') * 0.9 - c * 0.8; // Wizard Spells and Items in hand
         else v = -99; // not automated or no cards it works with yet
@@ -411,11 +425,13 @@
       };
       return side(q) - side(1 - q);
     }
-    // play on with the plain rules until combat damage has landed (the next input after the Reaction Phase)
+    // play on with the plain rules until combat damage lands, and stop there (before the End Phase draws,
+    // flips or rolls anything the bot can't see)
     function settle(s) {
       for (let n = 0; n < 80 && !s.winner && (s.phase === 'reaction' || s.pending); n++) {
         const a = decide(s, false);
         if (!a) break;
+        if (a.type === 'doneReacting' && !s.pending) return engine.afterCombat(s);
         s = engine.apply(s, a);
       }
       return s;
@@ -433,7 +449,7 @@
       let best = null, bv = -Infinity, doneV = -Infinity;
       base.concat(cands).forEach(a => {
         let v;
-        try { v = tableValue(settle(engine.apply(s, a)), q); } catch (e) { return; }
+        try { v = tableValue(a.type === 'doneReacting' ? engine.afterCombat(s) : settle(engine.apply(s, a)), q); } catch (e) { return; }
         if (a === done) doneV = v;
         if (v > bv) { bv = v; best = a; }
       });
@@ -453,7 +469,7 @@
         if (stashG) return stashG;
         // exhaust a dead card for loot
         const dead = acts.filter(a => a.mode === 'exhaust').map(a => ({ a, d: A.def(s, a.uid) }))
-          .filter(x => (x.d.cost || 0) >= 2 && (x.d.type === 'Heroic Class' || (x.d.type === 'Subclass' && x.d.id !== 'berserker') ||
+          .filter(x => (x.d.cost || 0) >= 2 && (x.d.type === 'Heroic Class' || (x.d.type === 'Subclass' && !['berserker', 'blackguard', 'runecaster', 'undead-hunter'].includes(x.d.id)) ||
             (x.d.cls && x.d.cls !== 'Neutral' && !A.heroes(s, p).some(h => A.heroClass(s, h) === x.d.cls))))
           .sort((x, y) => (y.d.cost || 0) - (x.d.cost || 0));
         if (dead.length && opts.exhaustDead !== false) return dead[0].a;

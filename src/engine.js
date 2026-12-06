@@ -1389,6 +1389,13 @@
     // ---------- End Phase preview ----------
     // Runs the rest of the turn on a copy, as if nobody reacts, and reports what changes.
     // Same seed, so with no Reactions the real End Phase plays out exactly like this.
+    // The board the moment combat damage has landed, before the End Phase runs (Dec 2026). The test
+    // bot scores its Traps and Reactions on it: nothing hidden (draws, Encounter flips, dice) has happened yet.
+    function afterCombat(state) {
+      const s = clone(state); s.log = [];
+      resolveCombat(s); s.phase = 'end'; s.step = 0;
+      return s;
+    }
     function previewEnd(state) {
       if (!state || state.winner || state.pending || !['precombat', 'combat'].includes(state.phase)) return null;
       const s = clone(state); s.log = [];
@@ -1430,7 +1437,7 @@
       listCost, exhaustValue, gearTargets, canCast, isCreatureDef: d => isCreatureDef(d), tookAction, playCard,
       raidLoot, hasClass, equipGear, useReaction, killCreature };
 
-    return { cfg, db, newGame, legalActions, apply, actor, api, previewEnd, whyNot, listCost: (s, u) => listCost(s, u), stats: (s, u) => stats(s, u), statParts: (s, u) => statParts(s, u),
+    return { cfg, db, newGame, legalActions, apply, actor, api, previewEnd, afterCombat, whyNot, listCost: (s, u) => listCost(s, u), stats: (s, u) => stats(s, u), statParts: (s, u) => statParts(s, u),
       health: (s, u) => health(s, u), armorNow: (s, u) => armorNow(s, u), alive: (s, u) => alive(s, u),
       def: (s, u) => def(s, u), nameOf: (s, u) => nameOf(s, u), zoneOf: (s, u) => zoneOf(s, u),
       canFlee: (s, p) => canFlee(s, p), aliveMonsters: (s, p) => aliveMonsters(s, p), encDef: (s, p) => encDef(s, p) };
