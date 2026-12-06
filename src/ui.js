@@ -170,7 +170,7 @@
   function save() {
     if (!app.state || isGuest()) return; // the guest only holds a view; the host keeps the game
     const rec = { startOpts: app.startOpts, actions: app.actions, config: app.config, solo: app.solo, bot: app.bot, botType: app.botType };
-    if (app.tut) { store.set('tutsave', Object.assign(rec, { tut: { i: app.tut.i, lesson: app.tut.lesson } })); return; } // never over your real game
+    if (app.tut) { store.set('tutsave', Object.assign(rec, { tut: { i: app.tut.i, lesson: app.tut.lesson, v: TUT().VERSION || 1 } })); return; } // never over your real game
     if (app.net) { store.set('netsave', Object.assign(rec, { code: app.net.code, gameId: app.net.gameId })); netRemember(); netPush(); return; }
     store.set('save', rec);
   }
@@ -609,7 +609,7 @@
     app.pickOnline = false;
     app.config = G.defaultConfig(); app.bot = true; app.botType = aiLevel(); app.solo = false;
     app.tut = { i: 0, lesson: lesson || 'basics' };
-    Object.assign(app.config, TUT().rules || {}); // the lessons play the 2.7 rules and cards (src/tutorial.js)
+    Object.assign(app.config, TUT().rules || {}); // the lessons play the live rules and cards (src/tutorial.js)
     const n = $('#n0');
     newGame(TUT().startOpts((n && n.value.trim()) || 'You'));
   }
@@ -675,7 +675,9 @@
   // the menu: every lesson, in order, to play or replay
   function lessonsHTML() {
     const done = store.get('lessonsDone') || {}, saved = (store.get('tutsave') || {}).tut;
+    // a lesson saved before its moves changed (VERSION) can't be resumed: its steps no longer line up
     const sl = saved && G.lessons && G.lessons[saved.lesson || 'basics'];
+    if (sl && (saved.v || 1) !== (sl.VERSION || 1)) { store.set('tutsave', null); return lessonsHTML(); }
     return `<div class="tut-cta lessons"><span><b>Learn to play</b><small>Short guided games against the AI. Play them in order, or replay any lesson.</small></span>
       <ol class="lesson-list">${lessonList().map((L, k) => `<li><button class="lesson-btn${done[L.id] ? ' done' : ''}" data-ui="${k ? 'lesson' : 'tutorial'}" data-lesson="${esc(L.id)}">
         <span class="ln" aria-hidden="true">${done[L.id] ? '✓' : k + 1}</span><span class="lt"><b>${esc(L.label)}: ${esc(L.title)}</b><small>${esc(L.blurb)} About ${L.minutes} min${done[L.id] ? ' · done' : ''}.</small></span></button></li>`).join('')}</ol>
