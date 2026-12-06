@@ -784,7 +784,7 @@
       <div class="c-type">${esc(d.slot)} · Chapter ${esc(d.chapter)}</div>
       <div class="c-text">${d.newEncounter && d.newEncounter !== '(blank)' ? `<p><b class="k k-OnPlay">New Encounter:</b> ${esc(d.newEncounter)}</p>` : ''}
         <p><b class="k">Monsters:</b> ${esc(d.monstersText)}</p>
-        <p><b class="k k-Reaction">End Phase:</b> ${esc(d.endPhase)}</p>
+        <p><b class="k k-Reaction">End Phase:</b> ${esc(G.encEndText(d, app.engine && app.engine.cfg))}</p>
         <p><b class="k k-MainAction">Reward:</b> ${esc(d.reward)}</p></div>
     </div>`;
   }
@@ -870,7 +870,7 @@
         <span class="r-art">${artHTML(enc.id, 'enc')}</span>
         <span class="r-body"><span class="r-name">${esc(enc.name)}</span>
           <span class="r-meta">${enc.biome ? esc(enc.biome) + ' · ' : ''}${esc(enc.slot)} · Ch ${esc(enc.chapter)}${P.encounter.noFlee ? ' · No Flee' : ''}${P.encDeck ? ` · ${P.encDeck.length} left` : ''}</span>
-          <span class="r-end"><b>End Phase:</b> ${esc(enc.endPhase)}</span>
+          <span class="r-end"><b>End Phase:</b> ${esc(G.encEndText(enc, app.engine && app.engine.cfg))}</span>
           ${P.encounter.revealed ? `<span class="r-meta">Next: ${esc(app.db.encounters[P.encounter.revealed].name)}</span>` : ''}</span>
       </button>
       <div class="mons">${mons || '<span class="cleared">Room cleared. The next Dungeon Update flips a new room.</span>'}</div>
@@ -1064,7 +1064,7 @@
       info = `<h2>${esc(d.name)}</h2><div class="i-meta">${esc(P.name)}'s Encounter · ${esc(d.slot)} · Chapter ${esc(d.chapter)} · ${P.encDeck.length} left in the Encounter deck</div>
         <div class="i-block"><h3>Monsters</h3>${P.encounter.monsters.filter(u => s.objs[u] && !s.objs[u].dead).map(u => { const o = s.objs[u]; return `<p>${esc(o.name)}: ${Math.max(0, e.health(s, u))} of ${o.maxHealth} Health, Reward ${o.reward} loot</p>`; }).join('') || '<p>Cleared</p>'}</div>
         ${d.notes ? `<div class="i-block"><h3>Notes</h3><p>${esc(d.notes)}</p></div>` : ''}
-        ${keywordBlock([d.newEncounter, d.endPhase, d.reward, 'New Encounter End Phase Reward'].join(' '))}`;
+        ${keywordBlock([d.newEncounter, G.encEndText(d, app.engine && app.engine.cfg), d.reward, 'New Encounter End Phase Reward'].join(' '))}`;
     } else {
       const o = s.objs[id];
       if (!o) return '';

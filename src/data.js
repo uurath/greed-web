@@ -46,6 +46,21 @@
     return c;
   }
 
+  // 2.7 End Phase text, shown when the encounterDamage30 switch is off (lessons, old saves). The CSV
+  // holds the 2.8 numbers (from Mitch, Dec 1 2026).
+  G.ENC_END_27 = {
+    'enc-lightfist-inn': 'Deal 3 damage to your highest Health Hero.',
+    'enc-fireforge-tavern': 'Deal 3 damage to your highest Health Hero.',
+    'enc-stockade': 'Deal 3 damage to your highest Health Hero.',
+    'enc-ambush-at-the-inn': "If the Orc Brute is alive, all your creatures take 2 damage. If it's dead, they take 1.",
+    'enc-local-graveyard': 'Each Zombie deals 2 damage to your highest Health Hero.',
+    'enc-watch-house-on-fire': 'Each Orc deals 3 damage to a random Hero of yours.',
+    'enc-the-dark-gates': 'Deal 6 damage to your Hero with the highest current Armor. If all are at 0 Armor, hit the highest base Armor instead.',
+    'enc-castle-courtyard': 'Each Worg deals 3 damage to your lowest Health Hero.',
+    'enc-oozing-hallway': 'Your Hero with the 2nd lowest Health is Feared until the start of your next turn and takes 2 damage.',
+  };
+  G.encEndText = (d, cfg) => (cfg && !cfg.encounterDamage30 && G.ENC_END_27[d.id]) || d.endPhase;
+
   function normEncounter(r) {
     return {
       id: r['ID'], name: r['Name'], chapter: num(r['Chapter']), slot: r['Slot'],

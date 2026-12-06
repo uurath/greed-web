@@ -217,6 +217,12 @@ function took(s, u, n0) {
     check('... and heals the one you pick (Old Tombtongue), not the most hurt', s.objs[tt].damage < before && s.objs[lz].damage === 5, [s.objs[tt].damage, s.objs[lz].damage]);
   }
 }
+// ---- Encounter End Phase text follows the damage switch (2.8 numbers from Mitch, Dec 1 2026)
+{
+  const inn = db.encounters['enc-lightfist-inn'];
+  check('Encounter text: 2.8 shows 5 damage, the 2.7 switch shows 3', /Deal 5 damage/.test(G.encEndText(inn, e.cfg)) && /Deal 3 damage/.test(G.encEndText(inn, Object.assign({}, e.cfg, { encounterDamage30: false }))),
+    [G.encEndText(inn, e.cfg)]);
+}
 // ---- Main-Gauche: exhaust the target's Weapon instead of damage, then itself
 {
   let s = game(['zed-the-ripper'], ['bonnie-big-back'], ['main-gauche'], ['short-sword']);
