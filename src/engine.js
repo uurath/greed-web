@@ -91,7 +91,7 @@
       const o = s.objs[uid];
       if (!o) return null;
       if (o.token) return o.token;
-      // A pinned card set (the lessons play the 2.7 cards, src/lesson-cards.js) wins over the live cards
+      // A pinned card set (G.CARD_SETS[s.cardSet]) wins over the live cards. Unused since the lessons moved to 2.9 (Dec 2026); a game saved with one falls back to the live cards
       const set = s.cardSet && G.CARD_SETS && G.CARD_SETS[s.cardSet];
       if (set && set[o.id]) return set[o.id];
       return db.cards[o.id] || null;
@@ -532,7 +532,7 @@
       const s = { v: 1, rulesVersion: cfg.rulesVersion, seed, rng: seed, turn: 0, active: 0,
         phase: 'setup', step: 0, pending: null, winner: null, winReason: '', nextUid: 1, objs: {},
         players: [], attacks: [], counters: [], flags: {}, forced: [], log: [] };
-      if (opts.cardSet) s.cardSet = opts.cardSet; // the lessons pin the 2.7 cards
+      if (opts.cardSet) s.cardSet = opts.cardSet; // a pinned card set (none in use)
       const names = opts.names || ['Player 1', 'Player 2'];
       for (let p = 0; p < 2; p++) {
         const deck = (opts.decks && opts.decks[p]) || buildTestDeck(s);
@@ -570,7 +570,7 @@
       const s = JSON.parse(JSON.stringify(sc.state));
       (opts.names || []).forEach((n, p) => { if (n && s.players[p]) s.players[p].name = n; });
       s.rulesVersion = cfg.rulesVersion; s.scenario = opts.scenario; s.log = [];
-      if (opts.cardSet) s.cardSet = opts.cardSet; // the lessons pin the 2.7 cards
+      if (opts.cardSet) s.cardSet = opts.cardSet; // a pinned card set (none in use)
       log(s, sc.intro || `Scenario ${opts.scenario}.`);
       return s;
     }

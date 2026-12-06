@@ -3,7 +3,8 @@
 // first two rounds, and each lesson step only allows the move it teaches, so the whole lesson
 // plays out the same way every time. tests/tutorial.js plays it through and checks the numbers
 // the text quotes. After the last step the same game carries on against the normal AI.
-// Words follow the rules doc (Hero, Armor, Encounter deck, Stash, Exhausted). It steers around
+// Rules 2.9 cards (moved off the 2.7 set Dec 6 2026). Words follow the rules doc (Hero, Armor,
+// Encounter deck, Stash, Exhausted, Piercing). It steers around
 // the open rulings: no Hero attacks on turn 1 (R34), no Fili (R23), Worm (R35) or older Heroes'
 // Action lines (R11), no positive conditions (R07).
 (function (G) {
@@ -20,15 +21,15 @@
       start: ['bonnie-big-back', 'rix-the-ready'],
       main: [
         // opening hand
-        'rix-the-ready', 'rusty-bear-trap', 'battle-axe', 'helmet', 'lynx-medic', 'tower-shield', 'backpack',
+        'rix-the-ready', 'hidden-spike', 'short-sword', 'leather-armor', 'lynx-medic', 'tower-shield', 'knife',
         // your first Draw Phase
         'ring-armor',
-        // then Lightfist Inn looks at these 3 (Proposed 2.4: after your first Draw Phase): the Item is stashed, the rest go to the bottom
-        'one-handed-sword', 'footmen', 'giant-spider',
+        // then Lightfist Inn looks at these 3 (after your first Draw Phase): the 2 Items are stashed, Footmen goes to the bottom
+        'battle-axe', 'iron-helmet', 'footmen',
         // draws
-        'sickle', 'zombie', 'bow', 'spear', 'hide', 'knife', 'buckler', 'lynx-medic', 'footmen',
-        'full-plate', 'javelin', 'zombie', 'whip', 'giant-spider', 'crossbow', 'helmet', 'rusty-bear-trap', 'berserker',
-        'ring-armor', 'sickle', 'tower-shield', 'battle-axe', 'lynx-medic', 'footmen', 'bow', 'hide', 'knife'],
+        'knife', 'zombie', 'crossbow', 'short-sword', 'hide-armor', 'knife', 'buckler', 'lynx-medic', 'footmen',
+        'full-plate', 'morning-star', 'zombie', 'whip', 'giant-spider', 'crossbow', 'iron-helmet', 'hidden-spike', 'berserker',
+        'ring-armor', 'knife', 'tower-shield', 'battle-axe', 'lynx-medic', 'footmen', 'crossbow', 'hide-armor', 'wooden-shield'],
     },
     { // the AI
       ch1: 'enc-stockade',
@@ -36,19 +37,18 @@
       boss: 'enc-zayvrot-the-red-death',
       start: ['gutsmack', 'beastman'],
       main: [
-        'beastman', 'giant-spider', 'helmet', 'zombie', 'ring-armor', 'one-handed-sword', 'whip', // opening hand
-        'footmen', 'sickle', 'bow', // Stockade looks at these on turn 1 (the first player has no Draw Phase)
-        'lynx-medic', 'knife', 'hide', 'spear', 'footmen', 'zombie', 'battle-axe', 'tower-shield', 'rusty-bear-trap', 'buckler',
-        'full-plate', 'javelin', 'giant-spider', 'crossbow', 'helmet', 'lynx-medic', 'ring-armor', 'sickle', 'bow', 'footmen',
-        'zombie', 'whip', 'hide', 'knife', 'spear', 'battle-axe', 'tower-shield', 'helmet'],
+        'beastman', 'giant-spider', 'iron-helmet', 'zombie', 'ring-armor', 'short-sword', 'whip', // opening hand
+        'footmen', 'knife', 'crossbow', // Stockade looks at these on turn 1 (the first player has no Draw Phase)
+        'lynx-medic', 'knife', 'hide-armor', 'short-sword', 'footmen', 'zombie', 'battle-axe', 'tower-shield', 'bear-trap', 'buckler',
+        'full-plate', 'morning-star', 'giant-spider', 'crossbow', 'iron-helmet', 'lynx-medic', 'ring-armor', 'knife', 'crossbow', 'footmen',
+        'zombie', 'whip', 'hide-armor', 'knife', 'short-sword', 'battle-axe', 'tower-shield', 'iron-helmet'],
     },
   ];
-  T.startOpts = name => ({ seed: T.SEED, names: [name || 'You', T.AI_NAME], decks: JSON.parse(JSON.stringify(T.decks)), first: 1, stacked: true, tutorial: 1, cardSet: G.LESSON_CARD_SET });
-  // The lessons are pinned to the 2.7 cards and rules (Mitch's big item patch, Dec 2026, changed Hero
-  // stats, Gear and Encounter damage), so every step, number and tip stays true. Refresh them for 2.8
-  // once the new numbers settle.
-  G.LESSON_CARD_SET = '2.7';
-  G.LESSON_RULES = { encounterIgnoresArmor: true, encounterDamage30: false, stashEquipFree: false, oneTrinket: false };
+  T.startOpts = name => ({ seed: T.SEED, names: [name || 'You', T.AI_NAME], decks: JSON.parse(JSON.stringify(T.decks)), first: 1, stacked: true, tutorial: 1 });
+  // The lessons play the live cards and rules (2.9, Dec 6 2026). Until then they were pinned to the 2.7
+  // cards; every card, number and tip was moved to 2.9. tests/tutorial.js fails if a card change
+  // breaks a number the text quotes, so a later patch shows up there first.
+  G.LESSON_RULES = {};
   T.rules = G.LESSON_RULES;
 
   // ---------- matching moves ----------
@@ -107,11 +107,13 @@
   const inZone = (s, p, z, id) => s.players[p][z].some(u => s.objs[u] && s.objs[u].id === id);
   // what you picked, read back from the game itself (so a reload or Resume needs no extra save)
   const P = T.picked = {
-    exhausted: s => inZone(s, 0, 'exhausted', 'battle-axe'),
-    helmet: s => { const b = unit(s, 0, 'bonnie-big-back'); return !!b && (s.objs[b].gear || []).some(g => s.objs[g] && s.objs[g].id === 'helmet'); },
+    exhausted: s => inZone(s, 0, 'exhausted', 'short-sword'),
+    helmet: s => { const b = unit(s, 0, 'bonnie-big-back'); return !!b && (s.objs[b].gear || []).some(g => s.objs[g] && s.objs[g].id === 'iron-helmet'); },
     hunted: s => (s.attacks || []).some(a => a.target && s.objs[a.target] && s.objs[a.target].id === 'gutsmack') || inZone(s, 1, 'exhausted', 'gutsmack'),
   };
   const loot = (s, p) => s.players[p].loot;
+  const arm = (e, s, id) => { const u = unit(s, 0, id) || unit(s, 1, id); return u ? e.armorNow(s, u) : 0; };
+  const trapCost = (e, s) => { const u = s.players[0].traps[0]; return u ? e.listCost(s, u) : 0; };
   T.steps = [
     { id: 'welcome', kind: 'info', modal: true, title: 'Welcome to Greed',
       text: (e, s) => `Greed is a race for loot. You and the AI both start with ${e.cfg.startingLoot}. The first player to end their own turn with ${e.cfg.winLoot} loot wins.`,
@@ -120,7 +122,7 @@
         'Spend loot: cards, Counterattacks and Traps cost loot. Spend it when it earns more back.',
         'Drain them: start your turn with 0 loot and you lose. Hero kills and hits on an empty party\'s Stash drain the other player.'] },
     { id: 'pick', kind: 'do', move: { type: 'choose', id: 'bonnie-big-back' }, title: 'Pick a starting Hero',
-      text: 'Every game starts with 1 Hero from your deck in your Party Zone. Take Bonnie Big Back: 5 Attack, 3 Armor, 10 Health.',
+      text: 'Every game starts with 1 Hero from your deck in your Party Zone. Take Bonnie Big Back: 3 Attack, 3 Armor, 10 Health. Her Passive: +1 Attack each time a card is stashed on your turn.',
       tip: 'Heroes earn your loot: they kill monsters and enemy Heroes. More Heroes in play means more attacks every turn.' },
     { id: 'reveal', kind: 'ui', ui: 'revealdone', title: 'Your first room',
       text: 'Each player has their own Encounter deck. The top card is your room, full of monsters. Lightfist Inn\'s New Encounter (stash the Items from your top 3) waits for your first turn, after you draw.',
@@ -129,32 +131,33 @@
       text: 'You draw 7. A hand with no Hero must mulligan, and the AI draws 1 extra card for each one. Yours has Rix the Ready, so keep it.',
       tip: 'A Hero in hand matters: only creatures in play can earn loot.' },
     { id: 'table', kind: 'info', point: '.half.top', title: 'The AI went first',
-      text: 'The AI is on top, you are at the bottom. It played a second Hero, Beastman. Its monster was still alive, so the End Phase hit Gutsmack for 3.',
+      text: 'The AI is on top, you are at the bottom. It played a second Hero, Beastman. Its monster was still alive, so the End Phase hit Gutsmack for 5: 3 to its Armor, 2 to its Health.',
       tip: 'Monsters you leave alive hurt your Heroes every End Phase. Clearing your room protects them and pays Rewards.' },
     { id: 'goal', kind: 'info', point: '.race', title: 'The race to 75',
       text: (e, s) => `This bar is the race: you have ${loot(s, 0)}, the AI has ${loot(s, 1)}. Every Reward, Hero kill and card you buy moves it. Tap it any time to see how to win.` },
     { id: 'phases', kind: 'info', point: '.phases', title: 'Turn phases',
       text: 'Each turn runs Start, Draw, Dungeon Update, Pre-Combat, Combat, Reaction, End. Your Start Phase gave you 1 loot and refreshed your Armor (Armor Up).' },
     { id: 'stash', kind: 'choice', title: 'Draw Phase: card or loot?',
-      text: 'Before you draw, you may Stash a card from your hand (it waits face up to play later) or Exhaust it for half its cost in loot. Battle Axe: keep it, or cash it in?',
+      text: 'Before you draw, you may Stash a card from your hand (it waits face up to play later) or Exhaust it for half its cost in loot. Short Sword: keep it, or cash it in?',
       options: [
-        { label: 'Stash Battle Axe', note: 'Keep it for later. Bonnie gets +1 Attack (her Passive).', move: { type: 'draw', mode: 'stash', uid: 'battle-axe' } },
-        { label: 'Exhaust it for 1 loot', note: '+1 loot now. The card is gone for good.', move: { type: 'draw', mode: 'exhaust', uid: 'battle-axe' } }],
+        { label: 'Stash Short Sword', note: 'Keep it for later. Bonnie gets +1 Attack (her Passive).', move: { type: 'draw', mode: 'stash', uid: 'short-sword' } },
+        { label: 'Exhaust it for 1 loot', note: '+1 loot now. The card is gone for good.', move: { type: 'draw', mode: 'exhaust', uid: 'short-sword' } }],
       tip: 'Early on, cards that grow your party earn back more than they cost. Late in the race, cash in cards you won\'t use.' },
     { id: 'stash2', kind: 'info', point: '[data-plate="0"] [data-zone="stash"]', title: 'The Stash',
       text: (e, s) => P.exhausted(s)
-        ? `Battle Axe is gone and you have ${loot(s, 0)} loot. Then Lightfist Inn looked at your top 3 and stashed One-Handed Sword. That gave Bonnie +1 Attack (her Passive): ${atk(e, s, 'bonnie-big-back')} now. Stashing the Axe would have made it ${atk(e, s, 'bonnie-big-back') + 1}.`
-        : `Battle Axe waits face up in your Stash. Then Lightfist Inn looked at your top 3 and stashed One-Handed Sword too. Each card stashed on your turn gave Bonnie +1 Attack (her Passive): ${atk(e, s, 'bonnie-big-back')} now.` },
+        ? `Short Sword is gone and you have ${loot(s, 0)} loot. Then Lightfist Inn looked at your top 3 and stashed Battle Axe and Iron Helmet. Each gave Bonnie +1 Attack (her Passive): ${atk(e, s, 'bonnie-big-back')} now. Stashing the Sword would have made it ${atk(e, s, 'bonnie-big-back') + 1}.`
+        : `Short Sword waits face up in your Stash. Then Lightfist Inn looked at your top 3 and stashed Battle Axe and Iron Helmet too. Each card stashed on your turn gave Bonnie +1 Attack (her Passive): ${atk(e, s, 'bonnie-big-back')} now.`,
+      tip: 'Gear in your Stash is cheaper to equip later: look for Equip (X) on the card.' },
     { id: 'stay', kind: 'do', move: { type: 'dungeon', mode: 'stay' }, title: 'Dungeon Update',
       text: 'Your Mattress Goblin (5 Health, Reward 2 loot) is still alive. Stay and fight. Fleeing flips your next Encounter but costs 3 loot and pays no Rewards.',
       tip: 'Stay when your Heroes can kill what is there: Rewards are free loot. Flee only when a room would cost you more than it pays.' },
     { id: 'hero', kind: 'do', move: { type: 'play', uid: 'rix-the-ready' }, title: 'Pre-Combat: play cards',
       text: 'You may play 1 card of each type per turn, up to 4 Heroes. Heroes are free and draw you a card. Tap Rix the Ready, then Play Hero.',
       tip: 'Get Heroes out early: each one is another attack every turn, and costs no loot.' },
-    { id: 'onplay', kind: 'do', move: { type: 'choose', id: 'one-handed-sword' }, title: 'On Play',
-      text: 'Rix\'s On Play: Equip (2), so a Gear from your Stash costs 2 less. One-Handed Sword costs 3, so you pay 1 loot for +2 Attack.' },
-    { id: 'trap', kind: 'do', move: { type: 'play', uid: 'rusty-bear-trap' }, title: 'Set a Trap',
-      text: 'Traps go face down for free, 1 per turn. You pay the cost when you spring one in the AI\'s Reaction Phase. Tap Rusty Bear Trap and set it.',
+    { id: 'onplay', kind: 'do', move: { type: 'choose', id: 'battle-axe' }, title: 'On Play',
+      text: 'Rix\'s On Play: Equip (2), so a Gear from your Stash costs 2 less. Battle Axe costs 5 in this build, so you pay 3 loot for +3 Attack.' },
+    { id: 'trap', kind: 'do', move: { type: 'play', uid: 'hidden-spike' }, title: 'Set a Trap',
+      text: 'Traps go face down for free, 1 per turn. You pay the cost when you spring one in the AI\'s Reaction Phase. Tap Hidden Spike and set it.',
       tip: 'The AI can\'t see a face-down Trap. Spring it only when it saves you more loot than it costs.' },
     { id: 'attack', kind: 'do', move: { type: 'attack', uid: 'bonnie-big-back', target: 'Mattress Goblin' }, title: 'Attack',
       text: 'Each creature has 1 Main Action per turn, like a Melee attack for its Attack. Tap Bonnie, then the red-ringed Mattress Goblin. Rix just came in, so he waits a turn.',
@@ -166,46 +169,46 @@
       tip: 'The AI is hunting your Heroes: each kill is +2 loot for it and -2 for you.' },
     { id: 'counter', kind: 'do', move: { type: 'counter', uid: 'bonnie-big-back', target: 'gutsmack' }, title: 'Counterattack',
       text: 'Each Hero can Counterattack once: pay 2 loot to hit an attacker back for its Attack. Tap Bonnie, then Gutsmack.',
-      tip: (e, s) => `2 loot is worth it when it sets up a kill. Bonnie hits for ${atk(e, s, 'bonnie-big-back')}, enough to break all 5 of Gutsmack's Armor.` },
-    { id: 'spring', kind: 'do', move: { type: 'spring', uid: 'rusty-bear-trap' }, point: '[data-plate="0"] .traps', title: 'Spring your Trap',
-      text: 'Tap your face-down Trap by your loot and spring it for 3 loot.' },
-    { id: 'springt', kind: 'do', move: { type: 'choose', id: 'gutsmack' }, title: 'Rusty Bear Trap',
-      text: 'It deals 3 damage to one attacker. Pick Gutsmack.' },
+      tip: (e, s) => `2 loot is worth it when it sets up a kill. Bonnie hits for ${atk(e, s, 'bonnie-big-back')}: all 3 of Gutsmack's Armor, and the rest to Health.` },
+    { id: 'spring', kind: 'do', move: { type: 'spring', uid: 'hidden-spike' }, point: '[data-plate="0"] .traps', title: 'Spring your Trap',
+      text: (e, s) => `Tap your face-down Trap by your loot and spring it for ${trapCost(e, s)} loot.` },
+    { id: 'springt', kind: 'do', move: { type: 'choose', id: 'gutsmack' }, title: 'Hidden Spike',
+      text: 'It deals 3 Piercing damage to a Hero. Piercing skips Armor and goes straight to Health. Pick Gutsmack.' },
     { id: 'done2', kind: 'do', move: { type: 'doneReacting' }, title: 'Damage lands',
       text: 'Tap Done reacting and watch the Armor badges.' },
     { id: 'armor', kind: 'info', point: '.half.top .unit', title: 'Armor',
       text: (e, s) => `Damage hits Armor first, then Health. Bonnie's 3 Armor took Gutsmack's whole hit, and yours came back at your Start Phase. Gutsmack's Armor stays broken until the AI's turn: ${hp(e, s, 'gutsmack')} Health, no Armor.`,
-      tip: 'Armor soaks combat hits and comes back every Start Phase. Encounter damage skips it.' },
-    { id: 'draw', kind: 'do', move: { type: 'draw', mode: 'none' }, title: 'Draw',
-      text: 'This time, just draw.' },
+      tip: 'Armor soaks hits from Heroes and monsters, and comes back at your Start Phase. Piercing damage skips it.' },
+    { id: 'draw', kind: 'do', move: { type: 'draw', mode: 'stash', uid: 'lynx-medic' }, title: 'Draw: stash again',
+      text: (e, s) => `Bonnie's bonus ran out at the end of the AI's turn: ${atk(e, s, 'bonnie-big-back')} Attack. Stash Lynx Medic before you draw, and she gets +1 again.` },
     { id: 'room', kind: 'do', move: { type: 'choose', id: 'rix-the-ready' }, title: 'A new room',
       text: 'Your room was cleared, so Dungeon Update flipped your next Encounter. Its New Encounter effect Slows a Hero this turn (no Quick Actions). Pick Rix.' },
     { id: 'cost', kind: 'choice', title: 'Spend or save?',
-      text: (e, s) => `A card's gold number is its cost in loot (+1 in this build, a test rule). Helmet gives Bonnie +1 Armor for 2 loot. You have ${loot(s, 0)}, and every loot you spend must be earned again on the way to ${e.cfg.winLoot}.`,
+      text: (e, s) => `A card's gold number is its cost in loot (+1 in this build, a test rule). Iron Helmet in your Stash gives Bonnie +1 Armor for 1 loot. Rix is Slowed, and Armor takes a Quick Action. You have ${loot(s, 0)}.`,
       options: [
-        { label: 'Equip Helmet (2 loot)', note: 'Bonnie\'s Armor goes from 3 to 4: 1 less damage from every combat turn.', move: { type: 'play', uid: 'helmet', target: 'bonnie-big-back' } },
-        { label: 'Save the loot', note: 'Keep 2 loot toward the win. Bonnie stays at 3 Armor.', skip: true }],
+        { label: 'Equip Iron Helmet (1 loot)', note: 'Bonnie\'s Armor goes from 3 to 4: 1 less damage from every hit.', move: { type: 'stashPlay', uid: 'iron-helmet', target: 'bonnie-big-back' } },
+        { label: 'Save the loot', note: 'Keep 1 loot toward the win. Bonnie stays at 3 Armor.', skip: true }],
       tip: 'Spend when it pays back: Armor that keeps a Hero alive saves the 2 loot a Hero death costs.' },
     { id: 'kill', kind: 'choice', title: 'Attack: hunt or farm?',
-      text: (e, s) => `Bonnie and Rix hit for 5 each. Hunt: Bonnie kills Gutsmack (${hp(e, s, 'gutsmack')} Health, no Armor) and Rix kills a Goblin. Farm: both hit the Orc Brute (10 Health, Reward 4) and kill it.`,
+      text: (e, s) => `Bonnie hits for ${atk(e, s, 'bonnie-big-back')}, Rix for ${atk(e, s, 'rix-the-ready')}. Hunt: Bonnie kills Gutsmack (${hp(e, s, 'gutsmack')} Health, no Armor) and Rix kills a Goblin. Farm: both hit the Orc Brute (10 Health, Reward 4) and kill it.`,
       options: [
-        { label: 'Hunt: kill Gutsmack', note: 'You +3, the AI -2, and one less Hero attacks you. The Orc Brute lives and hits each of your creatures for 2.', move: { type: 'attack', uid: 'bonnie-big-back', target: 'gutsmack' } },
+        { label: 'Hunt: kill Gutsmack', note: 'You +3, the AI -2, and one less Hero attacks you. The Orc Brute lives and hits each of your creatures for 3.', move: { type: 'attack', uid: 'bonnie-big-back', target: 'gutsmack' } },
         { label: 'Farm: kill the Orc Brute', note: 'You +4 and the room only hits for 1. Gutsmack lives and gets its Armor back.', move: { type: 'attack', uid: 'bonnie-big-back', target: 'Orc Brute' } }],
       tip: 'A Hero kill moves the race twice: you gain and they lose. Rewards only move your side, but monsters can\'t hit back.' },
     { id: 'goblin', kind: 'do', title: 'Rix attacks',
       move: s => P.hunted(s) ? { type: 'attack', uid: 'rix-the-ready', target: 'Goblin 1' } : { type: 'attack', uid: 'rix-the-ready', target: 'Orc Brute' },
       text: (e, s) => P.hunted(s)
         ? 'Rix attacks Goblin 1 (3 Health, Reward 1 loot). Rewards pay out in the End Phase.'
-        : 'Rix adds his 5 to Bonnie\'s 5: exactly the Orc Brute\'s 10 Health. Rewards pay out in the End Phase.' },
+        : `Rix adds his ${atk(e, s, 'rix-the-ready')} to Bonnie's ${atk(e, s, 'bonnie-big-back')}: exactly the Orc Brute's 10 Health. Rewards pay out in the End Phase.` },
     { id: 'done3', kind: 'do', move: { type: 'doneAttacking' }, point: '.mid-pv', title: 'End Phase',
-      text: (e, s) => `Monsters left alive hit you in the End Phase, and Encounter damage skips Armor. ${P.hunted(s) ? 'The Orc Brute is alive, so each of your creatures takes 2.' : 'The Orc Brute will be dead, so each of your creatures takes only 1.'} Tap Done attacking.` },
+      text: (e, s) => `Monsters left alive hit you in the End Phase, Armor first. ${P.hunted(s) ? 'The Orc Brute is alive, so each of your creatures takes 3. Armor you lose now stays broken through the AI\'s turn.' : 'The Orc Brute will be dead, so each of your creatures takes only 1.'} Tap Done attacking.` },
     { id: 'result', kind: 'info', when: (e, s) => s.turn >= 5 || !!s.winner, point: '.race', title: 'What your choices did',
       text: (e, s) => P.hunted(s)
-        ? `Gutsmack died: you +2, the AI -2, and it can't attack you again. Goblin 1 paid 1. The Orc Brute lived and hit each Hero for 2. Farming would have paid 4 but left Gutsmack alive.`
+        ? `Gutsmack died: you +2, the AI -2, and it can't attack you again. Goblin 1 paid 1. The Orc Brute lived and hit each Hero for 3, so your Armor is down for the AI's turn. Farming would have paid 4 but left Gutsmack alive.`
         : `The Orc Brute paid 4 and the room only hit for 1. Gutsmack lived: the AI kept its 2 loot and gets its Armor back. Hunting would have been +3 for you and -2 for the AI.`,
       list: (e, s) => [
-        P.exhausted(s) ? 'Draw Phase: you cashed in Battle Axe for 1 loot.' : 'Draw Phase: you kept Battle Axe. It waits in your Stash to equip later.',
-        P.helmet(s) ? 'Helmet: you spent 2 loot. Bonnie has 4 Armor when the AI attacks.' : 'Helmet: you saved 2 loot. Bonnie has 3 Armor when the AI attacks.',
+        P.exhausted(s) ? 'Draw Phase: you cashed in Short Sword for 1 loot.' : 'Draw Phase: you kept Short Sword. It waits in your Stash to equip later.',
+        P.helmet(s) ? `Iron Helmet: you spent 1 loot. Bonnie has ${arm(e, s, 'bonnie-big-back')} Armor for the AI's turn, not ${arm(e, s, 'bonnie-big-back') - 1}.` : `Iron Helmet: you saved 1 loot. Bonnie has ${arm(e, s, 'bonnie-big-back')} Armor for the AI's turn.`,
         `The race: you ${loot(s, 0)}, the AI ${loot(s, 1)}.`] },
     { id: 'win', kind: 'info', when: (e, s) => s.turn >= 5 || !!s.winner, point: '.race', title: 'How to win',
       text: (e, s) => `End your turn with ${e.cfg.winLoot} loot to win: you need ${Math.max(0, e.cfg.winLoot - loot(s, 0))} more. Or drain the AI: kill its Heroes (-2 each), then hit its Stash (-3 a hit) until it starts a turn with 0. Keep some loot back yourself.` },

@@ -32,7 +32,7 @@
     // zones and stats
     'Stash': 'A face-up backpack of cards saved for later. Stashed cards are neither in play nor removed.',
     'Exhausted': 'Cards removed for the rest of the game.',
-    'Armor': 'Damage hits Armor first, then Health. Refreshes every Armor Up Phase. Piercing damage ignores it. Since 2.8 Encounter damage hits Armor too (the lessons still play 2.7, where it ignores Armor). Magic goes through Armor unless it also works against magic.',
+    'Armor': 'Damage hits Armor first, then Health. Refreshes every Armor Up Phase. Piercing damage ignores it. Since 2.8 Encounter damage hits Armor too. Magic goes through Armor unless it also works against magic.',
     // card types and tribes
     'Heroic Class': 'Placed on top of a matching Hero. At the start of your next turn it is exhausted and the Hero reverts to base.',
     'Subclass': 'Slides under a matching Hero. One per Hero. Stays until the Hero dies or returns to hand.',
